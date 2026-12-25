@@ -665,6 +665,7 @@ function saveReportTypes(types){
   localStorage.setItem(KEY_SETTINGS,JSON.stringify(current));
   renderReportTypesSettings();
   renderLineOperationalSettings();
+  if(typeof renderShiftReportTypeFilter==='function') renderShiftReportTypeFilter();
   clearSettingsDirty();
 }
 function renderReportTypesSettings(){
@@ -1730,8 +1731,84 @@ function monthlyTravelForShifts(list){
   return {workDays,perDay,cap,uncapped,paid,capReached:cap>0 && uncapped>cap};
 }
 
+const selectedReportTypeFilters=new Set();
+
+function normalizeReportTypeKey(value){
+  return String(value||'').trim().toLocaleLowerCase('he');
+}
+
+function availableFilterReportTypes(){
+  const list=[];
+  const seen=new Set();
+  const add=raw=>{
+    const label=String(raw||'').trim();
+    if(!label) return;
+    const key=normalizeReportTypeKey(label);
+    if(seen.has(key)) return;
+    seen.add(key);
+    list.push({key,label});
+  };
+  getReportTypes().forEach(add);
+  shifts.forEach(sh=>{
+    normalizedReports(sh).forEach(r=>add(r?.type));
+  });
+  return list;
+}
+
+function renderShiftReportTypeFilter(){
+  const box=$('shiftReportTypesFilterBox');
+  const chipsEl=$('shiftReportTypesChips');
+  const countEl=$('shiftReportTypesCount');
+  const clearBtn=$('clearReportTypeFilter');
+  if(!box || !chipsEl) return;
+
+  const isReportMode=$('shiftSpecialFilter')?.value==='hasReport';
+  box.classList.toggle('hidden',!isReportMode);
+  if(!isReportMode) return;
+
+  const types=availableFilterReportTypes();
+  const validKeys=new Set(types.map(t=>t.key));
+  [...selectedReportTypeFilters].forEach(k=>{
+    if(!validKeys.has(k)) selectedReportTypeFilters.delete(k);
+  });
+
+  if(countEl){
+    countEl.textContent=selectedReportTypeFilters.size
+      ? `(${selectedReportTypeFilters.size} נבחרו)`
+      : '(הכול)';
+  }
+  if(clearBtn){
+    clearBtn.classList.toggle('hidden',selectedReportTypeFilters.size===0);
+  }
+
+  chipsEl.innerHTML=types.map(t=>{
+    const active=selectedReportTypeFilters.has(t.key);
+    return `<button type="button" class="report-filter-chip${active?' selected':''}" data-report-filter-key="${escapeHtml(t.key)}" aria-pressed="${active?'true':'false'}">${active?'<span class="chip-check" aria-hidden="true">✓</span>':''}<span>${escapeHtml(t.label)}</span></button>`;
+  }).join('');
+
+  chipsEl.querySelectorAll('[data-report-filter-key]').forEach(btn=>{
+    btn.onclick=()=>{
+      const key=btn.dataset.reportFilterKey;
+      if(!key) return;
+      if(selectedReportTypeFilters.has(key)) selectedReportTypeFilters.delete(key);
+      else selectedReportTypeFilters.add(key);
+      renderShifts();
+    };
+  });
+}
+
 function shiftMatchesSpecialFilter(sh, filter){
   if(!filter || filter==='all') return true;
+
+  if(filter==='hasReport'){
+    const reports=normalizedReports(sh);
+    if(!reports.length) return false;
+    if(selectedReportTypeFilters.size===0) return true;
+    return reports.some(r=>selectedReportTypeFilters.has(normalizeReportTypeKey(r?.type)));
+  }
+  if(filter==='hasApproval'){
+    return normalizedApprovals(sh).length>0;
+  }
 
   const extra = sh.extraLoopType || (sh.extraLoop ? 'full' : 'none');
   let night = sh.nightLineType;
@@ -1822,6 +1899,7 @@ function deleteSelectedShifts(){
 }
 
 function renderShifts(){
+  renderShiftReportTypeFilter();
   const filtered=getFilteredShifts().slice().sort((a,b)=>b.date.localeCompare(a.date));
 
   if($('shiftFilterCount')){
@@ -1838,6 +1916,13 @@ function renderShifts(){
     const c=calcShift(sh);
     const label=sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]);
     const selected=selectedShiftIds.has(sh.id);
+    const reports=normalizedReports(sh);
+    const approvals=normalizedApprovals(sh);
+    const reportTypes=[...new Set(reports.map(r=>String(r?.type||'').trim()).filter(Boolean))];
+    const reportBadgeText=reports.length===1
+      ? (reportTypes.length ? `דוח · ${reportTypes[0]}` : 'דוח נהג')
+      : (reportTypes.length ? `${reports.length} דוחות · ${reportTypes.slice(0,2).join(', ')}${reportTypes.length>2?'…':''}` : `${reports.length} דוחות`);
+    const approvalBadgeText=approvals.length===1 ? 'אישור / שינוי' : `${approvals.length} אישורים / שינויים`;
     return `<div class="shift" data-shift-id="${escapeHtml(sh.id)}">
       <div class="shift-head">
         <div class="shift-select-wrap">
@@ -1865,6 +1950,8 @@ function renderShifts(){
             ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
             ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
             ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}
+            ${reports.length?`<span class="pill pill-report">${escapeHtml(reportBadgeText)}</span>`:''}
+            ${approvals.length?`<span class="pill pill-approval">${escapeHtml(approvalBadgeText)}</span>`:''}
             </div>
           </div>
         </div>
@@ -5069,6 +5156,10 @@ $('shiftMonthFilter').value=availableShiftMonths.includes(currentMonth)
 $('shiftDdSearch').addEventListener('input',renderShifts);
 $('shiftMonthFilter').addEventListener('change',renderShifts);
 $('shiftSpecialFilter').addEventListener('change',renderShifts);
+$('clearReportTypeFilter')?.addEventListener('click',()=>{
+  selectedReportTypeFilters.clear();
+  renderShifts();
+});
 $('payslipMonth').value=currentMonth;
 $('payslipMonth').addEventListener('change',renderPayslipComparison);
 $('openPayslipFromSummary')?.addEventListener('click',()=>{

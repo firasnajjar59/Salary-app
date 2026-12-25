@@ -192,9 +192,11 @@
           <input id="shiftMonthFilter" type="month">
         </div>
         <div>
-          <label>סינון לפי תוספת</label>
+          <label>סינון משמרות</label>
           <select id="shiftSpecialFilter">
             <option value="all">כל המשמרות</option>
+            <option value="hasReport">עם דוח נהג</option>
+            <option value="hasApproval">עם אישור / שינוי</option>
             <option value="friday">שישי</option>
             <option value="saturday">שבת</option>
             <option value="half">חצי סיבוב</option>
@@ -206,6 +208,13 @@
             <option value="none">ללא תוספת מיוחדת</option>
           </select>
         </div>
+      </div>
+      <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <span>סוגי דוח להצגה <small id="shiftReportTypesCount">(הכול)</small></span>
+          <button type="button" id="clearReportTypeFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div id="shiftReportTypesChips" class="report-filter-chips"></div>
       </div>
       <div class="bulk-open-row">
         <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש שלם</button>

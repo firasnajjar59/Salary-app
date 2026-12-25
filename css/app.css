@@ -2193,3 +2193,98 @@ html[data-theme=dark] .pill{
   color:#e5e7ff;
 }
 
+/* 1.3 — Shift report & approval badges + multi-select report type filter */
+.pill.pill-report{
+  background:#fff0d8;
+  color:#8a4f00;
+  font-weight:800;
+}
+.pill.pill-approval{
+  background:#dff5e9;
+  color:#186342;
+  font-weight:800;
+}
+html[data-theme=dark] .pill.pill-report{
+  background:#4b371d;
+  color:#ffd89b;
+}
+html[data-theme=dark] .pill.pill-approval{
+  background:#1d3f33;
+  color:#9fe8c6;
+}
+
+.report-filter-box{
+  margin-top:12px;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:var(--surface);
+}
+.report-filter-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:9px;
+  font-size:12px;
+  font-weight:750;
+  color:var(--text);
+}
+.report-filter-head small{
+  color:var(--muted);
+  font-weight:650;
+}
+.report-filter-clear{
+  border:0;
+  background:transparent;
+  color:var(--app-accent);
+  font-size:12px;
+  font-weight:750;
+  padding:4px 8px;
+  border-radius:999px;
+  cursor:pointer;
+}
+html[data-theme=dark] .report-filter-clear{
+  color:#aeb8ff;
+}
+.report-filter-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.report-filter-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--card);
+  color:var(--text);
+  padding:7px 12px;
+  font-size:13px;
+  font-weight:700;
+  min-height:36px;
+  cursor:pointer;
+  transition:background .12s ease,border-color .12s ease,color .12s ease,transform .1s ease;
+}
+.report-filter-chip.selected{
+  background:var(--app-accent);
+  border-color:var(--app-accent);
+  color:#fff;
+}
+.report-filter-chip .chip-check{
+  font-size:12px;
+  line-height:1;
+}
+html[data-theme=dark] .report-filter-chip{
+  background:#242328;
+  border-color:#49454f;
+  color:#e6e1e5;
+}
+html[data-theme=dark] .report-filter-chip.selected{
+  background:var(--app-accent);
+  border-color:var(--app-accent);
+  color:#fff;
+}
+
+
