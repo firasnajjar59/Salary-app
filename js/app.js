@@ -1898,9 +1898,33 @@ function deleteSelectedShifts(){
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
 }
 
+let shiftSortOrder='desc';
+
+function updateShiftSortUi(){
+  const icon=$('shiftSortIcon');
+  const label=$('shiftSortLabel');
+  const btn=$('shiftSortToggle');
+  const isAsc=shiftSortOrder==='asc';
+  if(icon) icon.textContent=isAsc?'↑':'↓';
+  if(label) label.textContent=isAsc?'מהקרוב לרחוק':'מהרחוק לקרוב';
+  if(btn) btn.setAttribute('aria-pressed',isAsc?'true':'false');
+}
+
+function toggleShiftSortOrder(){
+  shiftSortOrder=shiftSortOrder==='desc'?'asc':'desc';
+  updateShiftSortUi();
+  renderShifts();
+}
+
 function renderShifts(){
+  updateShiftSortUi();
   renderShiftReportTypeFilter();
-  const filtered=getFilteredShifts().slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const dir=shiftSortOrder==='asc'?1:-1;
+  const filtered=getFilteredShifts().slice().sort((a,b)=>{
+    const byDate=String(a.date||'').localeCompare(String(b.date||''));
+    if(byDate!==0) return byDate*dir;
+    return String(a.start||'').localeCompare(String(b.start||''))*dir;
+  });
 
   if($('shiftFilterCount')){
     $('shiftFilterCount').textContent=`${filtered.length} ${filtered.length===1?'משמרת':'משמרות'}`;
@@ -5200,6 +5224,7 @@ $('shiftMonthFilter').value=availableShiftMonths.includes(currentMonth)
 $('shiftDdSearch').addEventListener('input',renderShifts);
 $('shiftMonthFilter').addEventListener('change',renderShifts);
 $('shiftSpecialFilter').addEventListener('change',renderShifts);
+$('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();
   renderShifts();

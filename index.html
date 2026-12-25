@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=107c">
+  <link rel="stylesheet" href="./css/app.css?v=107d">
 </head>
 <body>
 <header>
@@ -180,7 +180,13 @@
     <div class="card shift-filter-card">
       <div class="shift-filter-head">
         <h2 style="margin:0">המשמרות שלי</h2>
-        <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
+        <div class="shift-filter-head-actions">
+          <button type="button" id="shiftSortToggle" class="shift-sort-btn" aria-label="הפוך סדר משמרות" title="הפוך סדר משמרות">
+            <span id="shiftSortIcon" class="shift-sort-icon" aria-hidden="true">↓</span>
+            <span id="shiftSortLabel">מהרחוק לקרוב</span>
+          </button>
+          <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
+        </div>
       </div>
       <div style="margin-bottom:10px">
         <label>חיפוש לפי DD / DDR</label>
@@ -1132,7 +1138,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=107c"></script>
+<script src="./js/app.js?v=107d"></script>
 
 
 <script type="module" src="./js/push.js"></script>
