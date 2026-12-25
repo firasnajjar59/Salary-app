@@ -3,8 +3,8 @@ const KEY_SHIFTS='salaryApp.shifts.v1', KEY_SETTINGS='salaryApp.settings.v1', KE
 const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=107;
-const APP_VERSION_LABEL='1.7';
+const APP_VERSION=108;
+const APP_VERSION_LABEL='1.8';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -58,12 +58,12 @@ function bindSettingsDirtyTracking(){
   const root=$('settings'); if(!root || root.dataset.dirtyBound==='1') return;
   root.dataset.dirtyBound='1';
   root.addEventListener('input',e=>{
-    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#otherDeductPct')){
+    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#otherDeductPct')){
       markSettingsDirty();
     }
   });
   root.addEventListener('change',e=>{
-    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#otherDeductPct')){
+    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#otherDeductPct')){
       markSettingsDirty();
     }
   });
@@ -1282,7 +1282,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','otherDeductPct'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','otherDeductPct'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2935,7 +2935,10 @@ function savePayslipData(){
 const DEFAULT_TAX_2026={
   limits:[7010,10060,19000,25100,46690,60130],
   rates:[.10,.14,.20,.31,.35,.47,.50],
-  creditPointValue:242
+  creditPointValue:242,
+  pensionCreditIncomeCap:9700,
+  pensionCreditMaxPct:.07,
+  pensionCreditRate:.35
 };
 
 const DEFAULT_INSURANCE_2026={
@@ -2996,8 +2999,21 @@ function calculateTwoTierInsurance(gross,cfg,lowRate,highRate){
 
 function estimateNetDetails(gross){
   const s=getSettings();
-  const pension=gross*(Number(s.pensionPct||0)/100);
+  const baseRate=Math.max(0,Number(s.baseRate||0));
+  const rawBaseHours=Number(s.pensionBaseHours);
+  const pensionBaseHours=(Number.isFinite(rawBaseHours) && rawBaseHours>0) ? rawBaseHours : 182;
+  const fullPensionBase=pensionBaseHours * baseRate;
+  const pensionBase=gross>0 ? Math.min(gross, fullPensionBase) : 0;
+  const pensionPct=Math.max(0,Number(s.pensionPct||0));
+  const pension=pensionBase*(pensionPct/100);
   const unionDeduction=gross*(Number(s.otherDeductPct||0)/100);
+
+  // Statutory Section 45a (2026): 35% income tax credit on employee pension deposit,
+  // up to 7% of eligible insured income capped at 9,700 ILS/month (max 679 ILS deposit -> 237.65 ILS credit).
+  const pensionCreditIncome=Math.min(pensionBase, DEFAULT_TAX_2026.pensionCreditIncomeCap);
+  const pensionCreditMaxDeposit=pensionCreditIncome * DEFAULT_TAX_2026.pensionCreditMaxPct;
+  const pensionCreditEligibleDeposit=Math.min(pension, pensionCreditMaxDeposit);
+  const pensionTaxCredit=pensionCreditEligibleDeposit * DEFAULT_TAX_2026.pensionCreditRate;
 
   const customTax=getCustomTaxBrackets(s);
   const taxBrackets=customTax || DEFAULT_TAX_2026;
@@ -3007,7 +3023,7 @@ function estimateNetDetails(gross){
   const creditPointValue=Number.isFinite(enteredPointValue)&&enteredPointValue>0
     ? enteredPointValue : DEFAULT_TAX_2026.creditPointValue;
   const taxCredits=creditPoints*creditPointValue;
-  const tax=Math.max(0,taxBeforeCredits-taxCredits);
+  const tax=Math.max(0,taxBeforeCredits-taxCredits-pensionTaxCredit);
 
   const insuranceCfg=getInsuranceConfig(s);
   const nationalInsurance=calculateTwoTierInsurance(
@@ -3021,6 +3037,8 @@ function estimateNetDetails(gross){
   const net=Math.max(0,gross-pension-unionDeduction-tax-nationalInsurance-healthInsurance);
   return {
     gross,tax,taxBeforeCredits,taxCredits,creditPoints,creditPointValue,
+    pensionBaseHours,fullPensionBase,pensionBase,pensionPct,
+    pensionCreditEligibleDeposit,pensionTaxCredit,
     nationalInsurance,healthInsurance,insurance,pension,unionDeduction,net,
     customTaxUsed:!!customTax,
     customInsuranceUsed:insuranceCfg.custom,
@@ -3151,10 +3169,11 @@ function renderSummary(){
           <span class="payroll-amount">− ${currency(netDetails.tax)}</span>
         </button>
         <div id="taxDetails" class="payroll-details hidden">
-          <div class="payroll-row"><span>מס לפני נקודות זיכוי</span><span>${currency(netDetails.taxBeforeCredits)}</span></div>
+          <div class="payroll-row"><span>מס לפני זיכויים</span><span>${currency(netDetails.taxBeforeCredits)}</span></div>
           <div class="payroll-row"><span>נקודות זיכוי</span><span>${netDetails.creditPoints} × ${currency(netDetails.creditPointValue)}</span></div>
-          <div class="payroll-row"><span>זיכוי ממס</span><span>− ${currency(netDetails.taxCredits)}</span></div>
-          <div class="payroll-row"><strong>מס הכנסה לאחר זיכוי</strong><strong>${currency(netDetails.tax)}</strong></div>
+          <div class="payroll-row"><span>זיכוי מנקודות זיכוי</span><span>− ${currency(netDetails.taxCredits)}</span></div>
+          ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי פנסיה (סעיף 45א · 35%)</span><span>− ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}
+          <div class="payroll-row"><strong>מס הכנסה לאחר זיכויים</strong><strong>${currency(netDetails.tax)}</strong></div>
           <div class="note" style="padding-top:8px">${netDetails.customTaxUsed?'מדרגות מס מותאמות מההגדרות.':'מדרגות ברירת מחדל 2026.'}</div>
         </div>
       </div>
@@ -3187,7 +3206,10 @@ function renderSummary(){
           <span class="payroll-amount">− ${currency(netDetails.pension)}</span>
         </button>
         <div id="pensionDetails" class="payroll-details hidden">
-          <div class="payroll-row"><span>פנסיה עובד</span><span>${currency(netDetails.pension)}</span></div>
+          <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.pensionBaseHours} שע׳ × ${currency(Number(settings.baseRate||0))}, עד הברוטו)</span></span><span>${currency(netDetails.pensionBase)}</span></div>
+          <div class="payroll-row"><span>אחוז פנסיה עובד</span><span>${netDetails.pensionPct}%</span></div>
+          <div class="payroll-row"><strong>ניכוי פנסיה עובד</strong><strong>${currency(netDetails.pension)}</strong></div>
+          ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי מס הכנסה (סעיף 45א · 35%)</span><span>+ ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}
         </div>
       </div>
 
