@@ -31,7 +31,7 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-const CACHE_NAME = 'notebook-v1.7';
+const CACHE_NAME = 'notebook-v1.7.1';
 const APP_FILES = [
   './',
   './index.html',
@@ -41,8 +41,8 @@ const APP_FILES = [
   './privacy.html',
   './icon-192.png',
   './icon-512.png',
-  './css/app.css',
-  './js/app.js',
+  './css/app.css?v=107b',
+  './js/app.js?v=107b',
   './js/push.js'
 ];
 
@@ -83,7 +83,14 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if(url.pathname.endsWith('/version.json') || url.pathname.endsWith('/dd.json') || url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/sw.js')){
+  if(
+    url.pathname.endsWith('/version.json') ||
+    url.pathname.endsWith('/dd.json') ||
+    url.pathname.endsWith('/manifest.json') ||
+    url.pathname.endsWith('/sw.js') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css')
+  ){
     event.respondWith(networkFirst(event.request));
     return;
   }
