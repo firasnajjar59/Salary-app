@@ -390,8 +390,8 @@
       <div class="grid">
         <div><label>לילה מתחיל</label><input id="nightStart" type="time" value="22:00"></div>
         <div><label>לילה מסתיים</label><input id="nightEnd" type="time" value="06:00"></div>
-        <div><label>שעות רגילות ליום</label><input id="regularDailyHours" type="number" step="0.25" value="8"></div>
-        <div><label>מדרגת 125% - מספר שעות</label><input id="ot125Hours" type="number" step="0.25" value="2"></div>
+        <div><label>שעות רגילות ליום</label><input id="regularDailyHours" type="number" step="0.1" value="8"></div>
+        <div><label>מדרגת 125% - מספר שעות</label><input id="ot125Hours" type="number" step="0.1" value="2"></div>
       </div>
       <p class="note">אחרי מכסת השעות הרגילות: מספר השעות שהוגדר במדרגה הראשונה ישולם ב־125%, וכל היתר ב־150%.</p>
 <h2>תוספות מיוחדות</h2>
@@ -436,9 +436,10 @@
         <div><label>נקודות זיכוי</label><input id="creditPoints" type="number" step="0.25" value="2.25"></div>
         <div><label>שווי נקודת זיכוי ₪</label><input id="creditPointValue" type="number" min="0" step="1" placeholder="242"></div>
         <div><label>פנסיה עובד %</label><input id="pensionPct" type="number" step="0.1" value="6"></div>
+        <div><label>שעות בסיס לפנסיה</label><input id="pensionBaseHours" type="number" min="0" step="0.5" value="182" placeholder="182"></div>
         <div><label>ניכוי ועד %</label><input id="otherDeductPct" type="number" step="0.1" value="0"></div>
       </div>
-      <p class="note">נקודות הזיכוי מופחתות אוטומטית ממס ההכנסה. אם שווי נקודת הזיכוי ריק, ברירת המחדל היא 242 ₪ לחודש (2026).</p>
+      <p class="note">נקודות הזיכוי וזיכוי מס על פנסיה (סעיף 45א: 35% מההפקדה עד 7% מתקרת 9,700 ₪ לחודש ב־2026) מופחתים אוטומטית ממס ההכנסה. הפנסיה מחושבת לפי הנמוך מבין הברוטו לבין שעות בסיס לפנסיה × שכר שעתי (ברירת מחדל 182 שעות). שווי נקודת זיכוי ריק = 242 ₪ (2026).</p>
       <div style="height:10px"></div>
       <button class="primary" id="saveSettings">שמור הגדרות</button></div>
       </details>
@@ -1163,7 +1164,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=107f"></script>
+<script src="./js/app.js?v=108"></script>
 
 
 <script type="module" src="./js/push.js"></script>
