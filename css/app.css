@@ -2287,4 +2287,174 @@ html[data-theme=dark] .report-filter-chip.selected{
   color:#fff;
 }
 
+/* 1.4 — Standalone rounded shift cards with start/end locations, large times, and 50/50 actions */
+.shift-list-wrap{
+  margin-top:0;
+}
+.shift-list-stack{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.shift.shift-card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:16px;
+  margin:0;
+}
+.shift.shift-card:first-child{
+  border-top:1px solid var(--line);
+}
+.shift-card-top{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.shift-card-top .shift-select{
+  margin:0;
+}
+.shift-card-title-row{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  min-width:0;
+  flex:1;
+}
+.shift-card-title-row .shift-date-link{
+  font-size:20px;
+  font-weight:800;
+  line-height:1.2;
+}
+.shift-dd-badge{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 10px;
+  border-radius:999px;
+  background:var(--app-soft);
+  color:var(--app-accent-text);
+  font-size:13px;
+  font-weight:800;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.shift-dd-badge small{
+  font-size:11px;
+  font-weight:700;
+  opacity:.85;
+}
+.shift-schedule-box{
+  margin-top:12px;
+  padding:11px 13px;
+  border-radius:16px;
+  background:var(--surface);
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  cursor:pointer;
+}
+.shift-schedule-row{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+}
+.shift-schedule-row + .shift-schedule-row{
+  padding-top:9px;
+  border-top:1px solid var(--line);
+}
+.shift-leg-place{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:5px;
+  min-width:0;
+  flex:1;
+}
+.shift-leg-label{
+  font-size:13px;
+  font-weight:700;
+  color:var(--muted);
+  white-space:nowrap;
+}
+.shift-leg-loc{
+  font-size:15px;
+  font-weight:800;
+  color:var(--text);
+  overflow-wrap:anywhere;
+}
+.shift-leg-time{
+  display:inline-flex;
+  align-items:baseline;
+  gap:5px;
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+.shift-leg-at{
+  font-size:12px;
+  font-weight:650;
+  color:var(--muted);
+}
+.shift-time-big{
+  font-size:21px;
+  font-weight:850;
+  color:var(--text);
+  font-variant-numeric:tabular-nums;
+  direction:ltr;
+  letter-spacing:-.01em;
+}
+.shift-split-meta{
+  margin-top:8px;
+  font-size:12px;
+  color:var(--muted);
+}
+.shift-card-pills{
+  margin-top:11px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+.shift-card-pills .pill{
+  margin:0;
+}
+.shift-card-pay{
+  margin-top:10px;
+  font-size:13px;
+}
+.shift-card-pay strong{
+  color:var(--text);
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+}
+.shift-card-actions{
+  margin-top:12px;
+  padding-top:12px;
+  border-top:1px solid var(--line);
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+.shift-card-actions button{
+  width:100%;
+  min-height:44px;
+  font-size:15px;
+}
+html[data-theme=dark] .shift.shift-card{
+  background:var(--card)!important;
+  border-color:var(--line)!important;
+}
+html[data-theme=dark] .shift-dd-badge{
+  background:#3a3d57;
+  color:#e5e7ff;
+}
+html[data-theme=dark] .shift-schedule-box{
+  background:var(--surface);
+}
+html[data-theme=dark] .shift-card-actions button.danger{
+  background:#5c2222;
+  color:#ffd9d6;
+}
+
+
 

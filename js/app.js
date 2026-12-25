@@ -1907,13 +1907,14 @@ function renderShifts(){
   }
 
   if(!filtered.length){
-    $('shiftList').innerHTML='<div class="muted">אין משמרות שמתאימות לחודש ולסינון שנבחרו.</div>';
+    $('shiftList').innerHTML='<div class="card muted">אין משמרות שמתאימות לחודש ולסינון שנבחרו.</div>';
     updateBulkDeleteBar();
     return;
   }
 
   $('shiftList').innerHTML=filtered.map(sh=>{
     const c=calcShift(sh);
+    const route=shiftRouteEndpoints(sh);
     const label=sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]);
     const selected=selectedShiftIds.has(sh.id);
     const reports=normalizedReports(sh);
@@ -1923,45 +1924,74 @@ function renderShifts(){
       ? (reportTypes.length ? `דוח · ${reportTypes[0]}` : 'דוח נהג')
       : (reportTypes.length ? `${reports.length} דוחות · ${reportTypes.slice(0,2).join(', ')}${reportTypes.length>2?'…':''}` : `${reports.length} דוחות`);
     const approvalBadgeText=approvals.length===1 ? 'אישור / שינוי' : `${approvals.length} אישורים / שינויים`;
-    return `<div class="shift" data-shift-id="${escapeHtml(sh.id)}">
-      <div class="shift-head">
-        <div class="shift-select-wrap">
-          <input
-            type="checkbox"
-            class="shift-select"
-            aria-label="בחר משמרת ${escapeHtml(formatDateHe(sh.date))}"
-            ${selected?'checked':''}
-            onchange="toggleShiftSelection('${sh.id}',this.checked)"
-          >
-          <div>
-            <button type="button" class="shift-date-link" onclick="openShiftDetails('${sh.id}')">${sh.date.slice(8,10)}/${sh.date.slice(5,7)} · ${escapeHtml(dayNameHe(sh.date))}</button>
-            <div style="margin-top:3px">${sh.start}–${sh.end}</div>
-            ${(sh.ddType && sh.ddNumber!=='')?`<div style="margin-top:3px;font-weight:700">${escapeHtml(displayShiftDd(sh))}</div>`:''}
-            ${sh.dayType==='split'?`<div style="margin-top:4px;font-size:12px">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>${c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ פיצול קצר מ־3 שעות — לבדוק מול הסדרן</div>`:''}`:''}
-            <div style="margin-top:6px">
-            <span class="pill">${label}</span>
-            ${c.type==='saturday'?`<span class="pill">225%</span>`:''}
-            <span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>
-            ${c.isSplit?`<span class="pill">עבודה בפועל ${fmtMin(c.workedMinutes)}</span>`:''}
-            ${c.splitBonusMinutes?`<span class="pill">+1:00 פיצול</span>`:''}
-            ${c.nightMin?`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`:''}
-            ${sh.extraLoopType==='half'?`<span class="pill">חצי סיבוב</span>`:''}
-            ${sh.extraLoopType==='full'?`<span class="pill">סיבוב</span>`:''}
-            ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
-            ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
-            ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}
-            ${reports.length?`<span class="pill pill-report">${escapeHtml(reportBadgeText)}</span>`:''}
-            ${approvals.length?`<span class="pill pill-approval">${escapeHtml(approvalBadgeText)}</span>`:''}
-            </div>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button class="secondary" onclick="editShift('${sh.id}')">ערוך</button>
-          <button class="danger" onclick="deleteShift('${sh.id}')">מחק</button>
+    const hasDd=(sh.ddType && sh.ddNumber!=='');
+    const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
+    const lineName=lineLabel(shiftLine(sh));
+    return `<article class="shift shift-card" data-shift-id="${escapeHtml(sh.id)}">
+      <div class="shift-card-top">
+        <input
+          type="checkbox"
+          class="shift-select"
+          aria-label="בחר משמרת ${escapeHtml(formatDateHe(sh.date))}"
+          ${selected?'checked':''}
+          onchange="toggleShiftSelection('${sh.id}',this.checked)"
+        >
+        <div class="shift-card-title-row">
+          <button type="button" class="shift-date-link" onclick="openShiftDetails('${sh.id}')">${sh.date.slice(8,10)}/${sh.date.slice(5,7)} · ${escapeHtml(dayNameHe(sh.date))}</button>
+          ${hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:''}
         </div>
       </div>
-      <div class="muted" style="margin-top:7px">שכר למשמרת: <strong>${currency(c.pay)}</strong></div>
-    </div>`;
+
+      <div class="shift-schedule-box" role="button" tabindex="0" onclick="openShiftDetails('${sh.id}')">
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            ${route.start
+              ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(route.start)}</strong>`
+              : `<span class="shift-leg-label">התחלה</span>`}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(sh.start||'—')}</strong>
+          </div>
+        </div>
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            ${route.end
+              ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(route.end)}</strong>`
+              : `<span class="shift-leg-label">סיום</span>`}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(sh.end||'—')}</strong>
+          </div>
+        </div>
+      </div>
+
+      ${sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>${c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ פיצול קצר מ־3 שעות — לבדוק מול הסדרן</div>`:''}`:''}
+
+      <div class="shift-card-pills">
+        <span class="pill">${label}</span>
+        ${c.type==='saturday'?`<span class="pill">225%</span>`:''}
+        <span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>
+        ${c.isSplit?`<span class="pill">עבודה בפועל ${fmtMin(c.workedMinutes)}</span>`:''}
+        ${c.splitBonusMinutes?`<span class="pill">+1:00 פיצול</span>`:''}
+        ${c.nightMin?`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`:''}
+        ${sh.extraLoopType==='half'?`<span class="pill">חצי סיבוב</span>`:''}
+        ${sh.extraLoopType==='full'?`<span class="pill">סיבוב</span>`:''}
+        ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
+        ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
+        ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}
+        ${reports.length?`<span class="pill pill-report">${escapeHtml(reportBadgeText)}</span>`:''}
+        ${approvals.length?`<span class="pill pill-approval">${escapeHtml(approvalBadgeText)}</span>`:''}
+      </div>
+
+      <div class="shift-card-pay muted">שכר למשמרת: <strong>${currency(c.pay)}</strong></div>
+
+      <div class="shift-card-actions">
+        <button type="button" class="secondary" onclick="editShift('${sh.id}')">ערוך</button>
+        <button type="button" class="danger" onclick="deleteShift('${sh.id}')">מחק</button>
+      </div>
+    </article>`;
   }).join('');
 
   updateBulkDeleteBar();
@@ -2259,15 +2289,29 @@ function shiftTimelineHtml(sh){
 
 function shiftRouteEndpoints(sh){
   const trips=normalizedTrips(sh).filter(t=>t && (t.startPoint||t.endPoint));
-  if(!trips.length) return {start:'',end:''};
-  const sorted=trips.slice().sort((a,b)=>{
-    const at=a.plannedStart||a.startTime||'';
-    const bt=b.plannedStart||b.startTime||'';
-    return timelineSortMinute(at,sh.start)-timelineSortMinute(bt,sh.start);
-  });
-  const first=sorted.find(t=>t.startPoint)||sorted[0];
-  const last=[...sorted].reverse().find(t=>t.endPoint)||sorted[sorted.length-1];
-  return {start:first?.startPoint||'',end:last?.endPoint||''};
+  let start='', end='';
+  if(trips.length){
+    const sorted=trips.slice().sort((a,b)=>{
+      const at=a.plannedStart||a.startTime||'';
+      const bt=b.plannedStart||b.startTime||'';
+      return timelineSortMinute(at,sh.start)-timelineSortMinute(bt,sh.start);
+    });
+    const first=sorted.find(t=>t.startPoint)||sorted[0];
+    const last=[...sorted].reverse().find(t=>t.endPoint)||sorted[sorted.length-1];
+    start=first?.startPoint||'';
+    end=last?.endPoint||'';
+  }
+  if((!start || !end) && sh?.ddType && sh?.ddNumber!==undefined && sh?.ddNumber!==''){
+    const duty=resolveDdSchedule(sh.date,sh.ddType,sh.ddNumber,shiftLine(sh));
+    const acts=Array.isArray(duty?.activities)?duty.activities:[];
+    const driveActs=acts.filter(a=>a && (a.type==='נסיעה מסחרית'||a.type==='נסיעה ריקה') && (a.from||a.to));
+    const pool=driveActs.length?driveActs:acts.filter(a=>a && (a.from||a.to));
+    if(pool.length){
+      if(!start) start=(pool.find(a=>a.from)||pool[0])?.from||'';
+      if(!end) end=([...pool].reverse().find(a=>a.to)||pool[pool.length-1])?.to||'';
+    }
+  }
+  return {start,end};
 }
 
 function openShiftDetails(id,{historyMode='push'}={}){
