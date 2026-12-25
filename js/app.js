@@ -3,8 +3,8 @@ const KEY_SHIFTS='salaryApp.shifts.v1', KEY_SETTINGS='salaryApp.settings.v1', KE
 const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=105;
-const APP_VERSION_LABEL='1.5';
+const APP_VERSION=106;
+const APP_VERSION_LABEL='1.6';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -97,6 +97,28 @@ function applyCalendarPrefsUi(){
 }
 document.addEventListener('DOMContentLoaded',applyCalendarPrefsUi);
 
+function hebrewDateParts(date){
+  try{
+    const f=new Intl.DateTimeFormat('en-US-u-ca-hebrew',{day:'numeric',month:'long',year:'numeric'});
+    const parts=f.formatToParts(new Date(date+'T12:00:00'));
+    const out={};
+    for(const x of parts){
+      if(x.type==='day'||x.type==='year') out[x.type]=Number(x.value);
+      if(x.type==='month') out.month=String(x.value||'').trim().toLowerCase();
+    }
+    if(!out.day||!out.month) return null;
+    const aliases={
+      'tishrei':'tishri','tishri':'tishri',
+      'heshvan':'heshvan','cheshvan':'heshvan','marheshvan':'heshvan',
+      'kislev':'kislev','tevet':'tevet','shevat':'shevat','shvat':'shevat',
+      'adar':'adar','adar i':'adar i','adar 1':'adar i','adar ii':'adar ii','adar 2':'adar ii',
+      'nisan':'nisan','iyar':'iyar','iyyar':'iyar','sivan':'sivan',
+      'tamuz':'tamuz','tammuz':'tamuz','av':'av','elul':'elul'
+    };
+    out.monthKey=aliases[out.month]||out.month;
+    return out;
+  }catch(_){ return null; }
+}
 function datePartsInCalendar(date,calendar){
   try{
     const f=new Intl.DateTimeFormat('en-US-u-ca-'+calendar,{day:'numeric',month:'numeric',year:'numeric'});
@@ -107,14 +129,16 @@ function datePartsInCalendar(date,calendar){
   }catch(_){ return null; }
 }
 function jewishEvent(date){
-  const h=datePartsInCalendar(date,'hebrew'); if(!h) return [];
-  const key=`${h.month}-${h.day}`;
+  const h=hebrewDateParts(date); if(!h) return [];
+  const purimMonth=(h.monthKey==='adar'||h.monthKey==='adar ii');
+  if(purimMonth && h.day===14) return [{date,name:'פורים',kind:'jewish'}];
+  const key=`${h.monthKey}-${h.day}`;
   const map={
-    '1-1':['ראש השנה','jewish'],'1-2':['ראש השנה','jewish'],
-    '1-10':['יום כיפור','jewish'],'1-15':['סוכות','jewish'],'1-22':['שמיני עצרת / שמחת תורה','jewish'],
-    '3-25':['חנוכה','jewish'],'5-15':['ט״ו בשבט','jewish'],
-    '7-14':['פורים','jewish'],'8-15':['פסח','jewish'],'8-21':['שביעי של פסח','jewish'],
-    '10-6':['שבועות','jewish']
+    'tishri-1':['ראש השנה','jewish'],'tishri-2':['ראש השנה','jewish'],
+    'tishri-10':['יום כיפור','jewish'],'tishri-15':['סוכות','jewish'],'tishri-22':['שמיני עצרת / שמחת תורה','jewish'],
+    'kislev-25':['חנוכה','jewish'],'shevat-15':['ט״ו בשבט','jewish'],
+    'nisan-15':['פסח','jewish'],'nisan-21':['שביעי של פסח','jewish'],
+    'sivan-6':['שבועות','jewish']
   };
   const v=map[key]; return v?[{date,name:v[0],kind:v[1]}]:[];
 }
@@ -153,14 +177,25 @@ function christianEvent(date){
   return ev;
 }
 function nationalEvent(date){
-  const recurring={
-    '04-27':'יום הזיכרון לשואה ולגבורה',
-    '05-14':'יום העצמאות',
-    '05-13':'יום הזיכרון לחללי מערכות ישראל',
-    '06-01':'יום ירושלים'
-  };
-  const n=recurring[date.slice(5)];
-  return n?[{date,name:n,kind:'national',note:'מועד ממלכתי כללי; תאריכים מסוימים בישראל עשויים להיות מוזזים לפי כללי הלוח הרשמי.'}]:[];
+  const h=hebrewDateParts(date); if(!h) return [];
+  const wd=new Date(date+'T12:00:00').getDay(); // 0=Sun..6=Sat
+  const out=[];
+  // Yom HaShoah: 27 Nisan (shifted from Fri to Thu 26, or from Sun to Mon 28)
+  if(h.monthKey==='nisan'){
+    if((h.day===27 && wd!==5 && wd!==0) || (h.day===26 && wd===4) || (h.day===28 && wd===1)){
+      out.push({date,name:'יום הזיכרון לשואה ולגבורה',kind:'national'});
+    }
+  }
+  if(h.monthKey==='iyar'){
+    // Yom HaAtzmaut (base 5 Iyar) & Yom HaZikaron (day before):
+    // If 5 Iyar is Fri -> Thu 4 / Wed 3; if Sat -> Thu 3 / Wed 2; if Mon -> Tue 6 / Mon 5.
+    const isIndep=(h.day===5 && wd!==5 && wd!==6 && wd!==1) || (h.day===4 && wd===4) || (h.day===3 && wd===4) || (h.day===6 && wd===2);
+    const isMem=(h.day===4 && wd!==4 && wd!==5 && wd!==0) || (h.day===3 && wd===3) || (h.day===2 && wd===3) || (h.day===5 && wd===1);
+    if(isMem) out.push({date,name:'יום הזיכרון לחללי מערכות ישראל',kind:'national'});
+    if(isIndep) out.push({date,name:'יום העצמאות',kind:'national'});
+    if(h.day===28) out.push({date,name:'יום ירושלים',kind:'national'});
+  }
+  return out;
 }
 const SPECIAL_EVENTS={
   '2026-10-27':[{date:'2026-10-27',name:'בחירות לכנסת ה־26',kind:'special',note:'אירוע חד־פעמי שמתעדכן עם גרסת האפליקציה.'}]
@@ -284,7 +319,7 @@ function dayShiftSummary(sh){
       <strong>${escapeHtml(dd)}</strong>
       <span>${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}</span>
     </div>
-    <div class="day-shift-pay">${currency(calcShift(sh).totalPay)}</div>
+    <div class="day-shift-pay">${currency(calcShift(sh).pay)}</div>
     <span class="day-shift-chevron">‹</span>
   </button>`;
 }
@@ -380,7 +415,16 @@ document.addEventListener('DOMContentLoaded',upgradeModernIcons);
 const APP_THEME_KEY='salaryApp.theme.v1';
 function getAppThemePrefs(){try{return Object.assign({mode:'light',color:'blue'},JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'))}catch(_){return {mode:'light',color:'blue'}}}
 function resolvedAppTheme(m){return m==='system'&&window.matchMedia? (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m}
-function applyAppTheme(){const p=getAppThemePrefs();document.documentElement.dataset.theme=resolvedAppTheme(p.mode);document.documentElement.dataset.appColor=p.color;document.querySelectorAll('[data-theme-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.themeMode===p.mode));document.querySelectorAll('[data-app-color]').forEach(b=>b.classList.toggle('selected',b.dataset.appColor===p.color))}
+function applyAppTheme(){
+  const p=getAppThemePrefs();
+  const theme=resolvedAppTheme(p.mode);
+  document.documentElement.dataset.theme=theme;
+  document.documentElement.dataset.appColor=p.color;
+  const metaTheme=document.querySelector('meta[name="theme-color"]');
+  if(metaTheme) metaTheme.setAttribute('content',theme==='dark'?'#202024':'#f7f8ff');
+  document.querySelectorAll('[data-theme-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.themeMode===p.mode));
+  document.querySelectorAll('[data-app-color]').forEach(b=>b.classList.toggle('selected',b.dataset.appColor===p.color));
+}
 function setAppThemeMode(mode){const p=getAppThemePrefs();p.mode=mode;localStorage.setItem(APP_THEME_KEY,JSON.stringify(p));applyAppTheme()}
 function setAppAccentColor(color){const p=getAppThemePrefs();p.color=color;localStorage.setItem(APP_THEME_KEY,JSON.stringify(p));applyAppTheme()}
 if(window.matchMedia){const mq=matchMedia('(prefers-color-scheme: dark)');const f=()=>{if(getAppThemePrefs().mode==='system')applyAppTheme()};mq.addEventListener?mq.addEventListener('change',f):mq.addListener(f)}
@@ -491,10 +535,17 @@ function normalizeHomeLayout(value){
   HOME_WIDGETS.forEach(w=>{ if(!seen.has(w.id)) result.push({id:w.id,visible:true}); });
   return result;
 }
+let _settingsCacheRaw=null;
+let _settingsCacheObj=null;
 function readStoredSettings(){
   try{
-    const s=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}');
-    return s && typeof s==='object' && !Array.isArray(s) ? s : {};
+    const raw=localStorage.getItem(KEY_SETTINGS)||'{}';
+    if(raw!==_settingsCacheRaw){
+      const parsed=JSON.parse(raw);
+      _settingsCacheRaw=raw;
+      _settingsCacheObj=(parsed && typeof parsed==='object' && !Array.isArray(parsed)) ? parsed : {};
+    }
+    return {..._settingsCacheObj};
   }catch(e){ return {}; }
 }
 function getSavedHomeLayout(){ return normalizeHomeLayout(readStoredSettings().homeLayout); }
@@ -954,8 +1005,8 @@ function finishActiveTripNow(shiftId,tripId){
   t.varianceMinutes=empty?0:(timing.minutes||0);
   t.updatedAt=new Date().toISOString();
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
-  renderTodayDashboard(); renderShifts();
-  if(!$('shiftDetailsModal')?.classList.contains('hidden')) openShiftDetails(shiftId);
+  renderTodayDashboard(); renderShifts(); refreshLiveQuickActions();
+  if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
 }
 window.finishActiveTripNow=finishActiveTripNow;
 
@@ -1754,12 +1805,19 @@ function deleteSelectedShifts(){
 
   if(!confirm(`למחוק ${count} ${count===1?'משמרת מסומנת':'משמרות מסומנות'}?`)) return;
 
+  const deletedIds=[...selectedShiftIds];
   shifts=shifts.filter(sh=>!selectedShiftIds.has(sh.id));
   selectedShiftIds.clear();
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  deletedIds.forEach(shiftId=>{
+    window.dispatchEvent(new CustomEvent('salary-shift-changed',{
+      detail:{action:'delete',shiftId}
+    }));
+  });
 
   renderShifts();
   renderSummary();
+  renderTodayDashboard();
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
 }
 
@@ -2408,7 +2466,7 @@ function renderPayslipComparison(){
   const month=$('payslipMonth').value;
   const app=monthlyPayrollTotals(month);
   const saved=payslips[month]||{};
-  let compared=0, mismatches=0, totalMoneyDiff=0;
+  let compared=0, mismatches=0, componentMoneyDiff=0, grossDiff=null;
 
   $('payslipCompareBody').innerHTML=payslipFields.map(f=>{
     const appValue=Number(f.app(app)||0);
@@ -2419,7 +2477,8 @@ function renderPayslipComparison(){
     if(hasValue){
       compared++;
       if(Math.abs(diff)>.009) mismatches++;
-      if(f.type==='money') totalMoneyDiff+=diff;
+      if(f.key==='gross') grossDiff=diff;
+      else if(f.type==='money') componentMoneyDiff+=diff;
     }
     const cls=diff===null?'':(Math.abs(diff)<.01?'diff-ok':(diff<0?'diff-bad':'diff-more'));
     return `<tr>
@@ -2430,6 +2489,9 @@ function renderPayslipComparison(){
     </tr>`;
   }).join('');
 
+  const totalMoneyDiff=grossDiff!==null ? grossDiff : componentMoneyDiff;
+  const moneyDiffLabel=grossDiff!==null ? 'הפרש ברוטו מול התלוש' : 'הפרש כספי ברכיבים שהוזנו';
+
   if(compared===0){
     $('payslipStatus').textContent='טרם הוזן תלוש';
     $('payslipCompareSummary').innerHTML='<div class="muted">הזן את נתוני התלוש ולחץ "שמור נתוני תלוש".</div>';
@@ -2439,7 +2501,7 @@ function renderPayslipComparison(){
       <div class="compare-summary-grid">
         <div class="compare-summary-box"><span>רכיבים שנבדקו</span><strong>${compared}</strong></div>
         <div class="compare-summary-box"><span>רכיבים עם הפרש</span><strong>${mismatches}</strong></div>
-        <div class="compare-summary-box"><span>הפרש כספי ברכיבים שהוזנו</span><strong class="${Math.abs(totalMoneyDiff)<.01?'diff-ok':(totalMoneyDiff<0?'diff-bad':'diff-more')}">${formatDiff(totalMoneyDiff,'money')}</strong></div>
+        <div class="compare-summary-box"><span>${moneyDiffLabel}</span><strong class="${Math.abs(totalMoneyDiff)<.01?'diff-ok':(totalMoneyDiff<0?'diff-bad':'diff-more')}">${formatDiff(totalMoneyDiff,'money')}</strong></div>
         <div class="compare-summary-box"><span>משמעות ההפרש</span><strong>${totalMoneyDiff<-.01?'פחות בתלוש':(totalMoneyDiff>.01?'יותר בתלוש':'תואם')}</strong></div>
       </div>`;
   }
@@ -2777,7 +2839,8 @@ function normalizeDdList(list,forcedType=null){
     type:forcedType || (String(x.type||'DD').toUpperCase()==='DDR'?'DDR':'DD'),
     number:String(x.number??'').trim(),
     start:normalizeOperationalTime(x.start),
-    end:normalizeOperationalTime(x.end)
+    end:normalizeOperationalTime(x.end),
+    ...(x.summary && typeof x.summary==='object'?{summary:x.summary}:{})
   })).filter(x=>x.number && isOperationalTime(x.start) && isOperationalTime(x.end));
 }
 function normalizeScheduleActivity(a={}){
@@ -2793,7 +2856,12 @@ function normalizeSchedules(raw={}){
     out[String(day)]={};
     Object.entries(src).forEach(([number,duty])=>{
       const activities=(Array.isArray(duty?.activities)?duty.activities:[]).map(normalizeScheduleActivity).filter(Boolean);
-      out[String(day)][String(number)]={start:normalizeOperationalTime(duty?.start),end:normalizeOperationalTime(duty?.end),activities};
+      out[String(day)][String(number)]={
+        start:normalizeOperationalTime(duty?.start),
+        end:normalizeOperationalTime(duty?.end),
+        ...(duty?.summary && typeof duty.summary==='object'?{summary:duty.summary}:{}),
+        activities
+      };
     });
   }
   return out;
@@ -2855,9 +2923,13 @@ function normalizeDdTables(data){
     sourceVersion:Number(data?.sourceVersion||data?.version||0)||0
   };
 }
+let _ddTablesCache=null;
+function invalidateDdTablesCache(){ _ddTablesCache=null; }
 function getDdTables(){
-  try{return normalizeDdTables(JSON.parse(localStorage.getItem(KEY_DD_TABLES)||'{}'));}
-  catch(e){return normalizeDdTables({});}
+  if(_ddTablesCache) return _ddTablesCache;
+  try{ _ddTablesCache=normalizeDdTables(JSON.parse(localStorage.getItem(KEY_DD_TABLES)||'{}')); }
+  catch(e){ _ddTablesCache=normalizeDdTables({}); }
+  return _ddTablesCache;
 }
 function getLineDdTables(line='red',tables=null){
   const t=tables||getDdTables();
@@ -2893,6 +2965,7 @@ function populateLineSelects(preferred={}){
 }
 function saveDdTables(t){
   const normalized=normalizeDdTables(t);
+  _ddTablesCache=normalized;
   localStorage.setItem(KEY_DD_TABLES,JSON.stringify(normalized));
   populateLineSelects();
   refreshDdStatus();
@@ -3160,6 +3233,7 @@ async function updateDdFromServer(){
     const {t,sourceVersion}=await fetchDdServerPayload();
     t.updatedAt=new Date().toISOString();
     t.sourceVersion=sourceVersion;
+    _ddTablesCache=t;
     localStorage.setItem(KEY_DD_TABLES,JSON.stringify(t));
     if(sourceVersion>0) localStorage.setItem(KEY_DD_SERVER_VERSION,String(sourceVersion));
     populateLineSelects();
@@ -3459,12 +3533,16 @@ function saveMonthlyEntry(){
 
   shifts=dedupeShifts(shifts);
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(added>0){
+    window.dispatchEvent(new CustomEvent('salary-notification-settings-changed'));
+  }
 
   const month=$('monthlyEntryMonth').value;
   if(month) $('shiftMonthFilter').value=month;
   $('shiftSpecialFilter').value='all';
   renderShifts();
   renderSummary();
+  renderTodayDashboard();
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
   closeMonthlyEntry();
 
@@ -3534,7 +3612,7 @@ $('openShiftModal').onclick=()=>{
   editingShiftId=null;
   $('addShift').textContent='הוסף משמרת';
   $('shiftModalTitle').textContent='הוספת משמרת';
-  $('date').value=new Date().toISOString().slice(0,10);
+  $('date').value=localDateIso();
   $('start').value='';
   $('end').value='';
   $('splitStart2').value='';
@@ -3706,7 +3784,7 @@ $('manualUpdateCheckBtn')?.addEventListener('click',async()=>{
     if(!res.ok) throw new Error('version');
     const data=await res.json(), latest=Number(data.version||0), latestLabel=String(data.displayVersion||latest);
     if(latest>APP_VERSION){
-      status.innerHTML=`קיים עדכון חדש: גרסה <strong>${latestLabel}</strong>.`;
+      status.innerHTML=`קיים עדכון חדש: גרסה <strong>${escapeHtml(latestLabel)}</strong>.`;
       if(confirm(`קיים עדכון חדש לגרסה ${latestLabel}. לעדכן עכשיו?`)){
         const reg=await navigator.serviceWorker?.getRegistration?.();
         if(reg) await reg.update().catch(()=>{});
@@ -3767,10 +3845,14 @@ $('monthFilter').onchange=renderSummary;
 
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
+  let personalEventsData=[], calendarPrefsData={}, themeData={};
   try{ shiftsData=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]'); }catch(e){ shiftsData=[]; }
   try{ settingsData=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}'); }catch(e){ settingsData={}; }
   try{ payslipsData=JSON.parse(localStorage.getItem(KEY_PAYSLIPS)||'{}'); }catch(e){ payslipsData={}; }
   try{ ddTablesData=JSON.parse(localStorage.getItem(KEY_DD_TABLES)||'{}'); }catch(e){ ddTablesData={}; }
+  try{ personalEventsData=JSON.parse(localStorage.getItem(PERSONAL_EVENTS_KEY)||'[]'); }catch(e){ personalEventsData=[]; }
+  try{ calendarPrefsData=JSON.parse(localStorage.getItem(CALENDAR_PREFS_KEY)||'{}'); }catch(e){ calendarPrefsData={}; }
+  try{ themeData=JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'); }catch(e){ themeData={}; }
 
   return {
     app: 'salary-work-hours',
@@ -3780,7 +3862,10 @@ function buildBackupPayload(){
       shifts: shiftsData,
       settings: settingsData,
       payslips: payslipsData,
-      ddTables: ddTablesData
+      ddTables: ddTablesData,
+      personalEvents: Array.isArray(personalEventsData)?personalEventsData:[],
+      calendarPrefs: calendarPrefsData && typeof calendarPrefsData==='object'?calendarPrefsData:{},
+      theme: themeData && typeof themeData==='object'?themeData:{}
     }
   };
 }
@@ -3943,7 +4028,20 @@ function applyBackupPayload(payload){
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(cleanShifts));
   localStorage.setItem(KEY_SETTINGS,JSON.stringify(payload.data.settings));
   localStorage.setItem(KEY_PAYSLIPS,JSON.stringify(payload.data.payslips));
-  if(payload.data.ddTables!==undefined) localStorage.setItem(KEY_DD_TABLES,JSON.stringify(normalizeDdTables(payload.data.ddTables)));
+  if(payload.data.ddTables!==undefined){
+    const normalizedDd=normalizeDdTables(payload.data.ddTables);
+    _ddTablesCache=normalizedDd;
+    localStorage.setItem(KEY_DD_TABLES,JSON.stringify(normalizedDd));
+  }
+  if(Array.isArray(payload.data.personalEvents)){
+    localStorage.setItem(PERSONAL_EVENTS_KEY,JSON.stringify(payload.data.personalEvents));
+  }
+  if(payload.data.calendarPrefs && typeof payload.data.calendarPrefs==='object' && !Array.isArray(payload.data.calendarPrefs)){
+    localStorage.setItem(CALENDAR_PREFS_KEY,JSON.stringify(payload.data.calendarPrefs));
+  }
+  if(payload.data.theme && typeof payload.data.theme==='object' && !Array.isArray(payload.data.theme)){
+    localStorage.setItem(APP_THEME_KEY,JSON.stringify(payload.data.theme));
+  }
 }
 
 async function restoreFromDrive(){
@@ -4057,8 +4155,14 @@ $('restoreFile').addEventListener('change',()=>{
 setupGoogleDriveBackup();
 
 $('clearBtn').onclick=()=>{
-  if(confirm('למחוק את כל המשמרות וההגדרות?')){
-    localStorage.removeItem(KEY_SHIFTS); localStorage.removeItem(KEY_SETTINGS); location.reload();
+  if(confirm('למחוק את כל המשמרות, התלושים, האירועים האישיים וההגדרות?')){
+    [
+      KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
+      PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY,
+      KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
+    ].forEach(k=>localStorage.removeItem(k));
+    clearAppUnlockSession();
+    location.reload();
   }
 };
 
