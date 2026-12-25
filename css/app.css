@@ -2490,6 +2490,130 @@ html[data-theme=dark] .shift-sort-btn{
   color:var(--text);
 }
 
+/* 1.5 — Sick & Vacation days UI */
+.leave-shift-box{
+  margin-top:12px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  border-radius:16px;
+  padding:13px;
+}
+.leave-shift-box.hidden{display:none!important}
+.leave-pct-presets{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:10px;
+}
+.leave-pct-chip{
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--card);
+  color:var(--text);
+  padding:6px 12px;
+  font-size:12px;
+  font-weight:750;
+  min-height:34px;
+  cursor:pointer;
+}
+.leave-pct-chip.selected{
+  background:var(--app-accent);
+  border-color:var(--app-accent);
+  color:#fff;
+}
+.leave-preview-box{
+  margin-top:10px;
+  padding:10px 12px;
+  border-radius:12px;
+  background:var(--card);
+  border:1px solid var(--line);
+  font-size:12px;
+  line-height:1.55;
+  color:var(--text);
+}
+.leave-preview-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  padding:3px 0;
+}
+.leave-preview-total{
+  margin-top:6px;
+  padding-top:6px;
+  border-top:1px solid var(--line);
+  display:flex;
+  justify-content:space-between;
+  font-weight:800;
+}
+.shift-leave-badge{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:800;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.shift-leave-badge.sick{
+  background:#ffe4e6;
+  color:#9f1239;
+}
+.shift-leave-badge.vacation{
+  background:#e0f2fe;
+  color:#075985;
+}
+.pill.pill-sick{
+  background:#ffe4e6;
+  color:#9f1239;
+  font-weight:800;
+}
+.pill.pill-vacation{
+  background:#e0f2fe;
+  color:#075985;
+  font-weight:800;
+}
+.shift-leave-summary{
+  margin-top:12px;
+  padding:12px 13px;
+  border-radius:16px;
+  background:var(--surface);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  cursor:pointer;
+}
+.shift-leave-summary strong{
+  font-size:16px;
+  font-weight:800;
+}
+.shift-leave-summary .shift-time-big{
+  font-size:20px;
+}
+html[data-theme=dark] .leave-pct-chip{
+  background:#242328;
+  border-color:#49454f;
+  color:#e6e1e5;
+}
+html[data-theme=dark] .leave-pct-chip.selected{
+  background:var(--app-accent);
+  border-color:var(--app-accent);
+  color:#fff;
+}
+html[data-theme=dark] .shift-leave-badge.sick,
+html[data-theme=dark] .pill.pill-sick{
+  background:#4c1d2b;
+  color:#fda4af;
+}
+html[data-theme=dark] .shift-leave-badge.vacation,
+html[data-theme=dark] .pill.pill-vacation{
+  background:#16384d;
+  color:#7dd3fc;
+}
+
+
 
 
 

@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=107d">
+  <link rel="stylesheet" href="./css/app.css?v=107e">
 </head>
 <body>
 <header>
@@ -201,6 +201,8 @@
           <label>סינון משמרות</label>
           <select id="shiftSpecialFilter">
             <option value="all">כל המשמרות</option>
+            <option value="sick">יום מחלה</option>
+            <option value="vacation">יום חופש</option>
             <option value="hasReport">דוח נהג</option>
             <option value="hasApproval">אישור / שינוי</option>
             <option value="friday">שישי</option>
@@ -674,14 +676,43 @@
     <div class="modal-body">
       
       <div class="grid">
-        <div><label>תאריך</label><input id="date" type="date"></div>
+        <div><label id="dateLabel">תאריך</label><input id="date" type="date"></div>
         <div>
-          <label>הערות</label>
-          <textarea id="notes" rows="3" placeholder="הערות למשמרת"></textarea>
-          <input id="breakMin" type="hidden" value="0">
+          <label>סוג יום</label>
+          <select id="dayType">
+            <option value="auto">אוטומטי לפי תאריך</option>
+            <option value="regular">יום רגיל</option>
+            <option value="split">פיצול</option>
+            <option value="friday">שישי</option>
+            <option value="saturday">שבת</option>
+            <option value="holiday">חג</option>
+            <option value="sick">יום מחלה</option>
+            <option value="vacation">יום חופש</option>
+          </select>
         </div>
-        <div><label id="startLabel">שעת התחלה</label><input id="start" type="time"></div>
-        <div><label id="endLabel">שעת סיום</label><input id="end" type="time"></div>
+        <div id="shiftStartWrap"><label id="startLabel">שעת התחלה</label><input id="start" type="time"></div>
+        <div id="shiftEndWrap"><label id="endLabel">שעת סיום</label><input id="end" type="time"></div>
+      </div>
+
+      <div id="leaveShiftFields" class="leave-shift-box hidden" aria-hidden="true">
+        <div id="leaveShiftTitle" class="split-shift-title">פרטי יום מחלה / חופש</div>
+        <div class="grid">
+          <div id="leaveDaysCountWrap">
+            <label>מספר ימים ברצף</label>
+            <input id="leaveDaysCount" type="number" min="1" max="30" step="1" value="1">
+          </div>
+          <div id="leavePayPctWrap">
+            <label id="leavePayPctLabel">אחוז תשלום %</label>
+            <input id="leavePayPct" type="number" min="0" max="200" step="1" value="100" placeholder="לפי חוק">
+          </div>
+        </div>
+        <div class="leave-pct-presets" aria-label="אחוזי תשלום מהירים">
+          <button type="button" class="leave-pct-chip" data-leave-pct="0">0%</button>
+          <button type="button" class="leave-pct-chip" data-leave-pct="50">50%</button>
+          <button type="button" class="leave-pct-chip" data-leave-pct="100">100%</button>
+          <button type="button" class="leave-pct-chip hidden" id="leaveAutoLawBtn" data-leave-pct="auto">לפי חוק (0/50/50/100)</button>
+        </div>
+        <div id="leavePreviewBox" class="leave-preview-box"></div>
       </div>
 
       <div id="splitShiftFields" class="split-shift-box hidden">
@@ -701,56 +732,50 @@
         <div class="note" style="margin-top:8px">לא חייבים להזין עכשיו את שעות הפיצול. אם המשמרת נוצרה מ־DD מעל 12 שעות, עד לעדכון השעות בפועל החישוב יהיה זמני לפי שעות ה־DD. ביום המשמרת אפשר לעדכן יציאה 1, כניסה 2 ויציאה 2. אם בפועל לא חזרת לחלק השני, אפשר לסמן זאת בעריכה.</div>
       </div>
 
-      <div class="grid">
-      </div>
       <div style="height:10px"></div>
       <div class="grid">
-        <div>
+        <div id="shiftLineWrap">
           <label>קו</label>
           <select id="shiftLine">
             <option value="red">אדום</option>
           </select>
         </div>
-        <div>
-          <label>סוג יום</label>
-          <select id="dayType">
-            <option value="auto">אוטומטי לפי תאריך</option>
-            <option value="regular">יום רגיל</option>
-            <option value="split">פיצול</option>
-            <option value="friday">שישי</option>
-            <option value="saturday">שבת</option>
-            <option value="holiday">חג</option>
-          </select>
-        </div>
-        <div>
+        <div id="shiftDdWrap">
           <label>DD / DDR</label>
           <select id="ddPreset">
             <option value="">בחר DD</option>
           </select>
           <div class="note" style="margin-top:5px">DD שאורכו מעל 12 שעות מזוהה אוטומטית כפיצול. ב־DD קצר יותר אפשר עדיין לבחור פיצול ידנית.</div>
         </div>
+        <div>
+          <label>הערות</label>
+          <textarea id="notes" rows="2" placeholder="הערות למשמרת"></textarea>
+          <input id="breakMin" type="hidden" value="0">
+        </div>
         <div><label>תוספת ידנית ₪</label><input id="bonus" type="number" step="0.01" value="0"></div>
       </div>
 
-      <div style="height:10px"></div>
-      <h3>תוספות מיוחדות למשמרת</h3>
-      <div class="grid">
-        <div>
-          <label>סיבוב נוסף</label>
-          <select id="extraLoopType">
-            <option value="none">ללא</option>
-            <option value="half">חצי סיבוב</option>
-            <option value="full">סיבוב</option>
-          </select>
-        </div>
-        <div>
-          <label>קווי לילה</label>
-          <select id="nightLineType">
-            <option value="none">ללא</option>
-            <option value="to2">עד 02:00</option>
-            <option value="to3">עד 03:00</option>
-            <option value="over3">מעל 03:00</option>
-          </select>
+      <div id="shiftSpecialExtrasWrap">
+        <div style="height:10px"></div>
+        <h3>תוספות מיוחדות למשמרת</h3>
+        <div class="grid">
+          <div>
+            <label>סיבוב נוסף</label>
+            <select id="extraLoopType">
+              <option value="none">ללא</option>
+              <option value="half">חצי סיבוב</option>
+              <option value="full">סיבוב</option>
+            </select>
+          </div>
+          <div>
+            <label>קווי לילה</label>
+            <select id="nightLineType">
+              <option value="none">ללא</option>
+              <option value="to2">עד 02:00</option>
+              <option value="to3">עד 03:00</option>
+              <option value="over3">מעל 03:00</option>
+            </select>
+          </div>
         </div>
       </div>
       <div style="height:12px"></div>
@@ -1138,7 +1163,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=107d"></script>
+<script src="./js/app.js?v=107e"></script>
 
 
 <script type="module" src="./js/push.js"></script>

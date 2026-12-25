@@ -312,14 +312,17 @@ function deletePersonalEventFromModal(){
 
 
 function dayShiftSummary(sh){
-  const dd=(sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):'משמרת';
+  const c=calcShift(sh);
+  const leave=isLeaveShift(sh);
+  const title=leave ? leaveTypeLabel(sh.dayType) : ((sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):'משמרת');
+  const sub=leave ? `תשלום ${c.leavePayPct}% · ${fmtMin(c.grossMinutes)} שע׳` : `${sh.start||'—'}–${sh.end||'—'}`;
   return `<button type="button" class="day-shift-card" onclick="openShiftDetails('${sh.id}')">
     <div class="day-shift-icon">${materialIcon('shifts')}</div>
     <div class="day-shift-main">
-      <strong>${escapeHtml(dd)}</strong>
-      <span>${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}</span>
+      <strong>${escapeHtml(title)}</strong>
+      <span>${escapeHtml(sub)}</span>
     </div>
-    <div class="day-shift-pay">${currency(calcShift(sh).pay)}</div>
+    <div class="day-shift-pay">${currency(c.pay)}</div>
     <span class="day-shift-chevron">‹</span>
   </button>`;
 }
@@ -382,10 +385,12 @@ function closeDayDetails(){
   else showAppTab('mainDashboard',{remember:true,historyMode:'pop'});
 }
 function openAddShiftForDate(date){
+  if(typeof resetShiftModalForm==='function') resetShiftModalForm(date);
   openShiftModal(false);
   setTimeout(()=>{
     if($('date')) $('date').value=date;
     if(typeof refreshDdPresetOptions==='function') refreshDdPresetOptions();
+    if(typeof updateSplitShiftUi==='function') updateSplitShiftUi();
   },0);
 }
 
@@ -607,7 +612,7 @@ function saveHomeLayout(){
 function shiftSignature(sh){
   return [
     sh.date||'', sh.start||'', sh.end||'', String(sh.breakMin||0), String(sh.notes||''),
-    sh.dayType||'auto', sh.splitEnd1||'', sh.splitStart2||'', sh.splitEnd2||'', String(!!sh.splitDidNotReturn), String(sh.bonus||0),
+    sh.dayType||'auto', String(sh.leavePayPct??''), sh.splitEnd1||'', sh.splitStart2||'', sh.splitEnd2||'', String(!!sh.splitDidNotReturn), String(sh.bonus||0),
     sh.extraLoopType||'none', sh.nightLineType||'none',
     shiftLine(sh), sh.ddType||'', String(sh.ddNumber||'')
   ].join('|');
@@ -733,7 +738,9 @@ function openReportModal(shiftId,reportId=''){
 
   $('reportModalTitle').textContent=existing?'עריכת דוח נהג':'הוספת דוח נהג';
   const dd=(sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
-  $('reportShiftInfo').textContent=`משמרת ${formatDateHe(sh.date)} · ${dd} · ${sh.dayType==='split'?`${sh.start}–${sh.splitEnd1||sh.end}${sh.splitStart2&&sh.splitEnd2?` / ${sh.splitStart2}–${sh.splitEnd2}`:''}`:`${sh.start}–${sh.end}`}`;
+  $('reportShiftInfo').textContent=isLeaveShift(sh)
+    ? `${leaveTypeLabel(sh.dayType)} ${formatDateHe(sh.date)} · ${calcShift(sh).leavePayPct}%`
+    : `משמרת ${formatDateHe(sh.date)} · ${dd} · ${sh.dayType==='split'?`${sh.start}–${sh.splitEnd1||sh.end}${sh.splitStart2&&sh.splitEnd2?` / ${sh.splitStart2}–${sh.splitEnd2}`:''}`:`${sh.start}–${sh.end}`}`;
   $('reportCreatedAtLabel').textContent=formatDateTimeHe(pendingReportCreatedAt);
   $('reportEventTime').value=existing?.eventTime || localTimeHm();
   populateReportTypeSelect(existing?.type||'');
@@ -1549,11 +1556,169 @@ function splitGapText(info){
   if(info.gapMinutes<180) return `⚠ הפיצול הוא ${fmtMin(info.gapMinutes)} בלבד — פחות מ־3 שעות. כדאי לדבר עם הסדרן ולסדר את זה.`;
   return `הפסקת פיצול: ${fmtMin(info.gapMinutes)} ✓`;
 }
+function isLeaveShift(sh){
+  return sh?.dayType==='sick' || sh?.dayType==='vacation';
+}
+function leaveTypeLabel(type){
+  if(type==='sick') return 'יום מחלה';
+  if(type==='vacation') return 'יום חופש';
+  return '';
+}
+function addDaysIso(dateStr, delta){
+  const parts=String(dateStr||'').split('-').map(Number);
+  if(parts.length!==3 || parts.some(Number.isNaN)) return '';
+  const d=new Date(parts[0], parts[1]-1, parts[2] + Number(delta||0), 12, 0, 0, 0);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function consecutivePriorSickDays(dateStr, excludeId=null){
+  if(!dateStr) return 0;
+  const sickDates=new Set(
+    shifts
+      .filter(sh=>sh && sh.id!==excludeId && sh.dayType==='sick' && sh.date)
+      .map(sh=>sh.date)
+  );
+  let count=0;
+  let cursor=addDaysIso(dateStr,-1);
+  while(cursor && sickDates.has(cursor) && count<60){
+    count++;
+    cursor=addDaysIso(cursor,-1);
+  }
+  return count;
+}
+function defaultSickPctForDayIndex(dayNumber){
+  if(dayNumber<=1) return 0;
+  if(dayNumber<=3) return 50;
+  return 100;
+}
+let leavePctManuallyEdited=false;
+
+function buildLeaveDayPlan(dayType, startDate, daysCount, rawPct, manualOverride, excludeId=null){
+  const s=getSettings();
+  const regHours=Math.max(0, Number(s.regularDailyHours||8));
+  const base=Math.max(0, Number(s.baseRate||0));
+  const count=Math.max(1, Math.min(30, Math.round(Number(daysCount||1))));
+  const priorSick=dayType==='sick' ? consecutivePriorSickDays(startDate, excludeId) : 0;
+  const parsedPct=rawPct!=='' && rawPct!==null && rawPct!==undefined && !Number.isNaN(Number(rawPct))
+    ? Math.max(0, Number(rawPct))
+    : null;
+  const items=[];
+  for(let i=0;i<count;i++){
+    const date=addDaysIso(startDate,i);
+    let pct;
+    if(dayType==='sick'){
+      if(manualOverride && parsedPct!==null) pct=parsedPct;
+      else pct=defaultSickPctForDayIndex(priorSick + i + 1);
+    }else{
+      pct=parsedPct!==null ? parsedPct : 100;
+    }
+    const pay=regHours * base * (pct / 100);
+    const paidMinutes=Math.round(regHours * 60 * (pct / 100));
+    items.push({date, dayNumber: priorSick + i + 1, pct, pay, paidMinutes, regHours});
+  }
+  return items;
+}
+
+function updateLeaveShiftUi(){
+  const dayType=$('dayType')?.value||'auto';
+  const isLeave=dayType==='sick' || dayType==='vacation';
+  const leaveBox=$('leaveShiftFields');
+  leaveBox?.classList.toggle('hidden',!isLeave);
+  if(leaveBox) leaveBox.setAttribute('aria-hidden',isLeave?'false':'true');
+
+  ['shiftStartWrap','shiftEndWrap','shiftLineWrap','shiftDdWrap','shiftSpecialExtrasWrap'].forEach(id=>{
+    const el=$(id);
+    if(el) el.classList.toggle('hidden',isLeave);
+  });
+
+  const isEditing=!!editingShiftId;
+  const daysWrap=$('leaveDaysCountWrap');
+  if(daysWrap) daysWrap.classList.toggle('hidden',isEditing);
+
+  if($('dateLabel')){
+    $('dateLabel').textContent=(isLeave && !isEditing && Number($('leaveDaysCount')?.value||1)>1)
+      ? 'תאריך התחלה'
+      : 'תאריך';
+  }
+
+  if(!isLeave) return;
+
+  const isSick=dayType==='sick';
+  if($('leaveShiftTitle')){
+    $('leaveShiftTitle').textContent=isSick ? 'פרטי יום מחלה' : 'פרטי יום חופש';
+  }
+  const autoLawBtn=$('leaveAutoLawBtn');
+  if(autoLawBtn) autoLawBtn.classList.toggle('hidden',!isSick || isEditing);
+
+  const pctInput=$('leavePayPct');
+  const pctLabel=$('leavePayPctLabel');
+  if(pctLabel){
+    pctLabel.textContent='אחוז תשלום %';
+  }
+  if(pctInput && !leavePctManuallyEdited){
+    if(isSick && !isEditing){
+      pctInput.value='';
+      pctInput.placeholder='לפי חוק';
+    }else if(isSick && isEditing){
+      const dStr=$('date')?.value||localDateIso();
+      const defPct=defaultSickPctForDayIndex(consecutivePriorSickDays(dStr, editingShiftId)+1);
+      if(pctInput.value==='') pctInput.value=String(defPct);
+      pctInput.placeholder=String(defPct);
+    }else{
+      pctInput.value='100';
+      pctInput.placeholder='100';
+    }
+  }
+
+  document.querySelectorAll('.leave-pct-chip').forEach(btn=>{
+    const val=btn.dataset.leavePct;
+    const active=(val==='auto' && isSick && !isEditing && !leavePctManuallyEdited)
+      || (val!=='auto' && pctInput && pctInput.value!=='' && Number(pctInput.value)===Number(val) && (leavePctManuallyEdited || !isSick || isEditing));
+    btn.classList.toggle('active',!!active);
+  });
+
+  const preview=$('leavePreviewBox');
+  if(!preview) return;
+  const startDate=$('date')?.value||localDateIso();
+  const daysCount=isEditing ? 1 : Math.max(1, Math.min(30, Math.round(Number($('leaveDaysCount')?.value||1))));
+  const rawPct=pctInput?.value ?? '';
+  const plan=buildLeaveDayPlan(dayType, startDate, daysCount, rawPct, leavePctManuallyEdited || isEditing, editingShiftId);
+  const s=getSettings();
+  const regHours=Number(s.regularDailyHours||8);
+  const base=Number(s.baseRate||0);
+  const fullDayPay=regHours*base;
+  const totalPay=plan.reduce((acc,x)=>acc+x.pay,0);
+
+  const rowsHtml=plan.slice(0,10).map((item,idx)=>{
+    const dayTag=isSick ? `יום מחלה ${item.dayNumber}` : (plan.length>1 ? `יום חופש ${idx+1}` : 'יום חופש');
+    return `<div class="leave-preview-row">
+      <span>${escapeHtml(item.date?`${item.date.slice(8,10)}/${item.date.slice(5,7)} (${dayNameHe(item.date)})`:'—')} · ${dayTag}</span>
+      <strong>${item.pct}% · ${currency(item.pay)}</strong>
+    </div>`;
+  }).join('');
+  const extraCountHtml=plan.length>10
+    ? `<div class="leave-preview-row"><span>ועוד ${plan.length-10} ימים נוספים...</span><strong>—</strong></div>`
+    : '';
+
+  preview.innerHTML=`
+    <div class="leave-preview-row" style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(103,80,164,.14)">
+      <span>בסיס מההגדרות: ${regHours} שע׳ × ${currency(base)}</span>
+      <strong>יום מלא ${currency(fullDayPay)}</strong>
+    </div>
+    ${rowsHtml}${extraCountHtml}
+    <div class="leave-preview-total">
+      <span>סה״כ ${plan.length} ${plan.length===1?'יום':'ימים'} (ללא נסיעות ואש״ל)</span>
+      <strong>${currency(totalPay)}</strong>
+    </div>`;
+}
+
 function updateSplitShiftUi(){
-  const isSplit=$('dayType')?.value==='split';
+  updateLeaveShiftUi();
+  const dayType=$('dayType')?.value||'auto';
+  const isLeave=dayType==='sick' || dayType==='vacation';
+  const isSplit=dayType==='split';
   const splitBox=$('splitShiftFields');
-  splitBox?.classList.toggle('hidden',!isSplit);
-  if(splitBox) splitBox.setAttribute('aria-hidden',isSplit?'false':'true');
+  splitBox?.classList.toggle('hidden',!isSplit || isLeave);
+  if(splitBox) splitBox.setAttribute('aria-hidden',isSplit && !isLeave?'false':'true');
   if($('startLabel')) $('startLabel').textContent=isSplit?'כניסה 1 / תחילת DD':'שעת התחלה';
   if($('endLabel')) $('endLabel').textContent=isSplit?'יציאה 1 / סוף DD זמני':'שעת סיום';
 
@@ -1613,6 +1778,28 @@ function dayMultiplier(type,s){
 }
 function calcShift(sh){
   const s=getSettings();
+
+  if(isLeaveShift(sh)){
+    const base=Number(s.baseRate||0);
+    const regHours=Math.max(0, Number(s.regularDailyHours||8));
+    const defaultPct=sh.dayType==='vacation' ? 100 : 0;
+    const rawPct=sh.leavePayPct;
+    const leavePayPct=(rawPct!==undefined && rawPct!==null && rawPct!=='' && !Number.isNaN(Number(rawPct)))
+      ? Math.max(0, Number(rawPct))
+      : defaultPct;
+    const paidMinutes=Math.round(regHours * 60 * (leavePayPct / 100));
+    const regPay=regHours * base * (leavePayPct / 100);
+    const bonus=Number(sh.bonus||0);
+    const pay=regPay + bonus;
+    return {
+      grossMinutes:paidMinutes,workedMinutes:paidMinutes,splitBonusMinutes:0,splitReturned:false,
+      splitGapMinutes:null,splitGapOk:true,isSplit:false,splitProvisional:false,provisional:false,didNotReturn:false,
+      isLeave:true,leavePayPct,
+      regMin:paidMinutes,ot1Min:0,ot2Min:0,nightMin:0,type:sh.dayType,
+      regPay,ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus,
+      extraLoopPay:0,nightLinePay:0,specialPay:0,pay
+    };
+  }
 
   if(!sh.extraLoopType){
     if(sh.extraLoop) sh.extraLoopType='full';
@@ -1715,6 +1902,7 @@ function calcShift(sh){
   return {
     grossMinutes,workedMinutes,splitBonusMinutes,splitReturned:split.returned,
     splitGapMinutes:split.gapMinutes,splitGapOk:split.gapOk,isSplit:split.isSplit,splitProvisional:split.provisional,provisional:split.provisional,didNotReturn:split.didNotReturn,
+    isLeave:false,leavePayPct:null,
     regMin,ot1Min,ot2Min,nightMin,type,
     regPay,ot1Pay,ot2Pay,nightExtra,travel,perDiem,bonus,
     extraLoopPay,nightLinePay,specialPay,pay
@@ -1725,7 +1913,7 @@ function monthlyTravelForShifts(list){
   const s=getSettings();
   const perDay=Math.max(0,Number(s.travelPerDay||0));
   const cap=Math.max(0,Number(s.travelMonthlyCap||0));
-  const workDays=new Set((Array.isArray(list)?list:[]).map(sh=>sh.date).filter(Boolean)).size;
+  const workDays=new Set((Array.isArray(list)?list:[]).filter(sh=>!isLeaveShift(sh)).map(sh=>sh.date).filter(Boolean)).size;
   const uncapped=workDays*perDay;
   const paid=cap>0 ? Math.min(uncapped,cap) : uncapped;
   return {workDays,perDay,cap,uncapped,paid,capReached:cap>0 && uncapped>cap};
@@ -1799,6 +1987,8 @@ function renderShiftReportTypeFilter(){
 
 function shiftMatchesSpecialFilter(sh, filter){
   if(!filter || filter==='all') return true;
+  if(filter==='sick') return sh.dayType==='sick';
+  if(filter==='vacation') return sh.dayType==='vacation';
 
   if(filter==='hasReport'){
     const reports=normalizedReports(sh);
@@ -1938,8 +2128,11 @@ function renderShifts(){
 
   $('shiftList').innerHTML=filtered.map(sh=>{
     const c=calcShift(sh);
-    const route=shiftRouteEndpoints(sh);
-    const label=sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]);
+    const isLeave=!!c.isLeave;
+    const route=isLeave?{start:'',end:''}:shiftRouteEndpoints(sh);
+    const label=isLeave
+      ? leaveTypeLabel(c.type)
+      : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]));
     const selected=selectedShiftIds.has(sh.id);
     const reports=normalizedReports(sh);
     const approvals=normalizedApprovals(sh);
@@ -1948,9 +2141,10 @@ function renderShifts(){
       ? (reportTypes.length ? `דוח · ${reportTypes[0]}` : 'דוח נהג')
       : (reportTypes.length ? `${reports.length} דוחות · ${reportTypes.slice(0,2).join(', ')}${reportTypes.length>2?'…':''}` : `${reports.length} דוחות`);
     const approvalBadgeText=approvals.length===1 ? 'אישור / שינוי' : `${approvals.length} אישורים / שינויים`;
-    const hasDd=(sh.ddType && sh.ddNumber!=='');
+    const hasDd=!isLeave && (sh.ddType && sh.ddNumber!=='');
     const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
     const lineName=lineLabel(shiftLine(sh));
+    const regHours=Number(getSettings().regularDailyHours||8);
     return `<article class="shift shift-card" data-shift-id="${escapeHtml(sh.id)}">
       <div class="shift-card-top">
         <input
@@ -1962,54 +2156,70 @@ function renderShifts(){
         >
         <div class="shift-card-title-row">
           <button type="button" class="shift-date-link" onclick="openShiftDetails('${sh.id}')">${sh.date.slice(8,10)}/${sh.date.slice(5,7)} · ${escapeHtml(dayNameHe(sh.date))}</button>
-          ${hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:''}
+          ${isLeave
+            ? `<span class="shift-leave-badge ${c.type}">${escapeHtml(label)} · ${c.leavePayPct}%</span>`
+            : (hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:'')}
         </div>
       </div>
 
-      <div class="shift-schedule-box" role="button" tabindex="0" onclick="openShiftDetails('${sh.id}')">
-        <div class="shift-schedule-row">
-          <div class="shift-leg-place">
-            ${route.start
-              ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(route.start)}</strong>`
-              : `<span class="shift-leg-label">התחלה</span>`}
-          </div>
-          <div class="shift-leg-time">
-            <span class="shift-leg-at">בשעה</span>
-            <strong class="shift-time-big">${escapeHtml(sh.start||'—')}</strong>
-          </div>
-        </div>
-        <div class="shift-schedule-row">
-          <div class="shift-leg-place">
-            ${route.end
-              ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(route.end)}</strong>`
-              : `<span class="shift-leg-label">סיום</span>`}
-          </div>
-          <div class="shift-leg-time">
-            <span class="shift-leg-at">בשעה</span>
-            <strong class="shift-time-big">${escapeHtml(sh.end||'—')}</strong>
-          </div>
-        </div>
-      </div>
+      ${isLeave
+        ? `<div class="shift-leave-summary" role="button" tabindex="0" onclick="openShiftDetails('${sh.id}')">
+            <div>
+              <strong>${escapeHtml(label)} · תשלום ${c.leavePayPct}%</strong>
+              <small>יום עבודה ${regHours} שע׳${c.grossMinutes?` · ${fmtMin(c.grossMinutes)} שעות לתשלום`:' · ללא תשלום (0%)'}</small>
+            </div>
+            <strong>${currency(c.pay)}</strong>
+          </div>`
+        : `<div class="shift-schedule-box" role="button" tabindex="0" onclick="openShiftDetails('${sh.id}')">
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                ${route.start
+                  ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(route.start)}</strong>`
+                  : `<span class="shift-leg-label">התחלה</span>`}
+              </div>
+              <div class="shift-leg-time">
+                <span class="shift-leg-at">בשעה</span>
+                <strong class="shift-time-big">${escapeHtml(sh.start||'—')}</strong>
+              </div>
+            </div>
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                ${route.end
+                  ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(route.end)}</strong>`
+                  : `<span class="shift-leg-label">סיום</span>`}
+              </div>
+              <div class="shift-leg-time">
+                <span class="shift-leg-at">בשעה</span>
+                <strong class="shift-time-big">${escapeHtml(sh.end||'—')}</strong>
+              </div>
+            </div>
+          </div>`}
 
-      ${sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>${c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ פיצול קצר מ־3 שעות — לבדוק מול הסדרן</div>`:''}`:''}
+      ${!isLeave && sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>${c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ פיצול קצר מ־3 שעות — לבדוק מול הסדרן</div>`:''}`:''}
 
       <div class="shift-card-pills">
-        <span class="pill">${label}</span>
-        ${c.type==='saturday'?`<span class="pill">225%</span>`:''}
-        <span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>
-        ${c.isSplit?`<span class="pill">עבודה בפועל ${fmtMin(c.workedMinutes)}</span>`:''}
-        ${c.splitBonusMinutes?`<span class="pill">+1:00 פיצול</span>`:''}
-        ${c.nightMin?`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`:''}
-        ${sh.extraLoopType==='half'?`<span class="pill">חצי סיבוב</span>`:''}
-        ${sh.extraLoopType==='full'?`<span class="pill">סיבוב</span>`:''}
-        ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
-        ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
-        ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}
+        ${isLeave
+          ? `<span class="pill pill-${c.type}">${escapeHtml(label)} ${c.leavePayPct}%</span>
+             ${c.grossMinutes?`<span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>`:`<span class="pill">0% · ללא תשלום</span>`}
+             ${c.bonus>0?`<span class="pill">תוספת ${currency(c.bonus)}</span>`:''}`
+          : `<span class="pill">${label}</span>
+             ${c.type==='saturday'?`<span class="pill">225%</span>`:''}
+             <span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>
+             ${c.isSplit?`<span class="pill">עבודה בפועל ${fmtMin(c.workedMinutes)}</span>`:''}
+             ${c.splitBonusMinutes?`<span class="pill">+1:00 פיצול</span>`:''}
+             ${c.nightMin?`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`:''}
+             ${sh.extraLoopType==='half'?`<span class="pill">חצי סיבוב</span>`:''}
+             ${sh.extraLoopType==='full'?`<span class="pill">סיבוב</span>`:''}
+             ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
+             ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
+             ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}`}
         ${reports.length?`<span class="pill pill-report">${escapeHtml(reportBadgeText)}</span>`:''}
         ${approvals.length?`<span class="pill pill-approval">${escapeHtml(approvalBadgeText)}</span>`:''}
       </div>
 
-      <div class="shift-card-pay muted">שכר למשמרת: <strong>${currency(c.pay)}</strong></div>
+      ${sh.notes?`<div class="muted" style="font-size:12.5px;margin-top:6px">${escapeHtml(sh.notes)}</div>`:''}
+
+      <div class="shift-card-pay muted">${isLeave?'תשלום ליום: ':'שכר למשמרת: '}<strong>${currency(c.pay)}</strong></div>
 
       <div class="shift-card-actions">
         <button type="button" class="secondary" onclick="editShift('${sh.id}')">ערוך</button>
@@ -2342,43 +2552,61 @@ function openShiftDetails(id,{historyMode='push'}={}){
   const sh=shifts.find(x=>x.id===id);
   if(!sh) return;
   const c=calcShift(sh);
-  const breakInfo=shiftBreakInfo(sh);
-  const routeEndpoints=shiftRouteEndpoints(sh);
-  const dayLabel=sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]||'');
+  const isLeave=!!c.isLeave;
+  const breakInfo=isLeave?{known:false,minutes:0}:shiftBreakInfo(sh);
+  const routeEndpoints=isLeave?{start:'',end:''}:shiftRouteEndpoints(sh);
+  const dayLabel=isLeave
+    ? leaveTypeLabel(c.type)
+    : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]||''));
   const isSaturday=c.type==='saturday';
-  const ddText=(sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
+  const ddText=isLeave
+    ? `${dayLabel} · ${c.leavePayPct}%`
+    : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
   const hourParts=[];
-  if(!isSaturday && c.regMin>0) hourParts.push(`רגיל ${fmtMin(c.regMin)}`);
-  if(isSaturday && c.grossMinutes>0) hourParts.push(`שבת 225% ${fmtMin(c.grossMinutes)}`);
-  if(c.ot1Min>0) hourParts.push(`125% ${fmtMin(c.ot1Min)}`);
-  if(c.ot2Min>0) hourParts.push(`150% ${fmtMin(c.ot2Min)}`);
-  if(c.nightMin>0) hourParts.push(`לילה ${fmtMin(c.nightMin)}`);
+  if(isLeave){
+    const regHours=Number(getSettings().regularDailyHours||8);
+    hourParts.push(`יום עבודה ${regHours} שע׳ × ${c.leavePayPct}%`);
+  }else{
+    if(!isSaturday && c.regMin>0) hourParts.push(`רגיל ${fmtMin(c.regMin)}`);
+    if(isSaturday && c.grossMinutes>0) hourParts.push(`שבת 225% ${fmtMin(c.grossMinutes)}`);
+    if(c.ot1Min>0) hourParts.push(`125% ${fmtMin(c.ot1Min)}`);
+    if(c.ot2Min>0) hourParts.push(`150% ${fmtMin(c.ot2Min)}`);
+    if(c.nightMin>0) hourParts.push(`לילה ${fmtMin(c.nightMin)}`);
+  }
 
   const payParts=[];
-  if(!isSaturday && (c.regPay||0)>0) payParts.push(`רגיל ${detailMoney(c.regPay)}`);
-  if(isSaturday && (c.regPay||0)>0) payParts.push(`שבת ${detailMoney(c.regPay)}`);
-  if((c.ot1Pay||0)>0) payParts.push(`125% ${detailMoney(c.ot1Pay)}`);
-  if((c.ot2Pay||0)>0) payParts.push(`150% ${detailMoney(c.ot2Pay)}`);
-  if((c.nightExtra||0)>0) payParts.push(`לילה ${detailMoney(c.nightExtra)}`);
+  if(isLeave){
+    payParts.push(`${dayLabel} (${c.leavePayPct}%) ${detailMoney(c.regPay)}`);
+  }else{
+    if(!isSaturday && (c.regPay||0)>0) payParts.push(`רגיל ${detailMoney(c.regPay)}`);
+    if(isSaturday && (c.regPay||0)>0) payParts.push(`שבת ${detailMoney(c.regPay)}`);
+    if((c.ot1Pay||0)>0) payParts.push(`125% ${detailMoney(c.ot1Pay)}`);
+    if((c.ot2Pay||0)>0) payParts.push(`150% ${detailMoney(c.ot2Pay)}`);
+    if((c.nightExtra||0)>0) payParts.push(`לילה ${detailMoney(c.nightExtra)}`);
+  }
 
-  $('shiftDetailsPageTitle').textContent=`${formatDateHe(sh.date)} · ${ddText}`;
+  $('shiftDetailsPageTitle').textContent=isLeave ? `${formatDateHe(sh.date)} · ${dayLabel}` : `${formatDateHe(sh.date)} · ${ddText}`;
   $('shiftDetailsPageContent').innerHTML=`
     <div class="shift-page-hero">
       <div class="shift-page-hero-main">
-        <span>${escapeHtml(lineLabel(shiftLine(sh)))} · ${escapeHtml(dayLabel)}</span>
+        <span>${isLeave?'היעדרות בתשלום':escapeHtml(lineLabel(shiftLine(sh)))} · ${escapeHtml(dayLabel)}</span>
         <strong>${escapeHtml(ddText)}</strong>
         <small>${escapeHtml(formatDateHe(sh.date))}</small>
       </div>
-      <div class="shift-page-hero-time">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}</div>
+      <div class="shift-page-hero-time">${isLeave?`${c.leavePayPct}%`:`${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}`}</div>
       ${(routeEndpoints.start||routeEndpoints.end)?`<div class="shift-page-route"><span>מתחיל: <strong>${escapeHtml(routeEndpoints.start||'—')}</strong></span><span>מסיים: <strong>${escapeHtml(routeEndpoints.end||'—')}</strong></span></div>`:''}
     </div>
     <div class="shift-detail-cards">
       <div class="shift-detail-card summary-tile">
-        <div class="shift-detail-card-title">שעות</div>
-        <div class="shift-detail-card-main">${sh.dayType==='split'
-          ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
-          : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`}</div>
-        <div class="shift-detail-card-sub">${c.isSplit?`עבודה בפועל ${fmtMin(c.workedMinutes)} · לתשלום ${fmtMin(c.grossMinutes)}`:`${fmtMin(c.grossMinutes)}`} · ${escapeHtml(dayLabel)} · ${escapeHtml(ddText)}</div>
+        <div class="shift-detail-card-title">${isLeave?'פרטי יום':'שעות'}</div>
+        <div class="shift-detail-card-main">${isLeave
+          ? `${escapeHtml(dayLabel)} · ${c.leavePayPct}%`
+          : (sh.dayType==='split'
+            ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
+            : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`)}</div>
+        <div class="shift-detail-card-sub">${isLeave
+          ? `שעות לתשלום: ${fmtMin(c.grossMinutes)} · ללא נסיעות ואש״ל`
+          : `${c.isSplit?`עבודה בפועל ${fmtMin(c.workedMinutes)} · לתשלום ${fmtMin(c.grossMinutes)}`:`${fmtMin(c.grossMinutes)}`} · ${escapeHtml(dayLabel)} · ${escapeHtml(ddText)}`}</div>
         ${c.splitBonusMinutes?`<div class="shift-detail-card-sub">כולל תוספת שעת פיצול: +1:00</div>`:''}
         ${c.isSplit&&c.provisional?`<div class="shift-detail-card-sub">חישוב זמני לפי שעות ה־DD — שעות הפיצול טרם עודכנו</div>`:''}
         ${c.isSplit&&c.didNotReturn?`<div class="shift-detail-card-sub">לא חזר לחלק השני — ללא תוספת שעה</div>`:''}
@@ -2389,40 +2617,40 @@ function openShiftDetails(id,{historyMode='push'}={}){
       <div class="shift-detail-card summary-tile">
         <div class="shift-detail-card-title">שכר</div>
         <div class="shift-detail-card-main">${detailMoney(c.pay||0)}</div>
-        <div class="shift-detail-card-sub">שכר צפוי למשמרת</div>
+        <div class="shift-detail-card-sub">${isLeave?'תשלום צפוי ליום':'שכר צפוי למשמרת'}</div>
         ${payParts.length?`<div class="shift-detail-card-sub">${payParts.map(escapeHtml).join(' · ')}</div>`:''}
         ${(c.travel||0)>0?`<div class="shift-detail-mini"><span>נסיעות</span><strong>${detailMoney(c.travel)}</strong></div>`:''}
         ${(c.perDiem||0)>0?`<div class="shift-detail-mini"><span>אש"ל</span><strong>${detailMoney(c.perDiem)}</strong></div>`:''}
         ${(c.specialPay||0)>0?`<div class="shift-detail-mini"><span>תוספות</span><strong>${detailMoney(c.specialPay)}</strong></div>`:''}
         ${(c.bonus||0)>0?`<div class="shift-detail-mini"><span>ידני</span><strong>${detailMoney(c.bonus)}</strong></div>`:''}
       </div>
-      <div class="shift-detail-wide">
+      ${isLeave?'':`<div class="shift-detail-wide">
         <div class="break-summary"><span>זמן הפסקות בין סיבובים</span><strong>${breakInfo.known?fmtMin(breakInfo.minutes):'לא ידוע'}</strong></div>
         ${operationalMetricsHtml(sh)}
-      </div>
+      </div>`}
     </div>
 
-    <div class="shift-details-section">
+    ${isLeave?'':`<div class="shift-details-section">
       <div class="shift-head" style="margin-bottom:8px"><h3 style="margin:0">מה קרה במשמרת</h3><span class="filter-count">ציר זמן</span></div>
       ${shiftTimelineHtml(sh)}
-    </div>
+    </div>`}
 
     ${sh.notes?`
       <div class="shift-details-section">
-        <div class="shift-detail-card-title">הערות משמרת</div>
+        <div class="shift-detail-card-title">${isLeave?'הערות':'הערות משמרת'}</div>
         <div class="report-text">${escapeHtml(sh.notes)}</div>
       </div>`:''}
 
     <div class="shift-page-main-actions">
-      <button type="button" class="secondary" onclick="editShiftFromDetails('${sh.id}')">עריכת משמרת</button>
+      <button type="button" class="secondary" onclick="editShiftFromDetails('${sh.id}')">${isLeave?'עריכת אחוז / פרטים':'עריכת משמרת'}</button>
       <button type="button" class="secondary" onclick="exportShiftPdf('${sh.id}')">PDF משמרת</button>
     </div>
 
-    <div class="shift-details-section">
+    ${isLeave?'':`<div class="shift-details-section">
       <div class="shift-head" style="margin-bottom:8px"><h3 style="margin:0">נסיעות / חצאי סיבוב</h3><span class="filter-count">${normalizedTrips(sh).length} נסיעות</span></div>
       ${tripsHtmlForShift(sh)}
       <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button></div>
-    </div>
+    </div>`}
 
     <div class="shift-details-section">
       <div class="shift-head" style="margin-bottom:8px">
@@ -2447,9 +2675,9 @@ function openShiftDetails(id,{historyMode='push'}={}){
     </div>
 
     <div class="shift-danger-zone">
-      <div class="shift-danger-zone-title">מחיקת משמרת</div>
+      <div class="shift-danger-zone-title">${isLeave?'מחיקת רישום':'מחיקת משמרת'}</div>
       <p>מחיקת המשמרת תמחק גם את הסיבובים, הדוחות והאישורים ששמורים בתוכה.</p>
-      <button type="button" class="danger shift-delete-button" onclick="deleteShiftFromDetails('${sh.id}')">מחיקת המשמרת</button>
+      <button type="button" class="danger shift-delete-button" onclick="deleteShiftFromDetails('${sh.id}')">${isLeave?'מחיקת היום':'מחיקת המשמרת'}</button>
     </div>
   `;
 
@@ -2461,9 +2689,12 @@ function exportShiftPdf(id){
   const sh=shifts.find(x=>x.id===id); if(!sh) return;
   const c=calcShift(sh), bi=shiftBreakInfo(sh), om=shiftOperationalMetrics(sh);
   const trips=normalizedTrips(sh), reports=normalizedReports(sh), approvals=normalizedApprovals(sh);
-  const dayLabel=sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]||'');
-  const dd=(sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
-  const intervals=sh.dayType==='split' ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}` : `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}`;
+  const isLeave=!!c.isLeave;
+  const dayLabel=isLeave ? leaveTypeLabel(c.type) : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]||''));
+  const dd=isLeave ? `${dayLabel} (${c.leavePayPct}%)` : ((sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
+  const intervals=isLeave
+    ? `${escapeHtml(dayLabel)} · ${c.leavePayPct}%`
+    : (sh.dayType==='split' ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}` : `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}`);
   const timeline=shiftTimelineHtml(sh).replace(/ onclick="[^"]*"/g,'').replace(/ role="button"/g,'').replace(/ tabindex="0"/g,'');
   const html=`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>משמרת ${escapeHtml(formatDateHe(sh.date))}</title><style>
   @page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,"Segoe UI",sans-serif;color:#111;direction:rtl;font-size:12px;margin:0}h1{font-size:22px;margin:0 0 4px}.sub{color:#555;margin-bottom:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.box,.section{border:1px solid #d8dbe2;border-radius:10px;padding:11px}.big{font-size:20px;font-weight:700;margin:4px 0}.section{margin-top:12px}.section h2{font-size:15px;margin:0 0 8px}.row{padding:6px 0;border-bottom:1px solid #eee}.row:last-child{border:0}.muted{color:#666;font-size:11px}.shift-timeline{position:relative;padding-right:26px}.shift-timeline:before{content:"";position:absolute;right:8px;top:10px;bottom:10px;width:2px;background:#ddd}.timeline-item{position:relative;display:grid;grid-template-columns:48px 1fr;gap:8px;padding:5px 0}.timeline-dot{position:absolute;right:-22px;top:10px;width:10px;height:10px;border-radius:50%;background:white;border:3px solid #444}.timeline-time{font-weight:700;direction:ltr;text-align:right}.timeline-card{border:1px solid #ddd;border-radius:8px;padding:7px}.timeline-title{font-weight:700}.timeline-meta{font-size:10px;color:#666;margin-top:2px}@media print{button{display:none!important}}
@@ -2517,6 +2748,16 @@ window.editShift=id=>{
   $('breakMin').value=sh.breakMin||0;
   $('notes').value=sh.notes||'';
   $('dayType').value=sh.dayType||'auto';
+  if($('leaveDaysCount')) $('leaveDaysCount').value='1';
+  if(isLeaveShift(sh)){
+    const defPct=sh.dayType==='vacation'?100:0;
+    const pct=(sh.leavePayPct!==undefined && sh.leavePayPct!==null && sh.leavePayPct!=='') ? sh.leavePayPct : defPct;
+    if($('leavePayPct')) $('leavePayPct').value=String(pct);
+    leavePctManuallyEdited=true;
+  }else{
+    if($('leavePayPct')) $('leavePayPct').value='100';
+    leavePctManuallyEdited=false;
+  }
   updateSplitShiftUi();
   $('bonus').value=sh.bonus||0;
   $('extraLoopType').value=sh.extraLoopType||'none';
@@ -2532,6 +2773,10 @@ window.editShift=id=>{
 };
 
 function shiftDeleteLabel(sh){
+  if(isLeaveShift(sh)){
+    const c=calcShift(sh);
+    return `${formatDateHe(sh.date)} · ${leaveTypeLabel(sh.dayType)} (${c.leavePayPct}%)`;
+  }
   const dd=(sh.ddType&&sh.ddNumber!=='')?` · ${displayShiftDd(sh)}`:'';
   return `${formatDateHe(sh.date)}${dd} · ${sh.start||'—'}–${sh.end||'—'}`;
 }
@@ -2778,7 +3023,8 @@ function renderSummary(){
   const travelInfo=monthlyTravelForShifts(filtered);
   let totals={
     grossMinutes:0,nightMin:0,weekendMin:0,pay:0,
-    regPay:0,saturdayMin:0,saturdayPay:0,ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus:0,specialPay:0,
+    regPay:0,saturdayMin:0,saturdayPay:0,sickCount:0,sickPay:0,vacationCount:0,vacationPay:0,
+    ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus:0,specialPay:0,
     halfLoopCount:0,halfLoopPay:0,fullLoopCount:0,fullLoopPay:0,
     nightTo2Count:0,nightTo2Pay:0,nightTo3Count:0,nightTo3Pay:0,
     nightOver3Count:0,nightOver3Pay:0
@@ -2786,13 +3032,19 @@ function renderSummary(){
   filtered.forEach(sh=>{
     const c=calcShift(sh);
     totals.grossMinutes+=c.grossMinutes; totals.nightMin+=c.nightMin; totals.pay+=c.pay;
-    if(c.type!=='regular') totals.weekendMin+=c.grossMinutes;
+    if(c.type==='friday' || c.type==='saturday' || c.type==='holiday') totals.weekendMin+=c.grossMinutes;
 
-    // Saturday is already paid correctly by calcShift() at 225%.
-    // Separate it here only for clearer display; do not alter the payroll math.
+    // Saturday / sick / vacation are already paid accurately by calcShift().
+    // Separate them here only for clearer display; do not alter the payroll math.
     if(c.type==='saturday'){
       totals.saturdayMin += c.grossMinutes;
       totals.saturdayPay += c.regPay;
+    }else if(c.type==='sick'){
+      totals.sickCount++;
+      totals.sickPay += c.regPay;
+    }else if(c.type==='vacation'){
+      totals.vacationCount++;
+      totals.vacationPay += c.regPay;
     }else{
       totals.regPay += c.regPay;
     }
@@ -2852,6 +3104,8 @@ function renderSummary(){
   const grossRows = `
     <div class="payroll-row"><span>שעות רגילות / תעריף יום</span><span>${currency(totals.regPay)}</span></div>
     ${totals.saturdayMin?`<div class="payroll-row"><span>שבת 225% <span class="muted">(${fmtMin(totals.saturdayMin)} שעות)</span></span><span>${currency(totals.saturdayPay)}</span></div>`:''}
+    ${totals.sickCount?`<div class="payroll-row"><span>ימי מחלה <span class="muted">(${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'})</span></span><span>${currency(totals.sickPay)}</span></div>`:''}
+    ${totals.vacationCount?`<div class="payroll-row"><span>ימי חופש <span class="muted">(${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'})</span></span><span>${currency(totals.vacationPay)}</span></div>`:''}
     <div class="payroll-row"><span>שעות נוספות 125%</span><span>${currency(totals.ot1Pay)}</span></div>
     <div class="payroll-row"><span>שעות נוספות 150%</span><span>${currency(totals.ot2Pay)}</span></div>
     <div class="payroll-row"><span>תוספת לילה</span><span>${currency(totals.nightExtra)}</span></div>
@@ -3818,11 +4072,12 @@ $('clearMonthlyDd').onclick=()=>{
 };
 $('saveMonthlyEntry').onclick=saveMonthlyEntry;
 
-$('openShiftModal').onclick=()=>{
+function resetShiftModalForm(dateStr=localDateIso()){
   editingShiftId=null;
+  leavePctManuallyEdited=false;
   $('addShift').textContent='הוסף משמרת';
   $('shiftModalTitle').textContent='הוספת משמרת';
-  $('date').value=localDateIso();
+  $('date').value=dateStr||localDateIso();
   $('start').value='';
   $('end').value='';
   $('splitStart2').value='';
@@ -3831,11 +4086,18 @@ $('openShiftModal').onclick=()=>{
   $('breakMin').value='0';
   $('notes').value='';
   $('dayType').value='auto';
+  if($('leaveDaysCount')) $('leaveDaysCount').value='1';
+  if($('leavePayPct')) $('leavePayPct').value='100';
   $('bonus').value='0';
   $('extraLoopType').value='none';
   $('nightLineType').value='none';
   if($('shiftLine')) $('shiftLine').value=defaultLineKey();
   $('ddPreset').value='';
+  updateSplitShiftUi();
+}
+
+$('openShiftModal').onclick=()=>{
+  resetShiftModalForm(localDateIso());
   openShiftModal(false);
 };
 $('closeShiftModal').onclick=closeShiftModal;
@@ -3853,7 +4115,9 @@ $('closeShiftDetails').onclick=closeShiftDetails;
 $('shiftDetailsBackdrop').onclick=closeShiftDetails;
 
 $('addShift').onclick=()=>{
-  const isSplit=$('dayType').value==='split';
+  const dayTypeVal=$('dayType').value||'auto';
+  const isLeave=dayTypeVal==='sick' || dayTypeVal==='vacation';
+  const isSplit=dayTypeVal==='split';
   const splitStart2=$('splitStart2').value||'';
   const splitEnd2=$('splitEnd2').value||'';
   const didNotReturn=isSplit && !!$('splitDidNotReturn')?.checked;
@@ -3863,6 +4127,118 @@ $('addShift').onclick=()=>{
     alert('יש למלא תאריך.');
     return;
   }
+
+  if(isLeave){
+    const startDate=$('date').value;
+    const rawPct=$('leavePayPct')?.value ?? '';
+    const notesVal=$('notes').value.trim();
+    const bonusVal=$('bonus').value||'0';
+    const oldShift=editingShiftId?shifts.find(x=>x.id===editingShiftId):null;
+
+    if(editingShiftId){
+      const defaultPct=dayTypeVal==='vacation'
+        ? 100
+        : defaultSickPctForDayIndex(consecutivePriorSickDays(startDate, editingShiftId)+1);
+      const pct=(rawPct!=='' && !Number.isNaN(Number(rawPct))) ? Math.max(0, Number(rawPct)) : defaultPct;
+      const data={
+        ...(oldShift||{}),
+        id:editingShiftId,
+        date:startDate,
+        start:'',
+        end:'',
+        splitEnd1:'',
+        splitStart2:'',
+        splitEnd2:'',
+        splitDidNotReturn:false,
+        breakMin:'0',
+        notes:notesVal,
+        dayType:dayTypeVal,
+        leavePayPct:pct,
+        bonus:bonusVal,
+        extraLoopType:'none',
+        nightLineType:'none',
+        ddType:'',
+        ddNumber:'',
+        line:oldShift?.line||defaultLineKey()
+      };
+      const duplicate=shifts.some(x=>x.id!==editingShiftId && shiftSignature(x)===shiftSignature(data));
+      if(duplicate){
+        alert('כבר קיים רישום זהה בתאריך הזה.');
+        return;
+      }
+      const idx=shifts.findIndex(x=>x.id===editingShiftId);
+      if(idx>=0) shifts[idx]=data;
+      editingShiftId=null;
+      $('addShift').textContent='הוסף משמרת';
+      shifts=dedupeShifts(shifts);
+      localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+      renderShifts(); renderSummary(); renderTodayDashboard();
+      if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+      window.dispatchEvent(new CustomEvent('salary-shift-changed',{
+        detail:{action:'upsert',shiftId:data.id}
+      }));
+      resetShiftModalForm(localDateIso());
+      closeShiftModal();
+      return;
+    }
+
+    const daysCount=Math.max(1, Math.min(30, Math.round(Number($('leaveDaysCount')?.value||1))));
+    const plan=buildLeaveDayPlan(dayTypeVal, startDate, daysCount, rawPct, leavePctManuallyEdited, null);
+    let addedIds=[];
+    let skipped=0;
+    plan.forEach((item,i)=>{
+      if(!item.date) return;
+      const entry={
+        id:crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${i}-${Math.random().toString(36).slice(2,6)}`,
+        date:item.date,
+        start:'',
+        end:'',
+        splitEnd1:'',
+        splitStart2:'',
+        splitEnd2:'',
+        splitDidNotReturn:false,
+        breakMin:'0',
+        notes:notesVal,
+        dayType:dayTypeVal,
+        leavePayPct:item.pct,
+        bonus:i===0 ? bonusVal : '0',
+        extraLoopType:'none',
+        nightLineType:'none',
+        ddType:'',
+        ddNumber:'',
+        line:defaultLineKey()
+      };
+      const duplicate=shifts.some(x=>shiftSignature(x)===shiftSignature(entry) || (x.date===entry.date && x.dayType===entry.dayType));
+      if(duplicate){
+        skipped++;
+        return;
+      }
+      shifts.push(entry);
+      addedIds.push(entry.id);
+    });
+
+    if(!addedIds.length){
+      alert(daysCount===1?'הרישום הזה כבר קיים בתאריך שנבחר.':'כל הימים שנבחרו כבר קיימים ולא נשמרו שוב.');
+      return;
+    }
+
+    shifts=dedupeShifts(shifts);
+    localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+    renderShifts(); renderSummary(); renderTodayDashboard();
+    if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+    addedIds.forEach(shiftId=>{
+      window.dispatchEvent(new CustomEvent('salary-shift-changed',{
+        detail:{action:'upsert',shiftId}
+      }));
+    });
+    if(skipped>0){
+      alert(`נשמרו ${addedIds.length} ימים (${skipped} ימים שכבר היו קיימים דולגו).`);
+    }
+    resetShiftModalForm(localDateIso());
+    closeShiftModal();
+    return;
+  }
+
   // Manual shifts still need basic times. DD shifts can be saved for the month
   // using the DD's planned hours and updated with actual split times later.
   if(!selectedDdKey && (!$('start').value || !$('end').value)){
@@ -3920,7 +4296,8 @@ $('addShift').onclick=()=>{
     splitDidNotReturn:didNotReturn,
     breakMin:$('breakMin').value,
     notes:$('notes').value.trim(),
-    dayType:$('dayType').value,
+    dayType:dayTypeVal,
+    leavePayPct:null,
     bonus:$('bonus').value,
     extraLoopType:$('extraLoopType').value,
     nightLineType:$('nightLineType').value,
@@ -3957,27 +4334,54 @@ $('addShift').onclick=()=>{
   shifts=dedupeShifts(shifts);
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
   renderShifts(); renderSummary(); renderTodayDashboard();
+  if(typeof renderPayslipComparison==='function') renderPayslipComparison();
   window.dispatchEvent(new CustomEvent('salary-shift-changed',{
     detail:{action:'upsert',shiftId:data.id}
   }));
 
-  $('start').value='';
-  $('end').value='';
-  $('splitStart2').value='';
-  $('splitEnd2').value='';
-  if($('splitDidNotReturn')) $('splitDidNotReturn').checked=false;
-  $('bonus').value='0';
-  $('extraLoopType').value='none';
-  $('nightLineType').value='none';
-  $('ddPreset').value='';
-  $('dayType').value='auto';
-  updateSplitShiftUi();
+  resetShiftModalForm(localDateIso());
   closeShiftModal();
 };
 
 $('shiftLine')?.addEventListener('change',()=>{ $('ddPreset').value=''; refreshDdPresetOptions(); });
-$('date')?.addEventListener('change',refreshDdPresetOptions);
-$('dayType')?.addEventListener('change',updateSplitShiftUi);
+$('date')?.addEventListener('change',()=>{ refreshDdPresetOptions(); updateSplitShiftUi(); });
+$('dayType')?.addEventListener('change',()=>{
+  const dt=$('dayType')?.value;
+  if(dt==='sick' || dt==='vacation'){
+    if(editingShiftId){
+      const dStr=$('date')?.value||localDateIso();
+      if($('leavePayPct')) $('leavePayPct').value=dt==='vacation'?'100':String(defaultSickPctForDayIndex(consecutivePriorSickDays(dStr, editingShiftId)+1));
+      leavePctManuallyEdited=true;
+    }else{
+      leavePctManuallyEdited=false;
+    }
+  }
+  updateSplitShiftUi();
+});
+$('leaveDaysCount')?.addEventListener('input',updateLeaveShiftUi);
+$('leaveDaysCount')?.addEventListener('change',updateLeaveShiftUi);
+$('leavePayPct')?.addEventListener('input',()=>{
+  const dt=$('dayType')?.value;
+  if(dt==='sick' && !editingShiftId && $('leavePayPct').value===''){
+    leavePctManuallyEdited=false;
+  }else{
+    leavePctManuallyEdited=true;
+  }
+  updateLeaveShiftUi();
+});
+document.querySelectorAll('.leave-pct-chip').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const val=btn.dataset.leavePct;
+    if(val==='auto'){
+      leavePctManuallyEdited=false;
+      if($('leavePayPct')) $('leavePayPct').value='';
+    }else{
+      leavePctManuallyEdited=true;
+      if($('leavePayPct')) $('leavePayPct').value=val;
+    }
+    updateLeaveShiftUi();
+  });
+});
 $('end')?.addEventListener('change',updateSplitShiftUi);
 $('splitStart2')?.addEventListener('change',updateSplitShiftUi);
 $('splitEnd2')?.addEventListener('change',updateSplitShiftUi);
@@ -4411,7 +4815,7 @@ function specialDescription(sh){
 function exportMonthlyPdf(){
   const month=$('monthFilter').value;
   const filtered=(month?shifts.filter(s=>s.date.startsWith(month)):shifts)
-    .slice().sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+    .slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.start||'').localeCompare(String(b.start||'')));
   const travelInfo=monthlyTravelForShifts(filtered);
 
   if(!filtered.length){
@@ -4423,13 +4827,16 @@ function exportMonthlyPdf(){
     const c=calcShift(sh);
     const specialText=specialDescription(sh);
     const extraPayments=c.travel+c.perDiem+c.specialPay+c.bonus+c.nightExtra;
+    const shiftTitle=c.isLeave
+      ? `${escapeHtml(leaveTypeLabel(c.type))} (${c.leavePayPct}%)`
+      : `${escapeHtml(sh.start||'—')}-${escapeHtml(sh.end||'—')}`;
     return `
       <tr>
         <td>${escapeHtml(formatDateHe(sh.date))}</td>
         <td>${escapeHtml(dayNameHe(sh.date))}</td>
         <td>
-          ${escapeHtml(sh.start)}-${escapeHtml(sh.end)}
-          ${(sh.ddType && sh.ddNumber!=='')?`<div class="small">${escapeHtml(displayShiftDd(sh))}</div>`:''}${sh.notes?`<div class="small">${escapeHtml(sh.notes)}</div>`:''}
+          ${shiftTitle}
+          ${(!c.isLeave && sh.ddType && sh.ddNumber!=='')?`<div class="small">${escapeHtml(displayShiftDd(sh))}</div>`:''}${sh.notes?`<div class="small">${escapeHtml(sh.notes)}</div>`:''}
         </td>
         <td>${fmtMin(c.grossMinutes)}</td>
         <td>${fmtMin(c.regMin)}</td>
@@ -4604,6 +5011,11 @@ function dashboardTotalsForList(list){
 }
 function shiftStatusText(sh){
   if(!sh) return '';
+  if(isLeaveShift(sh)){
+    const c=calcShift(sh);
+    return `${leaveTypeLabel(sh.dayType)} · תשלום ${c.leavePayPct}%`;
+  }
+  if(!sh.start || !sh.end) return '';
   const now=new Date();
   const [y,m,d]=sh.date.split('-').map(Number);
   const [shh,smm]=sh.start.split(':').map(Number);
@@ -5001,22 +5413,25 @@ function renderTodayDashboard(){
   }else{
     const liveToday=todays.find(x=>shiftLiveState(x).visible);
     const sh=liveToday||todays[0], c=calcShift(sh);
-    const dd=(sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
+    const isLeave=!!c.isLeave;
+    const dd=isLeave ? leaveTypeLabel(sh.dayType) : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
     const todayReports=normalizedReports(sh).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
     $('todayShiftContent').innerHTML=`
-      ${liveShiftPanelHtml(sh)}
+      ${isLeave?'':liveShiftPanelHtml(sh)}
       <div class="today-shift-open" onclick="openShiftDetails('${sh.id}')">
         <div class="today-shift-open-head">
-          <span class="today-shift-open-title">המשמרת שלי</span>
+          <span class="today-shift-open-title">${isLeave?escapeHtml(leaveTypeLabel(sh.dayType)):'המשמרת שלי'}</span>
           <span class="today-open-hint">לחץ לפרטים ›</span>
         </div>
         <div class="today-shift-grid">
-          <div class="today-chip"><span>DD / משמרת</span><strong>${escapeHtml(dd)}</strong></div>
-          <div class="today-chip"><span>שעות</span><strong>${sh.dayType==='split'
-            ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` / ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
-            : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`}</strong></div>
-          <div class="today-chip"><span>${c.isSplit?'עבודה / לתשלום':'משך'}</span><strong>${c.isSplit?`${fmtMin(c.workedMinutes)} / ${fmtMin(c.grossMinutes)}`:fmtMin(c.grossMinutes)}</strong></div>
-          <div class="today-chip"><span>שכר צפוי</span><strong>${currency(c.pay)}</strong></div>
+          <div class="today-chip"><span>${isLeave?'סוג יום':'DD / משמרת'}</span><strong>${escapeHtml(dd)}</strong></div>
+          <div class="today-chip"><span>${isLeave?'אחוז תשלום':'שעות'}</span><strong>${isLeave
+            ? `${c.leavePayPct}%`
+            : (sh.dayType==='split'
+              ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` / ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
+              : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`)}</strong></div>
+          <div class="today-chip"><span>${isLeave?'שעות לתשלום':(c.isSplit?'עבודה / לתשלום':'משך')}</span><strong>${c.isSplit?`${fmtMin(c.workedMinutes)} / ${fmtMin(c.grossMinutes)}`:fmtMin(c.grossMinutes)}</strong></div>
+          <div class="today-chip"><span>${isLeave?'תשלום ליום':'שכר צפוי'}</span><strong>${currency(c.pay)}</strong></div>
         </div>
         <div class="today-status">${escapeHtml(shiftStatusText(sh))}${todays.length>1?` · קיימות ${todays.length} משמרות היום${liveToday?' · מוצגת הפעילה עכשיו':''}`:''}</div>
         ${c.isSplit&&c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ הפיצול קצר מ־3 שעות — דבר עם הסדרן כדי לסדר את זה.</div>`:''}
@@ -5092,7 +5507,9 @@ function renderDashboardCalendar(){
     const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
     const first=items[0];
     const events=calendarEventsForDate(date);
-    const dd=first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '';
+    const dd=first && isLeaveShift(first)
+      ? (first.dayType==='sick'?'מחלה':'חופש')
+      : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
     const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
     const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
 
@@ -5119,15 +5536,7 @@ function renderDashboardCalendar(){
 function openDashboardCalendarDate(date){
   const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   if(items.length){ openShiftDetails(items[0].id); return; }
-  editingShiftId=null;
-  $('addShift').textContent='הוסף משמרת';
-  $('shiftModalTitle').textContent='הוספת משמרת';
-  $('date').value=date;
-  $('start').value=''; $('end').value='';
-  $('splitStart2').value=''; $('splitEnd2').value='';
-  $('breakMin').value='0'; $('notes').value=''; $('dayType').value='auto'; updateSplitShiftUi(); $('bonus').value='0';
-  $('extraLoopType').value='none'; $('nightLineType').value='none';
-  $('ddPreset').value='';
+  resetShiftModalForm(date);
   refreshDdPresetOptions();
   openShiftModal(false);
 }
