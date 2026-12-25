@@ -31,7 +31,7 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-const CACHE_NAME = 'notebook-v1.7.4';
+const CACHE_NAME = 'notebook-v1.7.5';
 const APP_FILES = [
   './',
   './index.html',
@@ -42,7 +42,7 @@ const APP_FILES = [
   './icon-192.png',
   './icon-512.png',
   './css/app.css?v=107e',
-  './js/app.js?v=107e',
+  './js/app.js?v=107f',
   './js/push.js'
 ];
 

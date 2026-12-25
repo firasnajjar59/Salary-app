@@ -985,6 +985,10 @@ function tripElapsedMinutes(sh,t,now=new Date()){
   const [hh,mm]=String(t.startTime).split(':').map(Number);
   if(!y||!m||!d||Number.isNaN(hh)||Number.isNaN(mm)) return 0;
   const start=new Date(y,m-1,d,hh,mm,0,0);
+  const shiftStartMin=hmToMinutes(sh.start), tripStartMin=hmToMinutes(t.startTime);
+  if(shiftStartMin!==null && tripStartMin!==null && tripStartMin<shiftStartMin){
+    start.setDate(start.getDate()+1);
+  }
   if(now<start) return 0;
   return Math.max(0,Math.floor((now-start)/60000));
 }
@@ -2310,24 +2314,33 @@ function totalDrivingMinutes(sh,{live=false}={}){
 function elapsedWorkedMinutes(sh,now=new Date()){
   if(!sh?.date||!sh?.start) return 0;
   const [y,m,d]=sh.date.split('-').map(Number);
-  const dateBase=(hm)=>{
+  const dateBase=(hm,minAfter=null)=>{
     if(!hm) return null;
     const [hh,mm]=hm.split(':').map(Number);
-    return new Date(y,m-1,d,hh,mm,0,0);
+    if(Number.isNaN(hh)||Number.isNaN(mm)) return null;
+    const dt=new Date(y,m-1,d,hh,mm,0,0);
+    if(minAfter && dt<=minAfter) dt.setDate(dt.getDate()+1);
+    return dt;
   };
-  const elapsedInterval=(aHm,bHm)=>{
-    const a=dateBase(aHm), b=dateBase(bHm); if(!a||!b) return 0;
-    if(b<=a) b.setDate(b.getDate()+1);
-    if(now<=a) return 0;
+  const elapsedRange=(a,b)=>{
+    if(!a||!b||now<=a) return 0;
     const stop=now<b?now:b;
     return Math.max(0,Math.floor((stop-a)/60000));
   };
   if(sh.dayType==='split' && sh.splitEnd1){
-    let x=elapsedInterval(sh.start,sh.splitEnd1);
-    if(sh.splitStart2&&sh.splitEnd2) x+=elapsedInterval(sh.splitStart2,sh.splitEnd2);
+    const s1=dateBase(sh.start);
+    const e1=dateBase(sh.splitEnd1,s1);
+    let x=elapsedRange(s1,e1);
+    if(sh.splitStart2&&sh.splitEnd2){
+      const s2=dateBase(sh.splitStart2,e1);
+      const e2=dateBase(sh.splitEnd2,s2);
+      x+=elapsedRange(s2,e2);
+    }
     return x;
   }
-  return elapsedInterval(sh.start,sh.end);
+  const s=dateBase(sh.start);
+  const e=dateBase(sh.end,s);
+  return elapsedRange(s,e);
 }
 function shiftOperationalMetrics(sh,{live=false}={}){
   const c=calcShift(sh);
@@ -2349,44 +2362,44 @@ function operationalMetricsHtml(sh,{live=false}={}){
   </div>`;
 }
 function shiftLiveState(sh,now=new Date()){
-  if(!sh?.date||!sh?.start) return {visible:false,state:'none'};
+  if(!sh?.date||!sh?.start||isLeaveShift(sh)) return {visible:false,state:'none'};
   const [y,m,d]=String(sh.date).split('-').map(Number);
   if(!y||!m||!d) return {visible:false,state:'none'};
-  const mk=(hm)=>{
+  const mk=(hm,minAfter=null)=>{
     if(!hm) return null;
     const [hh,mm]=String(hm).split(':').map(Number);
     if(Number.isNaN(hh)||Number.isNaN(mm)) return null;
-    return new Date(y,m-1,d,hh,mm,0,0);
+    const dt=new Date(y,m-1,d,hh,mm,0,0);
+    if(minAfter && dt<=minAfter) dt.setDate(dt.getDate()+1);
+    return dt;
   };
-  const inInterval=(aHm,bHm)=>{
-    const a=mk(aHm), b=mk(bHm); if(!a||!b) return false;
-    if(b<=a) b.setDate(b.getDate()+1);
-    return now>=a && now<=b;
-  };
+  const inRange=(a,b)=>!!(a && b && now>=a && now<=b);
 
   if(sh.dayType==='split'){
     const s=splitShiftInfo(sh);
     if(s.returned){
-      const first=inInterval(s.start1,s.end1);
-      const second=inInterval(s.start2,s.end2);
-      if(first||second) return {visible:true,state:'working'};
-      const e1=mk(s.end1), s2=mk(s.start2);
-      if(e1&&s2){
-        if(s2<=e1) s2.setDate(s2.getDate()+1);
-        if(now>e1 && now<s2) return {visible:true,state:'split_break'};
-      }
+      const s1=mk(s.start1), e1=mk(s.end1,s1);
+      const s2=mk(s.start2,e1), e2=mk(s.end2,s2);
+      if(inRange(s1,e1) || inRange(s2,e2)) return {visible:true,state:'working'};
+      if(e1 && s2 && now>e1 && now<s2) return {visible:true,state:'split_break'};
       return {visible:false,state:'outside'};
     }
     // Provisional DD split or actual no-return: use currently known outer times.
-    return {visible:inInterval(sh.start,sh.end),state:inInterval(sh.start,sh.end)?'working':'outside'};
+    const a=mk(sh.start), b=mk(sh.end,a);
+    return {visible:inRange(a,b),state:inRange(a,b)?'working':'outside'};
   }
 
-  return {visible:inInterval(sh.start,sh.end),state:inInterval(sh.start,sh.end)?'working':'outside'};
+  const a=mk(sh.start), b=mk(sh.end,a);
+  return {visible:inRange(a,b),state:inRange(a,b)?'working':'outside'};
 }
 
-function currentLiveShift(){
-  const today=localDateIso();
-  return shifts.filter(sh=>sh.date===today).find(sh=>shiftLiveState(sh).visible)||null;
+function currentLiveShift(now=new Date()){
+  const today=localDateIso(now);
+  const yesterday=addDaysIso(today,-1);
+  const candidates=shifts
+    .filter(sh=>sh && (sh.date===today || sh.date===yesterday))
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.start||'').localeCompare(String(b.start||'')));
+  return candidates.find(sh=>shiftLiveState(sh,now).visible)||null;
 }
 function closeLiveQuickMenu(){
   $('liveQuickMenu')?.classList.add('hidden');
@@ -5407,20 +5420,24 @@ function renderTodayDashboard(){
   const todayDate=new Date(todayIso+'T12:00:00');
   $('todayDateLabel').textContent=new Intl.DateTimeFormat('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(todayDate);
 
+  const liveActive=currentLiveShift();
   const todays=shifts.filter(sh=>sh.date===todayIso).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
-  if(!todays.length){
+  if(!liveActive && !todays.length){
     $('todayShiftContent').innerHTML=`<div class="today-chip" style="position:relative;z-index:1"><span>משמרת היום</span><strong>לא הוזנה משמרת</strong></div><div class="today-status">אפשר ללחוץ על ＋ ולהוסיף משמרת להיום.</div>`;
   }else{
-    const liveToday=todays.find(x=>shiftLiveState(x).visible);
-    const sh=liveToday||todays[0], c=calcShift(sh);
+    const sh=liveActive||todays[0], c=calcShift(sh);
     const isLeave=!!c.isLeave;
+    const isOvernightLive=!!liveActive && sh.date!==todayIso;
     const dd=isLeave ? leaveTypeLabel(sh.dayType) : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
     const todayReports=normalizedReports(sh).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const extraTodayNote=isOvernightLive
+      ? ` · ממשיכה מ־${formatDateHe(sh.date)}${todays.length?' (המשמרת של היום תוצג בסיום)':''}`
+      : (todays.length>1?` · קיימות ${todays.length} משמרות היום${liveActive?' · מוצגת הפעילה עכשיו':''}`:'');
     $('todayShiftContent').innerHTML=`
       ${isLeave?'':liveShiftPanelHtml(sh)}
       <div class="today-shift-open" onclick="openShiftDetails('${sh.id}')">
         <div class="today-shift-open-head">
-          <span class="today-shift-open-title">${isLeave?escapeHtml(leaveTypeLabel(sh.dayType)):'המשמרת שלי'}</span>
+          <span class="today-shift-open-title">${isLeave?escapeHtml(leaveTypeLabel(sh.dayType)):(isOvernightLive?'המשמרת הפעילה (מאתמול)':'המשמרת שלי')}</span>
           <span class="today-open-hint">לחץ לפרטים ›</span>
         </div>
         <div class="today-shift-grid">
@@ -5433,7 +5450,7 @@ function renderTodayDashboard(){
           <div class="today-chip"><span>${isLeave?'שעות לתשלום':(c.isSplit?'עבודה / לתשלום':'משך')}</span><strong>${c.isSplit?`${fmtMin(c.workedMinutes)} / ${fmtMin(c.grossMinutes)}`:fmtMin(c.grossMinutes)}</strong></div>
           <div class="today-chip"><span>${isLeave?'תשלום ליום':'שכר צפוי'}</span><strong>${currency(c.pay)}</strong></div>
         </div>
-        <div class="today-status">${escapeHtml(shiftStatusText(sh))}${todays.length>1?` · קיימות ${todays.length} משמרות היום${liveToday?' · מוצגת הפעילה עכשיו':''}`:''}</div>
+        <div class="today-status">${escapeHtml(shiftStatusText(sh))}${escapeHtml(extraTodayNote)}</div>
         ${c.isSplit&&c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ הפיצול קצר מ־3 שעות — דבר עם הסדרן כדי לסדר את זה.</div>`:''}
       </div>
 
