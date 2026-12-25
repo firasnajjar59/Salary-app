@@ -3,8 +3,8 @@ const KEY_SHIFTS='salaryApp.shifts.v1', KEY_SETTINGS='salaryApp.settings.v1', KE
 const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=106;
-const APP_VERSION_LABEL='1.6';
+const APP_VERSION=107;
+const APP_VERSION_LABEL='1.7';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -2867,17 +2867,28 @@ function normalizeSchedules(raw={}){
   return out;
 }
 function normalizeLineTables(raw={},fallbackLabel=''){
-  const week=normalizeDdList(raw?.week,'DD');
-  const thursday=normalizeDdList(raw?.thursday,'DD');
+  const legacyWeek=normalizeDdList(raw?.week,'DD');
+  const legacyThursday=normalizeDdList(raw?.thursday,'DD');
+  const hasExplicitDays=!!(raw?.days && typeof raw.days==='object');
   const days={};
   for(let day=0;day<=6;day++){
-    const source=raw?.days?.[String(day)];
-    days[String(day)]=normalizeDdList(Array.isArray(source)?source:(day===4?thursday:(day<=3?week:[])),'DD');
+    const k=String(day);
+    if(hasExplicitDays){
+      days[k]=normalizeDdList(raw.days[k],'DD');
+    }else if(day===0){
+      days[k]=legacyWeek;
+    }else if(day===4 && legacyThursday.length){
+      days[k]=legacyThursday;
+    }else{
+      days[k]=[];
+    }
+  }
+  // Backward compatibility if raw.days existed but day 0 was empty while legacy week existed.
+  if(!days['0'].length && legacyWeek.length){
+    days['0']=legacyWeek;
   }
   return {
     label:String(raw?.label||fallbackLabel||'').trim(),
-    week,
-    thursday,
     ddr:normalizeDdList(raw?.ddr,'DDR'),
     days,
     schedules:normalizeSchedules(raw?.schedules||{})
@@ -2910,15 +2921,10 @@ function normalizeDdTables(data){
   }
 
   const defaultLine=(data?.defaultLine && lines[data.defaultLine])?data.defaultLine:(lines.red?'red':Object.keys(lines)[0]);
-  const red=lines.red||lines[defaultLine];
 
   return {
     defaultLine,
     lines,
-    // Legacy aliases kept so backups and older code can still read the red/default tables.
-    week:red?.week||[],
-    thursday:red?.thursday||[],
-    ddr:red?.ddr||[],
     updatedAt:data?.updatedAt||data?.updated||null,
     sourceVersion:Number(data?.sourceVersion||data?.version||0)||0
   };
@@ -2934,7 +2940,37 @@ function getDdTables(){
 function getLineDdTables(line='red',tables=null){
   const t=tables||getDdTables();
   const key=(line && t.lines?.[line])?line:t.defaultLine;
-  return t.lines?.[key] || {label:key,week:[],thursday:[],ddr:[],days:{},schedules:{}};
+  return t.lines?.[key] || {label:key,ddr:[],days:{},schedules:{}};
+}
+function resolvedDayKeyForDdList(lt,day){
+  if(day===null || day===undefined) return null;
+  const k=String(day);
+  if(Array.isArray(lt?.days?.[k]) && lt.days[k].length>0) return k;
+  // Weekdays Mon-Thu (1..4) fall back to Sunday (0) when their own table is empty.
+  // Friday (5) and Saturday (6) never fall back to 0.
+  if(day>=1 && day<=4 && Array.isArray(lt?.days?.['0']) && lt.days['0'].length>0) return '0';
+  return k;
+}
+function effectiveDdListForDay(lt,day){
+  const k=resolvedDayKeyForDdList(lt,day);
+  return (k!==null && Array.isArray(lt?.days?.[k])) ? lt.days[k] : [];
+}
+function effectiveDdScheduleForDay(lt,day,number){
+  if(day===null || day===undefined) return null;
+  const k=String(day);
+  const dayObj=lt?.schedules?.[k];
+  if(dayObj && typeof dayObj==='object' && Object.keys(dayObj).length>0){
+    return dayObj[String(number)] || null;
+  }
+  // Weekdays Mon-Thu (1..4) fall back to Sunday (0) when their own schedule object is empty.
+  // Friday (5) and Saturday (6) never fall back to 0.
+  if(day>=1 && day<=4){
+    const baseObj=lt?.schedules?.['0'];
+    if(baseObj && typeof baseObj==='object' && Object.keys(baseObj).length>0){
+      return baseObj[String(number)] || null;
+    }
+  }
+  return null;
 }
 function availableLines(tables=null){
   const t=tables||getDdTables();
@@ -3005,36 +3041,38 @@ function resolveDdTemplate(dateStr,type,number,line='red'){
     return r?{...r,sourceTable:'ddr',line}:null;
   }
   const day=dayIndexForDate(dateStr);
-  const list=(day!==null && Array.isArray(t.days?.[String(day)]))?t.days[String(day)]:(isThursday(dateStr)?t.thursday:t.week);
+  const resolvedKey=resolvedDayKeyForDdList(t,day);
+  const list=effectiveDdListForDay(t,day);
   const found=list.find(x=>ddKey(x.type,x.number)===key);
-  return found?{...found,sourceTable:`day${day}`,line}:null;
+  return found?{...found,sourceTable:`day${resolvedKey??day}`,line}:null;
 }
 function resolveDdSchedule(dateStr,type,number,line='red'){
   if(String(type||'').toUpperCase()!=='DD') return null;
   const day=dayIndexForDate(dateStr);
   if(day===null) return null;
   const t=getLineDdTables(line);
-  return t.schedules?.[String(day)]?.[String(number)]||null;
+  return effectiveDdScheduleForDay(t,day,number);
 }
 function allDdForDate(dateStr,line='red'){
   const t=getLineDdTables(line), map=new Map(), day=dayIndexForDate(dateStr);
-  const list=(day!==null && Array.isArray(t.days?.[String(day)]))?t.days[String(day)]:[];
-  list.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:`day${day}`,line}));
+  const resolvedKey=resolvedDayKeyForDdList(t,day);
+  const list=effectiveDdListForDay(t,day);
+  list.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:`day${resolvedKey??day}`,line}));
   t.ddr.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:'ddr',line}));
   return [...map.values()].sort((a,b)=>ddKey(a.type,a.number).localeCompare(ddKey(b.type,b.number),'he',{numeric:true}));
 }
 function makeId(prefix='id'){return crypto.randomUUID?crypto.randomUUID():`${prefix}-${Date.now()}-${Math.random()}`}
-function ddPlanDayGroup(dateStr,type='DD'){
+function ddPlanDayGroup(dateStr,type='DD',line='red'){
   if(String(type||'').toUpperCase()==='DDR') return 'ddr';
   const day=dayIndexForDate(dateStr);
   if(day===null) return 'unknown';
-  // The current fixed weekday plan is shared Sunday-Wednesday.
-  if(day>=0 && day<=3) return 'sun-wed';
-  return `day-${day}`;
+  const lt=getLineDdTables(line);
+  const resolvedKey=resolvedDayKeyForDdList(lt,day);
+  return `day-${resolvedKey??day}`;
 }
 function ddPlanIdentity(dateStr,type,number,line='red'){
   if(!type || number===undefined || number===null || String(number)==='') return '';
-  return [String(line||'red'),String(type||'DD').toUpperCase(),String(number),ddPlanDayGroup(dateStr,type)].join('|');
+  return [String(line||'red'),String(type||'DD').toUpperCase(),String(number),ddPlanDayGroup(dateStr,type,line)].join('|');
 }
 function shiftHasRecordedTripData(sh){
   return normalizedTrips(sh).some(t=>
@@ -3059,7 +3097,7 @@ function snapshotDdPlan(dateStr,type,number,line='red'){
   const tpl=resolveDdTemplate(dateStr,type,number,line);
   const snapshot={
     line,type:String(type||'DD').toUpperCase(),number:String(number),copiedAt:new Date().toISOString(),
-    sourceDayGroup:ddPlanDayGroup(dateStr,type),
+    sourceDayGroup:ddPlanDayGroup(dateStr,type,line),
     sourceStart:duty?.start||tpl?.start||'',sourceEnd:duty?.end||tpl?.end||'',hasSchedule:!!duty
   };
   if(!duty) return {trips:[],plannedEvents:[],ddPlanSnapshot:snapshot};
@@ -3213,6 +3251,12 @@ function applyDdPreset(key){
     }
   }
 }
+function ddLineSummaryText(label,lt){
+  const baseCount=effectiveDdListForDay(lt,0).length;
+  const thuOwn=Array.isArray(lt?.days?.['4'])?lt.days['4'].length:0;
+  const thuText=thuOwn>0?String(thuOwn):`${baseCount} (מ־0)`;
+  return `${label}: ברירת מחדל (0) ${baseCount} · חמישי ${thuText} · DDR ${(lt?.ddr||[]).length}`;
+}
 async function fetchDdServerPayload(){
   const r=await fetch(`${DD_SERVER_URL}?v=${Date.now()}`,{cache:'no-store'});
   if(!r.ok) throw new Error(String(r.status));
@@ -3221,7 +3265,8 @@ async function fetchDdServerPayload(){
   const lines=availableLines(t);
   const total=lines.reduce((sum,x)=>{
     const lt=t.lines[x.key];
-    return sum+lt.week.length+lt.thursday.length+lt.ddr.length;
+    const daysCount=Object.values(lt.days||{}).reduce((n,arr)=>n+(Array.isArray(arr)?arr.length:0),0);
+    return sum+daysCount+(lt.ddr?.length||0);
   },0);
   if(!lines.length || !total) throw new Error('empty');
   return {raw,t,sourceVersion:Number(raw.version||0)||0};
@@ -3242,10 +3287,7 @@ async function updateDdFromServer(){
     if(typeof refreshShiftValueDdOptions==='function') refreshShiftValueDdOptions();
     closeDdUpdatePrompt();
 
-    const rows=availableLines(t).map(x=>{
-      const lt=t.lines[x.key];
-      return `${x.label}: שבוע ${lt.week.length}, חמישי ${lt.thursday.length}, DDR ${lt.ddr.length}`;
-    });
+    const rows=availableLines(t).map(x=>ddLineSummaryText(x.label,t.lines[x.key]));
     alert(`טבלאות ה-DD נשמרו במכשיר מהשרת.${sourceVersion?`\nגרסה: ${sourceVersion}`:''}\n\n${rows.join('\n')}\n\nמשמרות קיימות לא השתנו.`);
     return true;
   }catch(e){
@@ -3321,10 +3363,7 @@ function refreshDdStatus(){
   let when='לא עודכן עדיין';
   if(t.updatedAt){ try{when=new Date(t.updatedAt).toLocaleString('he-IL');}catch(e){} }
   const listVersion=Number(localStorage.getItem(KEY_DD_SERVER_VERSION)||t.sourceVersion||0)||0;
-  const parts=availableLines(t).map(x=>{
-    const lt=t.lines[x.key];
-    return `${x.label}: שבוע ${lt.week.length} · חמישי ${lt.thursday.length} · DDR ${lt.ddr.length}`;
-  });
+  const parts=availableLines(t).map(x=>ddLineSummaryText(x.label,t.lines[x.key]));
   el.innerHTML=`${parts.map(x=>`<div>${escapeHtml(x)}</div>`).join('')}${listVersion?`<div>גרסת שרת: ${listVersion}</div>`:''}<div>עותק מקומי: ${escapeHtml(when)}</div>`;
 }
 function openDdEditor(){
@@ -3339,22 +3378,37 @@ function closeDdEditor(){
   $('ddEditorModal').setAttribute('aria-hidden','true');
   document.body.classList.remove('modal-open');
 }
+function ddEditorTargetList(lt,tableKey){
+  if(tableKey==='ddr') return lt.ddr||(lt.ddr=[]);
+  lt.days=lt.days||{};
+  if(tableKey==='thursday') return lt.days['4']||(lt.days['4']=[]);
+  return lt.days['0']||(lt.days['0']=[]);
+}
+function setDdEditorTargetList(lt,tableKey,list){
+  if(tableKey==='ddr'){ lt.ddr=list; return; }
+  lt.days=lt.days||{};
+  if(tableKey==='thursday'){ lt.days['4']=list; return; }
+  lt.days['0']=list;
+}
 function renderDdEditor(){
   const all=getDdTables(), line=$('ddEditLine')?.value||'red', t=getLineDdTables(line,all);
-  const block=(title,key,list)=>`<div class="card"><h3 style="margin-top:0">${title}</h3>${
-    list.length?list.map(x=>`<div class="payroll-row"><span><strong>${escapeHtml(ddKey(x.type,x.number))}</strong> <span class="muted">${escapeHtml(x.start)}–${escapeHtml(x.end)}</span></span><button type="button" class="secondary dd-delete" data-table="${key}" data-key="${escapeHtml(ddKey(x.type,x.number))}" style="width:auto">מחק</button></div>`).join(''):'<div class="muted">אין נתונים.</div>'
+  const weekList=ddEditorTargetList(t,'week');
+  const thursdayList=ddEditorTargetList(t,'thursday');
+  const ddrList=ddEditorTargetList(t,'ddr');
+  const block=(title,key,list,emptyText='אין נתונים.')=>`<div class="card"><h3 style="margin-top:0">${title}</h3>${
+    list.length?list.map(x=>`<div class="payroll-row"><span><strong>${escapeHtml(ddKey(x.type,x.number))}</strong> <span class="muted">${escapeHtml(x.start)}–${escapeHtml(x.end)}</span></span><button type="button" class="secondary dd-delete" data-table="${key}" data-key="${escapeHtml(ddKey(x.type,x.number))}" style="width:auto">מחק</button></div>`).join(''):`<div class="muted">${emptyText}</div>`
   }</div>`;
   $('ddEditorList').innerHTML=
-    block('כל השבוע','week',t.week)+
-    block('יום חמישי','thursday',t.thursday)+
-    block('DDR','ddr',t.ddr);
+    block('כל השבוע (ברירת מחדל — יום 0)','week',weekList)+
+    block('יום חמישי (חריג ליום 4 בלבד)','thursday',thursdayList,'ריק — משתמש אוטומטית בברירת המחדל (יום 0).')+
+    block('DDR','ddr',ddrList);
   document.querySelectorAll('.dd-delete').forEach(btn=>{
     btn.onclick=()=>{
       const d=getDdTables(), line=$('ddEditLine')?.value||'red';
       const lt=getLineDdTables(line,d);
-      lt[btn.dataset.table]=lt[btn.dataset.table].filter(x=>ddKey(x.type,x.number)!==btn.dataset.key);
+      const next=ddEditorTargetList(lt,btn.dataset.table).filter(x=>ddKey(x.type,x.number)!==btn.dataset.key);
+      setDdEditorTargetList(lt,btn.dataset.table,next);
       d.lines=d.lines||{}; d.lines[line]=lt;
-      if(line==='red'){ d.week=lt.week; d.thursday=lt.thursday; d.ddr=lt.ddr; }
       d.updatedAt=new Date().toISOString();
       saveDdTables(d); renderDdEditor();
     };
@@ -3371,10 +3425,11 @@ function saveLocalDdEntry(){
     return;
   }
   const t=getDdTables(), line=$('ddEditLine')?.value||'red', lt=getLineDdTables(line,t), key=ddKey(type,number), item={type,number,start,end};
-  const i=lt[table].findIndex(x=>ddKey(x.type,x.number)===key);
-  if(i>=0) lt[table][i]=item; else lt[table].push(item);
+  const list=ddEditorTargetList(lt,table).slice();
+  const i=list.findIndex(x=>ddKey(x.type,x.number)===key);
+  if(i>=0) list[i]=item; else list.push(item);
+  setDdEditorTargetList(lt,table,list);
   t.lines=t.lines||{}; t.lines[line]=lt;
-  if(line==='red'){ t.week=lt.week; t.thursday=lt.thursday; t.ddr=lt.ddr; }
   t.updatedAt=new Date().toISOString();
   saveDdTables(t);
   $('ddEditNumber').value=''; $('ddEditStart').value=''; $('ddEditEnd').value='';
