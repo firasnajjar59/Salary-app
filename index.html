@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111827"/>
+  <meta name="theme-color" content="#f7f8ff"/>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="מחברת">
@@ -16,14 +16,16 @@
 </head>
 <body>
 <header>
+  <div class="header-copy">
+    <h1>מחברת — שעות, שכר ותיעוד</h1>
+    <p>שעות, שכר ותיעוד משמרות — נשמר מקומית במכשיר</p>
+  </div>
   <div class="header-actions">
     <button id="openSettingsGear" class="header-settings-btn" type="button" aria-label="הגדרות" title="הגדרות" onclick="showAppTab('settings')">⚙</button>
     <button id="previewDdHeaderBtn" class="header-dd-preview-btn" type="button" aria-label="הצגת DD" title="הצגת DD">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
     </button>
   </div>
-  <h1>מחברת — שעות, שכר ותיעוד</h1>
-  <p>שעות, שכר ותיעוד משמרות — נשמר מקומית במכשיר</p>
 </header>
 <div id="updateBanner" class="card hidden" style="margin:10px auto;max-width:780px">
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
@@ -288,7 +290,8 @@
       <span>שמור</span>
     </button>
 <div class="settings-group-label">התאמה אישית</div>
-<details class="card settings-accordion calendar-settings-card">
+<div class="card settings-accordion calendar-settings-card">
+<details>
 <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 9.5h16"/></svg></span><span>לוחות שנה</span></span></summary>
 <div class="settings-accordion-body">
   <h2>🗓️ לוחות שנה</h2>
@@ -302,8 +305,10 @@
   </div>
 </div>
 </details>
+</div>
 
-<details class="card settings-accordion theme-settings-card">
+<div class="card settings-accordion theme-settings-card">
+<details>
 <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M12 3.5c-5 0-9 3.5-9 8 0 3.7 3 6.5 6.5 6.5h1.2c.9 0 1.5-.8 1.2-1.6l-.4-1c-.3-.8.3-1.6 1.2-1.6H15c3.3 0 6-2.2 6-5.1 0-3-3.8-5.2-9-5.2z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/></svg></span><span>מראה וצבע</span></span></summary>
 <div class="settings-accordion-body"><h2>🎨 מראה וצבע</h2>
 <label>מצב תצוגה</label><div class="theme-choice-row">
@@ -318,13 +323,14 @@
 <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button></div>
 <div class="small muted">פלטת צבעים בסגנון Pixel / Material You.</div></div>
 </details>
+</div>
 
     <div class="card settings-accordion">
       <details open>
         <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6M12 7.5h.01"/></svg></span><span>אודות</span></span></summary>
         <div class="settings-accordion-body">
           <div style="font-size:17px;font-weight:850">נוצר ע״י פראס נג׳אר</div>
-          <div class="note" style="margin-top:5px">גרסה <strong id="aboutVersionLabel">1.5</strong></div>
+          <div class="note" style="margin-top:5px">גרסה <strong id="aboutVersionLabel">1.6</strong></div>
           <div style="height:12px"></div>
           <button class="secondary" id="manualUpdateCheckBtn" type="button">בדיקת עדכונים</button>
           <div id="manualUpdateStatus" class="note" style="margin-top:8px"></div>

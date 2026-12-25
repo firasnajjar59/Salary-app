@@ -31,7 +31,7 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-const CACHE_NAME = 'notebook-v1.5';
+const CACHE_NAME = 'notebook-v1.6';
 const APP_FILES = [
   './',
   './index.html',
@@ -105,7 +105,7 @@ self.addEventListener('message', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
 
-  const appBase = "https://firasnajjar59.github.io/salary-app/";
+  const appBase = self.registration?.scope || (self.location.origin + self.location.pathname.replace(/[^/]*$/, ""));
   const raw = String(event.notification?.data?.url || "").trim();
 
   // No link for this notification: close it and do nothing else.
@@ -116,11 +116,13 @@ self.addEventListener('notificationclick', event => {
   let targetUrl = "";
   try {
     if (raw.startsWith("?")) {
-      targetUrl = appBase + raw;
-    } else if (raw.startsWith(appBase)) {
-      targetUrl = raw;
-    } else if (raw.startsWith("./")) {
       targetUrl = new URL(raw, appBase).href;
+    } else if (raw.startsWith("./") || raw.startsWith("/")) {
+      const resolved = new URL(raw, appBase);
+      if (resolved.origin === self.location.origin) targetUrl = resolved.href;
+    } else {
+      const resolved = new URL(raw);
+      if (resolved.origin === self.location.origin) targetUrl = resolved.href;
     }
   } catch (_) {}
 

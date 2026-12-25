@@ -1051,12 +1051,12 @@
       -webkit-text-size-adjust:100%;
       text-size-adjust:100%;
       width:100%;
-      overflow-x:hidden;
+      overflow-x:clip;
     }
     body{
       width:100%;
       max-width:100%;
-      overflow-x:hidden;
+      overflow-x:clip;
       -webkit-font-smoothing:antialiased;
     }
     *,*::before,*::after{box-sizing:border-box}
@@ -1894,8 +1894,8 @@ html[data-theme=dark] .line-point-remove{background:#2d2b31}
   margin-left:7px;
   vertical-align:-4px;
   background:currentColor;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center/contain no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center/contain no-repeat;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 
 
@@ -1984,3 +1984,212 @@ html[data-theme=dark] .line-point-remove{background:#2d2b31}
 .shift-details-page .shift-detail-card,.shift-details-page .shift-detail-wide{grid-column:1!important;width:100%!important}
 header .header-dd-preview-btn{background:var(--accent-soft)!important;color:var(--accent)!important;border:0!important}
 html[data-theme=dark] header .header-dd-preview-btn{background:#3a3d57!important;color:#e5e7ff!important}
+
+/* 1.2 — Cross-platform iOS / Android parity, safe areas, form controls & dark mode */
+:root{
+  --primary:var(--app-accent);
+  --soft:var(--surface);
+  --border:var(--line);
+}
+
+/* Safe-area-proof header layout so buttons never drift into notch/Dynamic Island */
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.header-copy{
+  min-width:0;
+  flex:1;
+}
+.header-copy h1,
+.header-copy p{
+  overflow-wrap:break-word;
+}
+header .header-actions{
+  position:static;
+  left:auto;
+  top:auto;
+  transform:none;
+  flex:0 0 auto;
+}
+
+/* Prevent iOS Safari default blue button color & tap flash */
+button{
+  color:var(--text);
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* Normalize iOS Safari form controls to match Android Chrome */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea{
+  -webkit-appearance:none;
+  appearance:none;
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:48px;
+  line-height:1.25;
+}
+input[type="time"],
+input[type="month"],
+input[type="date"]{
+  text-align:right;
+}
+input[type="time"]::-webkit-date-and-time-value,
+input[type="month"]::-webkit-date-and-time-value,
+input[type="date"]::-webkit-date-and-time-value{
+  text-align:right;
+  min-height:1.25em;
+}
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button{
+  -webkit-appearance:none;
+}
+select{
+  padding-left:36px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-position:left 12px center!important;
+  background-size:16px 16px!important;
+}
+html[data-theme=dark] select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cac4d0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-position:left 12px center!important;
+  background-size:16px 16px!important;
+}
+
+/* Fix .ios-date-shell visibility in both Light & Dark modes on iPhone and Android */
+.ios-date-shell{
+  background:#fff;
+  border-radius:16px;
+}
+html[data-theme=dark] .ios-date-shell{
+  background:#2d2b31;
+}
+.ios-date-shell input[type="date"],
+html[data-theme=dark] .ios-date-shell input[type="date"]{
+  background:transparent!important;
+  color:transparent!important;
+  -webkit-text-fill-color:transparent!important;
+}
+.ios-date-shell input[type="date"]::-webkit-calendar-picker-indicator{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  padding:0;
+  opacity:0;
+  cursor:pointer;
+}
+.ios-date-display{
+  justify-content:flex-end;
+  padding:0 14px;
+  font-size:16px;
+}
+
+/* Prevent CSS Grid blowout on narrow iPhones (375px-390px) */
+.grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.grid3{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.grid>*,
+.grid3>*{
+  min-width:0;
+}
+.forecast-grid,
+.comparison-grid,
+.shift-value-grid,
+.detail-grid,
+.compare-summary-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.forecast-grid>*,
+.comparison-grid>*,
+.shift-value-grid>*,
+.detail-grid>*,
+.compare-summary-grid>*{
+  min-width:0;
+}
+@media(max-width:540px){
+  .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){
+  .detail-grid{grid-template-columns:1fr}
+}
+
+/* Use dynamic viewport height for modals on iOS Safari */
+.modal-sheet{
+  max-height:90vh;
+  max-height:90dvh;
+}
+.modal-body{
+  max-height:calc(90vh - 67px);
+  max-height:calc(90dvh - 67px);
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+
+/* Keep bulk-delete bar above bottom navigation + iPhone Home Indicator */
+.bulk-delete-bar{
+  bottom:calc(84px + env(safe-area-inset-bottom));
+  background:var(--card);
+  color:var(--text);
+}
+
+/* Unified single-border styling for all settings accordions on iOS & Android */
+div.settings-accordion>details{
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+div.settings-accordion>details>summary{
+  min-height:58px;
+  padding:15px 16px!important;
+  font-size:16px;
+  font-weight:760;
+}
+
+/* Consistent Light + Dark surfaces for controls that previously had hardcoded white/gray */
+.calendar-nav,
+.home-layout-move,
+.analytics-chart-move{
+  background:var(--surface);
+  color:var(--text);
+  border:1px solid var(--line);
+}
+.forecast-box,
+.comparison-box,
+.shift-value-box,
+.security-status,
+.home-layout-row{
+  background:var(--surface);
+  color:var(--text);
+  border-color:var(--line);
+}
+html[data-theme=dark] .header-settings-btn{
+  background:#3a3d57!important;
+  color:#e5e7ff!important;
+}
+html[data-theme=dark] .bulk-delete-bar,
+html[data-theme=dark] .payroll-accordion{
+  background:var(--card)!important;
+  border-color:var(--line)!important;
+}
+html[data-theme=dark] .bulk-row{
+  background:var(--surface)!important;
+  border-color:var(--line)!important;
+}
+html[data-theme=dark] .filter-count,
+html[data-theme=dark] .pill{
+  background:#3a3d57;
+  color:#e5e7ff;
+}
+

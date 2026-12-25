@@ -330,7 +330,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
       title:"תזכורת למשמרת",
       body:`המשמרת שלך מתחילה בעוד ${leadText}${dd?" · "+dd:""} · ${sh.start}`,
       sendAt:sendAt.toISOString(),
-      deepLink:""
+      deepLink:`?view=shift&id=${encodeURIComponent(ref)}`
     });
   }
 
@@ -368,7 +368,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
           title:"תזכורת למשמרת",
           body,
           sendAt:sendAt.toISOString(),
-          deepLink:""
+          deepLink:`?view=shift&id=${encodeURIComponent(ref)}`
         });
       }
     }else{
@@ -386,7 +386,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
         title:"סיכום חודשי",
         body:"הסיכום של החודש הקודם מוכן לצפייה.",
         sendAt:sendAt.toISOString(),
-        deepLink:""
+        deepLink:`?view=summary&month=${encodeURIComponent(monthKey)}`
       });
     }else{
       await cancelServerReminder(device,"monthly_summary","monthly-summary").catch(()=>{});
@@ -401,7 +401,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
         title:"סיכום שבועי",
         body:"הסיכום השבועי שלך מוכן לצפייה.",
         sendAt:sendAt.toISOString(),
-        deepLink:""
+        deepLink:"?view=summary"
       });
     }else{
       await cancelServerReminder(device,"weekly_summary","weekly-summary").catch(()=>{});
@@ -446,8 +446,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
     try{
       if(!pushMessaging) pushMessaging = getMessaging(pushApp);
       onMessage(pushMessaging, async payload => {
-        const title = payload?.notification?.title || "Salary App";
-        const body = payload?.notification?.body || "התקבלה התראה חדשה";
+        const title = payload?.notification?.title || payload?.data?.title || "מחברת";
+        const body = payload?.notification?.body || payload?.data?.body || "התקבלה התראה חדשה";
         try{
           const reg = await navigator.serviceWorker.ready;
           if(Notification.permission === "granted"){
@@ -455,7 +455,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
               body,
               icon:"./icon-192.png",
               badge:"./icon-192.png",
-              data:{url:payload?.data?.url || payload?.data?.deepLink || "./"}
+              data:{url:payload?.data?.url || payload?.data?.deepLink || ""}
             });
           }
         }catch(e){}
