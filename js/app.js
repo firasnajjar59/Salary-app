@@ -4816,6 +4816,27 @@ function monthlyExistingCount(date){
   return shifts.filter(sh=>sh.date===date).length;
 }
 
+function bulkDdOptionsHtml(date, line){
+  const items=allDdForDate(date,line);
+  return `<option value="">ללא משמרת</option>`+items.map(item=>{
+    const key=ddKey(item.type,item.number);
+    return `<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(item.start)}–${escapeHtml(item.end)}</option>`;
+  }).join('');
+}
+
+function applyMonthlyDefaultLineToEmptyRows(){
+  const defLine=$('monthlyEntryLine')?.value || defaultLineKey();
+  document.querySelectorAll('#monthlyEntryList .bulk-row').forEach(row=>{
+    const ddSel=row.querySelector('.bulk-dd-select');
+    const lineSel=row.querySelector('.bulk-line-select');
+    if(!ddSel || !lineSel) return;
+    if(ddSel.value) return; // preserve days where the user already selected a DD
+    lineSel.value=defLine;
+    ddSel.innerHTML=bulkDdOptionsHtml(row.dataset.bulkDate,defLine);
+    ddSel.value='';
+  });
+}
+
 function renderMonthlyEntry(){
   const month=$('monthlyEntryMonth').value;
   const dates=monthDateStrings(month);
@@ -4826,41 +4847,50 @@ function renderMonthlyEntry(){
     return;
   }
 
+  const lines=availableLines();
+  const defLine=$('monthlyEntryLine')?.value || defaultLineKey();
+  const lineOptsHtml=lines.map(x=>`<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}</option>`).join('');
+
   list.innerHTML=dates.map(date=>{
     const [,m,d]=date.split('-');
     const existing=monthlyExistingCount(date);
     const existingText=existing
-      ? `<span class="bulk-existing">${existing===1?'קיימת משמרת':'קיימות '+existing+' משמרות'}</span>`
+      ? `<span class="bulk-existing">${existing===1?'קיימת':'×'+existing}</span>`
       : '';
-
-    const line=$('monthlyEntryLine')?.value||'red';
-    const options=allDdForDate(date,line).map(item=>{
-      const key=ddKey(item.type,item.number);
-      const source=item.sourceTable==='thursday'?'חמישי':(item.sourceTable==='ddr'?'DDR':'שבוע');
-      return `<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(item.start)}–${escapeHtml(item.end)} · ${source}</option>`;
-    }).join('');
+    const shortDay=dayNameHe(date).replace(/^יום\s+/,'');
 
     return `
       <div class="bulk-row bulk-dd-row" data-bulk-date="${date}">
         <div class="bulk-date">
           ${d}/${m}
-          <small>${escapeHtml(dayNameHe(date))}</small>
+          <small>${escapeHtml(shortDay)}</small>
           ${existingText}
         </div>
-        <label>
-          <span class="hidden">בחירת DD / DDR ${date}</span>
-          <select class="bulk-dd-select" aria-label="בחירת DD / DDR ${date}">
-            <option value="">ללא משמרת</option>
-            ${options}
-          </select>
-        </label>
+        <select class="bulk-line-select" aria-label="בחירת קו ${date}">
+          ${lineOptsHtml}
+        </select>
+        <select class="bulk-dd-select" aria-label="בחירת DD / DDR ${date}">
+          ${bulkDdOptionsHtml(date,defLine)}
+        </select>
       </div>`;
   }).join('');
+
+  list.querySelectorAll('.bulk-row').forEach(row=>{
+    const lineSel=row.querySelector('.bulk-line-select');
+    const ddSel=row.querySelector('.bulk-dd-select');
+    if(!lineSel || !ddSel) return;
+    lineSel.value=lines.some(x=>x.key===defLine)?defLine:(lines[0]?.key||'red');
+    lineSel.addEventListener('change',()=>{
+      const chosenLine=lineSel.value || defaultLineKey();
+      ddSel.innerHTML=bulkDdOptionsHtml(row.dataset.bulkDate,chosenLine);
+      ddSel.value='';
+    });
+  });
 }
 
 function openMonthlyEntry(){
   setTimeout(refreshDateInputDisplays,0);
-  populateLineSelects();
+  populateLineSelects({monthlyEntryLine:'red'});
   const selectedMonth=$('shiftMonthFilter').value || currentMonth;
   $('monthlyEntryMonth').value=selectedMonth;
   renderMonthlyEntry();
@@ -4893,7 +4923,7 @@ function saveMonthlyEntry(){
 
     const type=m[1].toUpperCase();
     const number=m[2];
-    const line=$('monthlyEntryLine')?.value||'red';
+    const line=row.querySelector('.bulk-line-select')?.value || $('monthlyEntryLine')?.value || defaultLineKey();
     const tpl=resolveDdTemplate(date,type,number,line);
 
     if(!tpl){
@@ -5009,7 +5039,7 @@ $('closeDdEditor').onclick=closeDdEditor;
 $('ddEditorBackdrop').onclick=closeDdEditor;
 $('saveDdLocal').onclick=saveLocalDdEntry;
 $('ddEditLine')?.addEventListener('change',renderDdEditor);
-$('monthlyEntryLine')?.addEventListener('change',renderMonthlyEntry);
+$('monthlyEntryLine')?.addEventListener('change',applyMonthlyDefaultLineToEmptyRows);
 $('ddEditTable').addEventListener('change',()=>{$('ddEditType').value=$('ddEditTable').value==='ddr'?'DDR':'DD'; $('ddEditType').disabled=true;});
 $('ddEditType').disabled=true;
 $('ddPreset').addEventListener('change',e=>{ applyDdPreset(e.target.value); updateShiftValidationBanner(); });
@@ -5028,8 +5058,16 @@ $('closeMonthlyEntry').onclick=closeMonthlyEntry;
 $('monthlyEntryBackdrop').onclick=closeMonthlyEntry;
 $('monthlyEntryMonth').addEventListener('change',renderMonthlyEntry);
 $('clearMonthlyDd').onclick=()=>{
-  document.querySelectorAll('#monthlyEntryList .bulk-dd-select')
-    .forEach(select=>select.value='');
+  const defLine=$('monthlyEntryLine')?.value || defaultLineKey();
+  document.querySelectorAll('#monthlyEntryList .bulk-row').forEach(row=>{
+    const lineSel=row.querySelector('.bulk-line-select');
+    const ddSel=row.querySelector('.bulk-dd-select');
+    if(lineSel) lineSel.value=defLine;
+    if(ddSel){
+      ddSel.innerHTML=bulkDdOptionsHtml(row.dataset.bulkDate,defLine);
+      ddSel.value='';
+    }
+  });
 };
 $('saveMonthlyEntry').onclick=saveMonthlyEntry;
 
@@ -6485,38 +6523,162 @@ function renderTodayDashboard(){
   renderDashboardCalendar();
   refreshLiveQuickActions();
 }
-function renderDashboardCalendar(){
+let dashboardCalendarView='month';
+let dashboardCalendarWeekStart='';
+let calJumpPickerOpen=false;
+let calJumpYear=Number(localDateIso().slice(0,4));
+const HEBREW_MONTHS=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const HEBREW_DOW_SHORT=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+
+function weekStartSundayIso(dateIso){
+  const d=new Date(String(dateIso||localDateIso())+'T12:00:00');
+  if(Number.isNaN(d.getTime())) return localDateIso();
+  return addDaysIso(dateIso,-d.getDay());
+}
+
+function weekRangeTitleHe(weekStartIso){
+  const weekEndIso=addDaysIso(weekStartIso,6);
+  const [sy,sm,sd]=weekStartIso.split('-').map(Number);
+  const [ey,em,ed]=weekEndIso.split('-').map(Number);
+  if(sy===ey && sm===em){
+    return `${sd}–${ed} ב${HEBREW_MONTHS[sm-1]} ${sy}`;
+  }
+  return `${sd}/${sm}–${ed}/${em} ${ey}`;
+}
+
+function setCalendarJumpPickerOpen(open){
+  calJumpPickerOpen=!!open;
+  const picker=$('calendarJumpPicker');
+  const btn=$('calendarTitleBtn');
+  if(picker){
+    picker.classList.toggle('hidden',!calJumpPickerOpen);
+    picker.setAttribute('aria-hidden',calJumpPickerOpen?'false':'true');
+  }
+  if(btn) btn.setAttribute('aria-expanded',calJumpPickerOpen?'true':'false');
+  if(calJumpPickerOpen) renderCalendarJumpPicker();
+}
+
+function renderCalendarJumpPicker(){
   const ym=dashboardCalendarMonth||localDateIso().slice(0,7);
-  const [y,m]=ym.split('-').map(Number);
-  $('calendarTitle').textContent=monthLabelHe(ym);
-  const firstDay=new Date(y,m-1,1).getDay();
-  const days=new Date(y,m,0).getDate();
+  const todayYm=localDateIso().slice(0,7);
+  const yearLabel=$('calJumpYearLabel');
+  const monthsBox=$('calJumpMonths');
+  if(yearLabel) yearLabel.textContent=String(calJumpYear);
+  if(!monthsBox) return;
+  monthsBox.innerHTML=HEBREW_MONTHS.map((name,idx)=>{
+    const mStr=String(idx+1).padStart(2,'0');
+    const candYm=`${calJumpYear}-${mStr}`;
+    const isActive=candYm===ym;
+    const isCurrent=candYm===todayYm;
+    return `<button type="button" class="cal-jump-month-btn${isActive?' active':''}${isCurrent?' is-current':''}" data-cal-jump-ym="${candYm}">${name}</button>`;
+  }).join('');
+  monthsBox.querySelectorAll('[data-cal-jump-ym]').forEach(btn=>{
+    btn.onclick=()=>{
+      const chosenYm=btn.dataset.calJumpYm;
+      if(!chosenYm) return;
+      dashboardCalendarMonth=chosenYm;
+      const todayIso=localDateIso();
+      dashboardCalendarWeekStart=chosenYm===todayIso.slice(0,7)
+        ? weekStartSundayIso(todayIso)
+        : weekStartSundayIso(`${chosenYm}-01`);
+      setCalendarJumpPickerOpen(false);
+      renderDashboardCalendar();
+    };
+  });
+}
+
+function renderDashboardCalendar(){
   const todayIso=localDateIso();
-  const cells=[];
-
-  for(let i=0;i<firstDay;i++) cells.push('<div class="calendar-day empty"></div>');
-
-  for(let day=1;day<=days;day++){
-    const date=`${ym}-${String(day).padStart(2,'0')}`;
-    const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
-    const first=items[0];
-    const events=calendarEventsForDate(date);
-    const dd=first && isLeaveShift(first)
-      ? (first.dayType==='sick'?'מחלה':'חופש')
-      : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
-    const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
-    const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
-
-    cells.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
-      <span class="calendar-num">${day}</span>
-      ${first?`<span class="calendar-dd">${escapeHtml(dd||'משמרת')}</span>`:''}
-      ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
-      ${marks?`<span class="calendar-event-marks">${marks}</span>`:''}
-    </button>`);
+  const ym=dashboardCalendarMonth||todayIso.slice(0,7);
+  if(!dashboardCalendarWeekStart){
+    dashboardCalendarWeekStart=ym===todayIso.slice(0,7)
+      ? weekStartSundayIso(todayIso)
+      : weekStartSundayIso(`${ym}-01`);
   }
 
+  const isWeek=dashboardCalendarView==='week';
   const grid=$('calendarGrid');
-  grid.innerHTML=cells.join('');
+  const weekdaysEl=$('calendarWeekdays');
+
+  document.querySelectorAll('[data-cal-view]').forEach(btn=>{
+    const active=btn.dataset.calView===dashboardCalendarView;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-pressed',active?'true':'false');
+  });
+  if(weekdaysEl) weekdaysEl.classList.toggle('hidden',isWeek);
+  if(grid) grid.classList.toggle('is-week-view',isWeek);
+
+  if(isWeek){
+    $('calendarTitle').textContent=weekRangeTitleHe(dashboardCalendarWeekStart);
+    const rows=[];
+    for(let i=0;i<7;i++){
+      const date=addDaysIso(dashboardCalendarWeekStart,i);
+      const dayNum=Number(date.slice(8,10));
+      const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+      const first=items[0];
+      const events=calendarEventsForDate(date);
+      const isLeave=first && isLeaveShift(first);
+      const dd=isLeave
+        ? (first.dayType==='sick'?'יום מחלה':'יום חופש')
+        : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : (first?'משמרת':''));
+      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
+      const lineStr=first && !isLeave ? lineLabel(shiftLine(first)) : '';
+      const timeStr=first && !isLeave ? `${first.start||''}–${first.end||''}` : '';
+      const cls=['cal-week-row',items.length?'has-shift':'',date===todayIso?'today':''].filter(Boolean).join(' ');
+      const evHtml=events.length
+        ? `<div class="cal-week-events">${events.slice(0,3).map(ev=>`<span class="cal-week-ev"><i class="calendar-dot event-${ev.kind}"></i>${escapeHtml(ev.name)}</span>`).join('')}</div>`
+        : '';
+      rows.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+        <div class="cal-week-date">
+          <span class="cal-week-dow">${HEBREW_DOW_SHORT[i]}</span>
+          <span class="cal-week-daynum">${dayNum}</span>
+        </div>
+        <div class="cal-week-main">
+          ${first
+            ? `<div class="cal-week-shift-line">
+                <span class="cal-week-dd${ddCls}">${escapeHtml(dd)}${lineStr?` · ${escapeHtml(lineStr)}`:''}</span>
+                ${timeStr?`<span class="cal-week-hours">${escapeHtml(timeStr)}</span>`:''}
+                ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
+              </div>`
+            : `<span class="cal-week-empty">ללא משמרת</span>`}
+          ${evHtml}
+        </div>
+        <span class="cal-week-arrow" aria-hidden="true">‹</span>
+      </button>`);
+    }
+    grid.innerHTML=rows.join('');
+  }else{
+    const [y,m]=ym.split('-').map(Number);
+    $('calendarTitle').textContent=monthLabelHe(ym);
+    const firstDay=new Date(y,m-1,1).getDay();
+    const days=new Date(y,m,0).getDate();
+    const cells=[];
+
+    for(let i=0;i<firstDay;i++) cells.push('<div class="calendar-day empty"></div>');
+
+    for(let day=1;day<=days;day++){
+      const date=`${ym}-${String(day).padStart(2,'0')}`;
+      const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+      const first=items[0];
+      const events=calendarEventsForDate(date);
+      const isLeave=first && isLeaveShift(first);
+      const dd=isLeave
+        ? (first.dayType==='sick'?'מחלה':'חופש')
+        : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
+      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
+      const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
+      const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
+
+      cells.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+        <span class="calendar-num">${day}</span>
+        ${first?`<span class="calendar-dd${ddCls}">${escapeHtml(dd||'משמרת')}</span>`:''}
+        ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
+        ${marks?`<span class="calendar-event-marks">${marks}</span>`:''}
+      </button>`);
+    }
+    grid.innerHTML=cells.join('');
+  }
+
   grid.querySelectorAll('[data-calendar-date]').forEach(btn=>{
     btn.addEventListener('click',e=>{
       e.preventDefault();
@@ -6524,6 +6686,8 @@ function renderDashboardCalendar(){
       openDayDetails(btn.dataset.calendarDate);
     });
   });
+
+  if(calJumpPickerOpen) renderCalendarJumpPicker();
 }
 
 
@@ -6548,8 +6712,56 @@ if($('shiftValueLine')) $('shiftValueLine').onchange=refreshShiftValueDdOptions;
 refreshShiftValueDdOptions();
 if($('calculateShiftValue')) $('calculateShiftValue').onclick=calculateShiftValue;
 if($('clearShiftValue')) $('clearShiftValue').onclick=clearShiftValue;
-$('calendarPrev').onclick=()=>{dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),-1);renderDashboardCalendar();};
-$('calendarNext').onclick=()=>{dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),1);renderDashboardCalendar();};
+$('calendarTitleBtn')?.addEventListener('click',()=>{
+  const ym=dashboardCalendarMonth||localDateIso().slice(0,7);
+  calJumpYear=Number(ym.slice(0,4))||Number(localDateIso().slice(0,4));
+  setCalendarJumpPickerOpen(!calJumpPickerOpen);
+});
+$('calJumpPrevYear')?.addEventListener('click',()=>{ calJumpYear--; renderCalendarJumpPicker(); });
+$('calJumpNextYear')?.addEventListener('click',()=>{ calJumpYear++; renderCalendarJumpPicker(); });
+document.querySelectorAll('[data-cal-view]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const mode=btn.dataset.calView==='week'?'week':'month';
+    if(dashboardCalendarView===mode) return;
+    dashboardCalendarView=mode;
+    const todayIso=localDateIso();
+    const ym=dashboardCalendarMonth||todayIso.slice(0,7);
+    if(mode==='week'){
+      dashboardCalendarWeekStart=ym===todayIso.slice(0,7)
+        ? weekStartSundayIso(todayIso)
+        : weekStartSundayIso(`${ym}-01`);
+    }
+    setCalendarJumpPickerOpen(false);
+    renderDashboardCalendar();
+  });
+});
+$('calendarTodayBtn')?.addEventListener('click',()=>{
+  const todayIso=localDateIso();
+  dashboardCalendarMonth=todayIso.slice(0,7);
+  dashboardCalendarWeekStart=weekStartSundayIso(todayIso);
+  setCalendarJumpPickerOpen(false);
+  renderDashboardCalendar();
+});
+$('calendarPrev').onclick=()=>{
+  if(dashboardCalendarView==='week'){
+    dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),-7);
+    dashboardCalendarMonth=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+  }else{
+    dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),-1);
+    dashboardCalendarWeekStart=weekStartSundayIso(`${dashboardCalendarMonth}-01`);
+  }
+  renderDashboardCalendar();
+};
+$('calendarNext').onclick=()=>{
+  if(dashboardCalendarView==='week'){
+    dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),7);
+    dashboardCalendarMonth=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+  }else{
+    dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),1);
+    dashboardCalendarWeekStart=weekStartSundayIso(`${dashboardCalendarMonth}-01`);
+  }
+  renderDashboardCalendar();
+};
 setInterval(()=>{ if(!$('todayDashboard').classList.contains('hidden') || !$('mainDashboard').classList.contains('hidden')) renderTodayDashboard(); },60000);
 
 $('exportPdfBtn').onclick=exportMonthlyPdf;

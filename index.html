@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=109a">
+  <link rel="stylesheet" href="./css/app.css?v=109b">
 </head>
 <body>
 <header>
@@ -144,11 +144,29 @@
 
     <div id="homeWidgetCalendar" class="card" data-home-widget="calendar">
       <div class="calendar-head">
-        <button id="calendarNext" class="calendar-nav" type="button" aria-label="חודש הבא">›</button>
-        <h2 id="calendarTitle">לוח חודשי</h2>
-        <button id="calendarPrev" class="calendar-nav" type="button" aria-label="חודש קודם">‹</button>
+        <button id="calendarNext" class="calendar-nav" type="button" aria-label="הבא">›</button>
+        <button id="calendarTitleBtn" class="calendar-title-btn" type="button" aria-expanded="false" aria-controls="calendarJumpPicker">
+          <span id="calendarTitle">לוח חודשי</span>
+          <span class="cal-title-caret" aria-hidden="true"></span>
+        </button>
+        <button id="calendarPrev" class="calendar-nav" type="button" aria-label="הקודם">‹</button>
       </div>
-      <div class="calendar-weekdays" aria-hidden="true">
+      <div class="calendar-toolbar">
+        <div class="cal-view-toggle" role="group" aria-label="תצוגת לוח">
+          <button type="button" class="cal-view-btn active" data-cal-view="month" aria-pressed="true">חודש</button>
+          <button type="button" class="cal-view-btn" data-cal-view="week" aria-pressed="false">שבוע</button>
+        </div>
+        <button id="calendarTodayBtn" class="cal-today-btn" type="button">היום</button>
+      </div>
+      <div id="calendarJumpPicker" class="cal-jump-picker hidden" aria-hidden="true">
+        <div class="cal-jump-year-row">
+          <button type="button" id="calJumpNextYear" class="calendar-nav" aria-label="שנה הבאה">›</button>
+          <strong id="calJumpYearLabel">2026</strong>
+          <button type="button" id="calJumpPrevYear" class="calendar-nav" aria-label="שנה קודמת">‹</button>
+        </div>
+        <div id="calJumpMonths" class="cal-jump-months"></div>
+      </div>
+      <div id="calendarWeekdays" class="calendar-weekdays" aria-hidden="true">
         <div>א׳</div><div>ב׳</div><div>ג׳</div><div>ד׳</div><div>ה׳</div><div>ו׳</div><div>ש׳</div>
       </div>
       <div id="calendarGrid" class="calendar-grid"></div>
@@ -961,24 +979,23 @@
     </div>
     <div class="modal-body">
       <p class="note bulk-help">
-        בחר סידור DD/DDR רק בימים שעבדת בהם. שעות ההתחלה והסיום יילקחו אוטומטית מטבלת הסידורים המקומית.
-        אחר כך אפשר לפתוח כל משמרת ולשנות שעות, להוסיף סיבוב, קו לילה, הערות ותוספות אחרות.
+        בחר קו וסידור DD/DDR לכל יום שעבדת בו (ברירת המחדל היא קו אדום, ואפשר להחליף קו בכל שורה בנפרד).
       </p>
-      <div class="bulk-toolbar">
+      <div class="bulk-toolbar bulk-toolbar-compact">
         <div>
           <label>חודש</label>
           <input id="monthlyEntryMonth" type="month">
         </div>
         <div>
-          <label>קו</label>
+          <label>קו ברירת מחדל</label>
           <select id="monthlyEntryLine">
             <option value="red">אדום</option>
           </select>
         </div>
-        <button class="secondary" id="clearMonthlyDd" type="button">נקה בחירות</button>
+        <button class="secondary bulk-clear-btn" id="clearMonthlyDd" type="button">נקה בחירות</button>
       </div>
       <div class="bulk-legend bulk-dd-legend" aria-hidden="true">
-        <span>תאריך</span><span>DD / DDR</span>
+        <span>תאריך</span><span>קו</span><span>DD / DDR</span>
       </div>
       <div id="monthlyEntryList" class="bulk-list"></div>
       <div class="bulk-actions">
@@ -1329,7 +1346,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=109a"></script>
+<script src="./js/app.js?v=109b"></script>
 
 
 <script type="module" src="./js/push.js"></script>
