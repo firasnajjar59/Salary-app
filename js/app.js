@@ -4,8 +4,8 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=110;
-const APP_VERSION_LABEL='2.0';
+const APP_VERSION=111;
+const APP_VERSION_LABEL='2.1';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
