@@ -58,12 +58,12 @@ function bindSettingsDirtyTracking(){
   const root=$('settings'); if(!root || root.dataset.dirtyBound==='1') return;
   root.dataset.dirtyBound='1';
   root.addEventListener('input',e=>{
-    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#otherDeductPct')){
+    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#studyFundPct,#studyFundBaseMode,#otherDeductPct')){
       markSettingsDirty();
     }
   });
   root.addEventListener('change',e=>{
-    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#otherDeductPct')){
+    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#studyFundPct,#studyFundBaseMode,#otherDeductPct')){
       markSettingsDirty();
     }
   });
@@ -703,6 +703,282 @@ function renderNetGoalWidget(accruedGross, forecastGross){
     </div>`;
 }
 
+// 1.9.6 — DD Profitability Statistics ("איזה DD הכי משתלם?")
+let ddStatsScope='month';
+function jumpToDdFromStats(ddCode, useAllMonths){
+  if($('shiftDdSearch')) $('shiftDdSearch').value=ddCode||'';
+  if($('shiftSearchAllMonths')) $('shiftSearchAllMonths').checked=!!useAllMonths;
+  if(!useAllMonths && $('monthFilter')?.value && $('shiftMonthFilter')){
+    $('shiftMonthFilter').value=$('monthFilter').value;
+  }
+  showAppTab('shifts');
+  renderShifts();
+}
+window.jumpToDdFromStats=jumpToDdFromStats;
+
+function renderDdProfitabilityStats(){
+  const body=$('ddStatsBody');
+  const badge=$('ddStatsBadge');
+  if(!body) return;
+  const sortMode=$('ddStatsSort')?.value || 'hourly';
+  const month=$('monthFilter')?.value || '';
+  const source=(ddStatsScope==='all' || !month)
+    ? shifts.filter(sh=>sh && !isLeaveShift(sh))
+    : shifts.filter(sh=>sh && !isLeaveShift(sh) && String(sh.date||'').startsWith(month));
+
+  document.querySelectorAll('[data-dd-stats-scope]').forEach(btn=>{
+    btn.classList.toggle('active',btn.dataset.ddStatsScope===ddStatsScope);
+  });
+
+  if(!source.length){
+    if(badge) badge.textContent='אין נתונים';
+    body.innerHTML=`<p class="note" style="margin:4px 0 0">אין משמרות עבודה בתקופה שנבחרה.</p>`;
+    return;
+  }
+
+  let allPayNoTravel=0, allWorkedMin=0;
+  const groups={};
+  source.forEach(sh=>{
+    const c=calcShift(sh);
+    const workedMin=Math.max(0,Number(c.workedMinutes||c.grossMinutes||0));
+    const shiftPay=Math.max(0,Number(c.pay||0)-Number(c.travel||0));
+    allPayNoTravel+=shiftPay;
+    allWorkedMin+=workedMin;
+
+    if(!sh.ddType || sh.ddNumber==='' || sh.ddNumber===null || sh.ddNumber===undefined) return;
+    const lineKey=shiftLine(sh);
+    const code=displayDdNumber(sh.ddType,sh.ddNumber);
+    const gKey=`${lineKey}::${code}`;
+    if(!groups[gKey]){
+      groups[gKey]={
+        code,
+        lineKey,
+        lineName:lineLabel(lineKey),
+        count:0,
+        totalPay:0,
+        totalWorkedMin:0,
+        totalExtraMin:0,
+        satCount:0
+      };
+    }
+    const g=groups[gKey];
+    g.count++;
+    g.totalPay+=shiftPay;
+    g.totalWorkedMin+=workedMin;
+    g.totalExtraMin+=Number(c.ot1Min||0)+Number(c.ot2Min||0)+Number(c.nightMin||0);
+    if(c.type==='saturday') g.satCount++;
+  });
+
+  const travelInfo=monthlyTravelForShifts(source);
+  const totalGross=allPayNoTravel+(ddStatsScope==='month'?travelInfo.paid:0);
+  const effGrossHour=allWorkedMin>0 ? (totalGross/(allWorkedMin/60)) : 0;
+  const effNetHour=(ddStatsScope==='month' && allWorkedMin>0)
+    ? (estimateNetDetails(totalGross).net/(allWorkedMin/60))
+    : 0;
+
+  const list=Object.values(groups).map(g=>{
+    const avgPay=g.totalPay/g.count;
+    const avgWorkedMin=g.totalWorkedMin/g.count;
+    const avgExtraMin=g.totalExtraMin/g.count;
+    const payPerHour=g.totalWorkedMin>0 ? (g.totalPay/(g.totalWorkedMin/60)) : 0;
+    return {...g,avgPay,avgWorkedMin,avgExtraMin,payPerHour};
+  });
+
+  list.sort((a,b)=>{
+    if(sortMode==='avgPay') return b.avgPay-a.avgPay || b.payPerHour-a.payPerHour;
+    if(sortMode==='extraMin') return b.avgExtraMin-a.avgExtraMin || b.payPerHour-a.payPerHour;
+    if(sortMode==='count') return b.count-a.count || b.payPerHour-a.payPerHour;
+    return b.payPerHour-a.payPerHour || b.avgPay-a.avgPay;
+  });
+
+  if(badge){
+    badge.textContent=list.length
+      ? `${list[0].code} · ${currency(list[0].payPerHour)}/ש׳`
+      : `${currency(effGrossHour)}/ש׳`;
+  }
+
+  const hourlyHtml=`<div class="dd-stats-hourly-bar">
+    <div class="dd-stats-hourly-box">
+      <span>שכר אפקטיבי (ברוטו לשעה)</span>
+      <strong>${currency(effGrossHour)} / ש׳</strong>
+    </div>
+    <div class="dd-stats-hourly-box">
+      <span>${ddStatsScope==='month'?'נטו משוער לשעת עבודה':'סה״כ שעות בתקופה'}</span>
+      <strong>${ddStatsScope==='month'?`${currency(effNetHour)} / ש׳`:fmtMin(allWorkedMin)}</strong>
+    </div>
+  </div>`;
+
+  if(!list.length){
+    body.innerHTML=`${hourlyHtml}<p class="note" style="margin:4px 0 0">לא הוזנו מספרי DD במשמרות בתקופה זו.</p>`;
+    return;
+  }
+
+  const useAll=ddStatsScope==='all';
+  const rowsHtml=list.slice(0,15).map((g,idx)=>{
+    const metricMain=sortMode==='avgPay'
+      ? `${currency(g.avgPay)} / משמ׳`
+      : (sortMode==='extraMin'
+        ? `${fmtMin(Math.round(g.avgExtraMin))} נוס׳/לילה`
+        : (sortMode==='count'
+          ? `${g.count} משמ׳`
+          : `${currency(g.payPerHour)} / ש׳`));
+    return `<div class="dd-stat-row${idx===0?' is-top':''}" role="button" tabindex="0" onclick="jumpToDdFromStats('${escapeHtml(g.code)}',${useAll?'true':'false'})">
+      <div class="dd-stat-head">
+        <div class="dd-stat-title">
+          <strong>${escapeHtml(g.code)}</strong>
+          <span class="shift-hero-line-badge">קו ${escapeHtml(g.lineName)}</span>
+          ${idx===0?'<span class="dd-stat-rank-pill">🏆 #1 הכי משתלם</span>':''}
+        </div>
+        <span class="dd-stat-rate">${escapeHtml(metricMain)}</span>
+      </div>
+      <div class="dd-stat-meta">
+        <span>×${g.count} ${g.count===1?'משמרת':'משמרות'} · ממוצע ${currency(g.avgPay)} (${currency(g.payPerHour)}/ש׳)</span>
+        <span>משך ${fmtMin(Math.round(g.avgWorkedMin))}${g.avgExtraMin>0?` · נוס׳/לילה ${fmtMin(Math.round(g.avgExtraMin))}`:''}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML=`${hourlyHtml}<div class="dd-stats-list">${rowsHtml}</div><p class="note" style="margin:8px 0 0">לחיצה על כל DD תציג את כל המשמרות שלו. החישוב לא כולל נסיעות חודשיות כדי להשוות נטו את שווי ה־DD.</p>`;
+}
+
+// 1.9.6 — Smart ICS Calendar Export (stable UID + incrementing SEQUENCE for in-place updates)
+function icsEscape(str){
+  return String(str||'')
+    .replace(/\\/g,'\\\\')
+    .replace(/\r?\n/g,'\\n')
+    .replace(/,/g,'\\,')
+    .replace(/;/g,'\\;');
+}
+function icsDateOnly(dateIso, addDay=0){
+  const iso=addDay ? addDaysIso(dateIso,addDay) : dateIso;
+  return String(iso||'').replace(/-/g,'');
+}
+function icsLocalDateTime(dateIso, hm, addDay=0){
+  const d=icsDateOnly(dateIso,addDay);
+  const [h,m]=String(hm||'00:00').split(':');
+  return `${d}T${String(h||'00').padStart(2,'0')}${String(m||'00').padStart(2,'0')}00`;
+}
+function icsUtcStampNow(){
+  return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+}
+function shiftToVevent(sh){
+  if(!sh || !sh.id || !sh.date) return '';
+  const uid=`shift-${sh.id}@salary-app.local`;
+  const seq=Math.max(0,Number(sh.icsSeq||0));
+  const dtstamp=icsUtcStampNow();
+  const isLeave=isLeaveShift(sh);
+  const c=calcShift(sh);
+
+  let summary='', location='', dtLines=[], descLines=[];
+  if(isLeave){
+    const lbl=leaveTypeLabel(sh.dayType);
+    summary=`${lbl} (${c.leavePayPct}%)`;
+    dtLines=[
+      `DTSTART;VALUE=DATE:${icsDateOnly(sh.date,0)}`,
+      `DTEND;VALUE=DATE:${icsDateOnly(sh.date,1)}`
+    ];
+    descLines.push(`סוג: ${lbl} · תשלום ${c.leavePayPct}%`);
+    if(sh.notes) descLines.push(`הערות: ${sh.notes}`);
+  }else{
+    const dd=(sh.ddType && sh.ddNumber!=='') ? displayDdNumber(sh.ddType,sh.ddNumber) : '';
+    const lineName=lineLabel(shiftLine(sh));
+    summary=dd ? `משמרת ${dd} (קו ${lineName})` : `משמרת · קו ${lineName}`;
+    const route=shiftRouteEndpoints(sh);
+    if(route.start && route.end) location=`${route.start} ← ${route.end}`;
+    else location=route.start || route.end || '';
+
+    const startHm=sh.start || '08:00';
+    const endHm=(sh.dayType==='split' && sh.splitEnd2 && !sh.splitDidNotReturn)
+      ? sh.splitEnd2
+      : (sh.end || startHm);
+    const sMin=toMin(startHm);
+    const eMin=toMin(endHm);
+    const endsNextDay=(eMin<=sMin);
+    dtLines=[
+      `DTSTART:${icsLocalDateTime(sh.date,startHm,0)}`,
+      `DTEND:${icsLocalDateTime(sh.date,endHm,endsNextDay?1:0)}`
+    ];
+    if(dd) descLines.push(`סידור: ${dd} (קו ${lineName})`);
+    if(sh.dayType==='split'){
+      const p1=`${sh.start||'—'}–${sh.splitEnd1||sh.end||'—'}`;
+      const p2=(sh.splitStart2&&sh.splitEnd2&&!sh.splitDidNotReturn)?` / ${sh.splitStart2}–${sh.splitEnd2}`:'';
+      descLines.push(`משמרת פיצול: ${p1}${p2}`);
+    }else{
+      descLines.push(`שעות: ${startHm}–${endHm}`);
+    }
+    if(location) descLines.push(`מסלול: ${location}`);
+    if(sh.notes) descLines.push(`הערות: ${sh.notes}`);
+  }
+
+  const lines=[
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `SEQUENCE:${seq}`,
+    `DTSTAMP:${dtstamp}`,
+    ...dtLines,
+    `SUMMARY:${icsEscape(summary)}`,
+    location ? `LOCATION:${icsEscape(location)}` : '',
+    descLines.length ? `DESCRIPTION:${icsEscape(descLines.join('\n'))}` : '',
+    'STATUS:CONFIRMED',
+    ...(!isLeave ? [
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${icsEscape(summary)}`,
+      'TRIGGER:-PT60M',
+      'END:VALARM'
+    ] : []),
+    'END:VEVENT'
+  ].filter(Boolean);
+  return lines.join('\r\n');
+}
+function downloadIcsEvents(filename, events){
+  const body=[
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//SalaryApp//Hebrew Driver Schedule//HE',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...events,
+    'END:VCALENDAR'
+  ].join('\r\n')+'\r\n';
+  const blob=new Blob([body],{type:'text/calendar;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function exportMonthShiftsToIcs(){
+  const month=$('shiftMonthFilter')?.value || '';
+  const list=month ? shifts.filter(sh=>sh && String(sh.date||'').startsWith(month)) : shifts.slice();
+  if(!list.length){
+    alert('אין משמרות בחודש שנבחר לייצוא ליומן.');
+    return;
+  }
+  const events=list.map(shiftToVevent).filter(Boolean);
+  if(!events.length) return;
+  list.forEach(sh=>{ sh.icsExportedSeq=Math.max(0,Number(sh.icsSeq||0)); });
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  downloadIcsEvents(`shifts-${month||'all'}.ics`,events);
+}
+function exportSingleShiftToIcs(shiftId){
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh) return;
+  const ev=shiftToVevent(sh);
+  if(!ev) return;
+  sh.icsExportedSeq=Math.max(0,Number(sh.icsSeq||0));
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  const dd=(sh.ddType&&sh.ddNumber!=='')?`-${sh.ddType}${sh.ddNumber}`:'';
+  downloadIcsEvents(`shift-${sh.date}${dd}.ics`,[ev]);
+  if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===shiftId){
+    openShiftDetails(shiftId,{historyMode:'pop'});
+  }
+}
+window.exportSingleShiftToIcs=exportSingleShiftToIcs;
+
 const ANALYTICS_CHARTS=[
   {id:'gross',label:'ברוטו'},
   {id:'net',label:'נטו משוער'},
@@ -978,6 +1254,147 @@ function populateReportTypeSelect(selected=''){
   select.innerHTML=types.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   select.value=selected && types.includes(selected)?selected:types[0];
 }
+const APP_REPORT_TPL_KEY='salaryApp.reportTemplates.v1';
+const DEFAULT_REPORT_TEMPLATES=[
+  {id:'tpl_light',title:'איחור רמזור',typeHint:'איחור',text:'עיכוב עקב תקלת רמזור/תיעדוף — איחור בנסיעה.'},
+  {id:'tpl_doors',title:'תקלת דלתות',typeHint:'תקלה',text:'תקלה בפתיחה/סגירת דלתות ברכבת — דווח לחדר בקרה.'},
+  {id:'tpl_passenger',title:'אירוע נוסע',typeHint:'נוסע',text:'אירוע חריג עם נוסע בתחנה/ברכבת — טופל ודווח לבקרה.'},
+  {id:'tpl_late_dep',title:'איחור יציאה',typeHint:'איחור',text:'איחור ביציאה מתחנת מוצא — דווח לסדרן/בקרה.'},
+  {id:'tpl_train',title:'תקלה ברכבת',typeHint:'תקלה',text:'תקלה טכנית ברכבת — בוצע דיווח לבקרה והמתנה להנחיות.'}
+];
+function getCustomReportTemplates(){
+  try{
+    const arr=JSON.parse(localStorage.getItem(APP_REPORT_TPL_KEY)||'[]');
+    if(!Array.isArray(arr)) return [];
+    return arr.filter(x=>x && x.title && x.text).map(x=>({
+      id:String(x.id||`ctpl_${Math.random().toString(36).slice(2,8)}`),
+      title:String(x.title).trim(),
+      type:String(x.type||'').trim(),
+      text:String(x.text).trim(),
+      custom:true
+    }));
+  }catch(_){ return []; }
+}
+function saveCustomReportTemplates(list){
+  localStorage.setItem(APP_REPORT_TPL_KEY,JSON.stringify(Array.isArray(list)?list:[]));
+}
+function getAllReportTemplates(){
+  return [...getCustomReportTemplates(), ...DEFAULT_REPORT_TEMPLATES];
+}
+function renderReportQuickTemplates(){
+  const host=$('reportQuickTemplatesChips');
+  if(!host) return;
+  const list=getAllReportTemplates();
+  host.innerHTML=list.map(t=>`
+    <button type="button" class="quick-tpl-chip" data-report-tpl="${escapeHtml(t.id)}">
+      <span>${escapeHtml(t.title)}</span>
+      ${t.custom?`<span class="quick-tpl-del" data-del-report-tpl="${escapeHtml(t.id)}" title="מחק טמפלט" aria-label="מחק טמפלט">×</span>`:''}
+    </button>`).join('');
+  host.querySelectorAll('[data-del-report-tpl]').forEach(delBtn=>{
+    delBtn.addEventListener('click',e=>{
+      e.stopPropagation();
+      const id=delBtn.dataset.delReportTpl;
+      saveCustomReportTemplates(getCustomReportTemplates().filter(x=>x.id!==id));
+      renderReportQuickTemplates();
+    });
+  });
+  host.querySelectorAll('[data-report-tpl]').forEach(btn=>{
+    btn.addEventListener('click',()=>applyReportTemplate(btn.dataset.reportTpl));
+  });
+}
+function applyReportTemplate(tplId){
+  const tpl=getAllReportTemplates().find(x=>x.id===tplId);
+  if(!tpl) return;
+  if(!editingReportId && $('reportEventTime')) $('reportEventTime').value=localTimeHm();
+  const typeSel=$('reportType');
+  if(typeSel){
+    const opts=[...typeSel.options].map(o=>o.value);
+    const exact=tpl.type && opts.includes(tpl.type) ? tpl.type : '';
+    const hint=!exact && tpl.typeHint ? opts.find(v=>v.includes(tpl.typeHint)) : '';
+    if(exact || hint) typeSel.value=exact || hint;
+  }
+  let text=tpl.text;
+  const sh=shifts.find(x=>x.id===reportShiftId);
+  if(sh){
+    const active=activeTripForShift(sh);
+    if(active){
+      if($('reportTrip') && !$('reportTrip').value) $('reportTrip').value=active.id;
+      if(active.trainNumber && !text.includes(String(active.trainNumber))){
+        text=`רכבת ${active.trainNumber}: ${text}`;
+      }
+    }
+  }
+  const desc=$('reportDescription');
+  if(desc){
+    const cur=String(desc.value||'').trim();
+    const isPrevTemplate=getAllReportTemplates().some(t=>cur===t.text || cur.endsWith(t.text));
+    desc.value=(!cur || isPrevTemplate) ? text : `${cur}\n${text}`;
+    desc.focus();
+  }
+}
+function saveCurrentReportAsTemplate(){
+  const text=String($('reportDescription')?.value||'').trim();
+  if(!text){ alert('כתוב קודם טקסט בתיאור האירוע כדי לשמור אותו כטמפלט.'); return; }
+  const title=String(prompt('שם קצר לטמפלט המהיר (למשל: תקלת כרטיסן):','')||'').trim();
+  if(!title) return;
+  const type=String($('reportType')?.value||'').trim();
+  const list=getCustomReportTemplates();
+  list.unshift({id:`ctpl_${Date.now()}`,title,type,text,custom:true});
+  saveCustomReportTemplates(list.slice(0,20));
+  renderReportQuickTemplates();
+}
+function copyTextToClipboard(text, btnEl=null){
+  const finish=()=>{
+    if(btnEl){
+      const orig=btnEl.dataset.origLabel || btnEl.textContent;
+      btnEl.dataset.origLabel=orig;
+      btnEl.classList.add('copied');
+      btnEl.textContent='✓ הועתק!';
+      setTimeout(()=>{
+        btnEl.classList.remove('copied');
+        btnEl.textContent=orig;
+      },1800);
+    }
+  };
+  if(navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
+    navigator.clipboard.writeText(text).then(finish).catch(()=>{
+      fallbackCopyText(text);
+      finish();
+    });
+  }else{
+    fallbackCopyText(text);
+    finish();
+  }
+}
+function fallbackCopyText(text){
+  const ta=document.createElement('textarea');
+  ta.value=text;
+  ta.setAttribute('readonly','');
+  ta.style.position='fixed';
+  ta.style.opacity='0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); }catch(_){}
+  ta.remove();
+}
+function copyShiftReportsToWhatsApp(shiftId, reportId='', btnEl=null){
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh) return;
+  const all=normalizedReports(sh);
+  const items=reportId ? all.filter(r=>r.id===reportId) : all;
+  if(!items.length){ alert('אין דוחות להעתקה במשמרת זו.'); return; }
+  const dd=(sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
+  const header=`📋 דוח נהג — ${formatDateHe(sh.date)} (${dayNameHe(sh.date)}) · ${dd}`;
+  const lines=items.map(r=>{
+    const trip=r.tripId ? tripById(sh,r.tripId) : null;
+    const trainPart=trip?.trainNumber ? ` | רכבת ${trip.trainNumber}` : '';
+    const routePart=trip?.startPoint ? ` (${trip.startPoint}${trip.endPoint?` ← ${trip.endPoint}`:''})` : '';
+    return `• ${r.eventTime||'—'} | ${r.type||'דוח'}${trainPart}${routePart}\n  ${r.description||''}`;
+  });
+  copyTextToClipboard(`${header}\n${lines.join('\n')}`, btnEl);
+}
+window.copyShiftReportsToWhatsApp=copyShiftReportsToWhatsApp;
+
 function openReportModal(shiftId,reportId=''){
   const sh=shifts.find(x=>x.id===shiftId);
   if(!sh) return;
@@ -998,6 +1415,7 @@ function openReportModal(shiftId,reportId=''){
   if(tripSelect){tripSelect.innerHTML=`<option value="">ללא קישור לנסיעה</option>`+normalizedTrips(sh).map((t,i)=>`<option value="${escapeHtml(t.id)}">חצי ${i+1} · ${escapeHtml(tripLabel(t))}</option>`).join('');tripSelect.value=existing?.tripId||'';}
   $('reportDescription').value=existing?.description||'';
   $('saveReportBtn').textContent=existing?'שמור שינויים':'שמור דוח';
+  renderReportQuickTemplates();
 
   $('reportModal').classList.remove('hidden');
   $('reportModal').setAttribute('aria-hidden','false');
@@ -1075,6 +1493,7 @@ function reportsHtmlForShift(sh){
         ${r.tripId&&tripById(sh,r.tripId)?`<div class="report-accordion-created">נסיעה: ${escapeHtml(tripLabel(tripById(sh,r.tripId)))}</div>`:''}
         <div class="report-text">${escapeHtml(r.description||'')}</div>
         <div class="report-actions">
+          <button type="button" class="wa-copy-btn" onclick="copyShiftReportsToWhatsApp('${sh.id}','${r.id}',this)">📋 העתק</button>
           <button type="button" class="secondary" onclick="openReportModal('${sh.id}','${r.id}')">ערוך</button>
           <button type="button" class="danger" onclick="deleteDriverReport('${sh.id}','${r.id}')">מחק</button>
         </div>
@@ -1576,6 +1995,63 @@ function normalizedApprovals(sh){
 function approvalById(sh,id){
   return normalizedApprovals(sh).find(a=>a.id===id);
 }
+const DEFAULT_APPROVAL_PRESETS=['הארכת משמרת','קיצור סיבוב','יציאה לדיפו','החלפת רכבת','שינוי סידור','חצי סיבוב נוסף'];
+function getRecentApprovers(){
+  const pairs=[];
+  shifts.forEach(sh=>{
+    normalizedApprovals(sh).forEach(a=>{
+      const name=String(a?.approvedBy||'').trim();
+      if(name) pairs.push({name,ts:String(a.createdAt||sh.date||'')});
+    });
+  });
+  pairs.sort((a,b)=>b.ts.localeCompare(a.ts));
+  const seen=new Set(), out=[];
+  pairs.forEach(p=>{
+    const key=p.name.toLowerCase();
+    if(seen.has(key)) return;
+    seen.add(key);
+    out.push(p.name);
+  });
+  return out.slice(0,8);
+}
+function renderApprovalQuickChips(){
+  const whatHost=$('approvalQuickWhatChips');
+  if(whatHost){
+    whatHost.innerHTML=DEFAULT_APPROVAL_PRESETS.map(lbl=>`<button type="button" class="quick-tpl-chip" data-approval-what="${escapeHtml(lbl)}">${escapeHtml(lbl)}</button>`).join('');
+    whatHost.querySelectorAll('[data-approval-what]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const inp=$('approvalWhat');
+        if(inp){ inp.value=btn.dataset.approvalWhat||''; inp.focus(); }
+      });
+    });
+  }
+  const byBox=$('approvalRecentByBox');
+  const byHost=$('approvalRecentByChips');
+  const recent=getRecentApprovers();
+  if(byBox && byHost){
+    byBox.classList.toggle('hidden',!recent.length);
+    byHost.innerHTML=recent.map(name=>`<button type="button" class="quick-tpl-chip" data-approval-by="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('');
+    byHost.querySelectorAll('[data-approval-by]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const inp=$('approvalBy');
+        if(inp){ inp.value=btn.dataset.approvalBy||''; inp.focus(); }
+      });
+    });
+  }
+}
+function copyShiftApprovalsToWhatsApp(shiftId, approvalId='', btnEl=null){
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh) return;
+  const all=normalizedApprovals(sh);
+  const items=approvalId ? all.filter(a=>a.id===approvalId) : all;
+  if(!items.length){ alert('אין אישורים להעתקה במשמרת זו.'); return; }
+  const dd=(sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
+  const header=`✅ אישור / שינוי משמרת — ${formatDateHe(sh.date)} (${dayNameHe(sh.date)}) · ${dd}`;
+  const lines=items.map(a=>`• ${a.what||''} (באישור: ${a.approvedBy||'—'})${a.note?`\n  ${a.note}`:''}`);
+  copyTextToClipboard(`${header}\n${lines.join('\n')}`, btnEl);
+}
+window.copyShiftApprovalsToWhatsApp=copyShiftApprovalsToWhatsApp;
+
 function openApprovalModal(shiftId,approvalId=''){
   const sh=shifts.find(x=>x.id===shiftId);
   if(!sh) return;
@@ -1589,6 +2065,7 @@ function openApprovalModal(shiftId,approvalId=''){
   $('approvalBy').value=existing?.approvedBy||'';
   $('approvalNote').value=existing?.note||'';
   $('saveApprovalBtn').textContent=existing?'שמור שינויים':'שמור';
+  renderApprovalQuickChips();
   $('approvalModal').classList.remove('hidden');
   $('approvalModal').setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');
@@ -1654,6 +2131,7 @@ function approvalsHtmlForShift(sh){
       </div>
       ${a.note?`<div class="approval-card-text">${escapeHtml(a.note)}</div>`:''}
       <div class="approval-actions">
+        <button type="button" class="wa-copy-btn" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','${a.id}',this)">📋 העתק</button>
         <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}','${a.id}')">ערוך</button>
         <button type="button" class="danger" onclick="deleteShiftApproval('${sh.id}','${a.id}')">מחק</button>
       </div>
@@ -1667,7 +2145,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','otherDeductPct'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2454,6 +2932,91 @@ function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
         code:'split_under_3h',
         badge:`⚠ פיצול מתחת ל־3 שע׳ (${fmtMin(sp.gapMinutes)})`,
         detail:`הפסקת הפיצול בין יציאה 1 לכניסה 2 קצרה מ־3 שעות (${fmtMin(sp.gapMinutes)} בלבד)`
+      });
+    }
+  }
+
+  // Rule 4: Consecutive work days (>6 consecutive days without a weekly rest day)
+  const curId=sh.id || '__draft__';
+  const workDates=new Set();
+  (Array.isArray(allList)?allList:[]).forEach(x=>{
+    if(x && x.id!==curId && x.date && !isLeaveShift(x)) workDates.add(x.date);
+  });
+  workDates.add(sh.date);
+  let streak=1;
+  let probe=addDaysIso(sh.date,-1);
+  while(probe && workDates.has(probe) && streak<31){
+    streak++;
+    probe=addDaysIso(probe,-1);
+  }
+  if(streak>6){
+    warnings.push({
+      code:'consecutive_days',
+      badge:`⚠ רצף ${streak} ימי עבודה`,
+      detail:`עבודה ב־${streak} ימים רצופים ללא יום מנוחה שבועי (מעל 6 ימים)`
+    });
+  }
+
+  // Rule 5: Weekly hours (>58h) & weekly overtime (>16h) in Sun–Sat work week
+  if(typeof weekStartSundayIso==='function'){
+    const weekStart=weekStartSundayIso(sh.date);
+    const weekEnd=addDaysIso(weekStart,6);
+    if(weekStart && weekEnd){
+      const weekShifts=(Array.isArray(allList)?allList:[])
+        .filter(x=>x && x.id!==curId && x.date && x.date>=weekStart && x.date<=weekEnd && !isLeaveShift(x));
+      weekShifts.push(sh);
+      let weekWorkedMin=0, weekOtMin=0;
+      weekShifts.forEach(ws=>{
+        const wc=calcShift(ws);
+        weekWorkedMin+=Number(wc.workedMinutes||0);
+        weekOtMin+=Number(wc.ot1Min||0)+Number(wc.ot2Min||0);
+      });
+      if(weekWorkedMin>3480){
+        warnings.push({
+          code:'weekly_over_58h',
+          badge:`⚠ שבוע ${fmtMin(weekWorkedMin)} (>58 שע׳)`,
+          detail:`סה״כ שעות עבודה בשבוע (${formatDateHe(weekStart)}–${formatDateHe(weekEnd)}): ${fmtMin(weekWorkedMin)} — מעל תקרת 58 שעות`
+        });
+      }
+      if(weekOtMin>960){
+        warnings.push({
+          code:'weekly_ot_over_16h',
+          badge:`⚠ נוספות שבועיות ${fmtMin(weekOtMin)} (>16 שע׳)`,
+          detail:`שעות נוספות בשבוע (${formatDateHe(weekStart)}–${formatDateHe(weekEnd)}): ${fmtMin(weekOtMin)} — מעל מכסת 16 שעות נוספות`
+        });
+      }
+    }
+  }
+
+  // Rule 6: Regulation 168 — continuous driving >4h (240m) without >=30m break (from documented/planned trips)
+  const rawTrips=normalizedTrips(sh);
+  if(rawTrips.length){
+    const segs=[];
+    rawTrips.forEach(t=>{
+      const sHm=t.startTime || t.plannedStart;
+      const eHm=t.endTime || t.plannedEnd;
+      if(!sHm || !eHm) return;
+      const sRel=timelineSortMinute(sHm,sh.start);
+      let eRel=timelineSortMinute(eHm,sh.start);
+      if(eRel<sRel) eRel+=1440;
+      const dur=eRel-sRel;
+      if(dur>0 && dur<900) segs.push({s:sRel,e:eRel,dur});
+    });
+    segs.sort((a,b)=>a.s-b.s || a.e-b.e);
+    let curDrive=0, maxDrive=0, prevEnd=null;
+    segs.forEach(seg=>{
+      if(prevEnd!==null && (seg.s - prevEnd) >= 30){
+        curDrive=0;
+      }
+      curDrive+=seg.dur;
+      if(curDrive>maxDrive) maxDrive=curDrive;
+      prevEnd=Math.max(prevEnd===null?seg.e:prevEnd, seg.e);
+    });
+    if(maxDrive>240){
+      warnings.push({
+        code:'continuous_driving_4h',
+        badge:`⚠ נהיגה רצופה ${fmtMin(maxDrive)} (>4 שע׳)`,
+        detail:`תקנה 168: ${fmtMin(maxDrive)} נהיגה רצופה ללא הפסקה של 30 דק׳ לפחות`
       });
     }
   }
@@ -3583,7 +4146,10 @@ function openShiftDetails(id,{historyMode='push'}={}){
   }
   $('shiftDetailsPageTitle').textContent=formatDateHe(sh.date);
   if($('shiftDetailsTopActions')){
+    const icsDirty=(sh.icsExportedSeq!==undefined && Number(sh.icsSeq||0)>Number(sh.icsExportedSeq||0));
+    const icsLabel=icsDirty ? '📅 עדכן יומן' : '📅 יומן';
     $('shiftDetailsTopActions').innerHTML=`
+      <button type="button" class="shift-top-btn${icsDirty?' ics-dirty':''}" onclick="exportSingleShiftToIcs('${sh.id}')" title="ייצוא או עדכון משמרת זו בלבד ביומן (.ics)">${icsLabel}</button>
       <button type="button" class="shift-top-btn" onclick="editShiftFromDetails('${sh.id}')">עריכה</button>
       <button type="button" class="shift-top-btn" onclick="exportShiftPdf('${sh.id}')">PDF</button>
     `;
@@ -3777,6 +4343,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       ${approvalsHtmlForShift(sh)}
       <div class="detail-actions" style="margin-top:12px">
         <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}')">${materialIcon("add")}<span>הוסף</span> אישור / שינוי</button>
+        ${normalizedApprovals(sh).length?`<button type="button" class="wa-copy-btn" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','',this)">📋 העתק לוואטסאפ</button>`:''}
       </div>
     </div>
 
@@ -3788,6 +4355,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       ${reportsHtmlForShift(sh)}
       <div class="detail-actions" style="margin-top:12px">
         <button type="button" class="primary" onclick="openReportModal('${sh.id}')">${materialIcon("report")}<span>הוסף דוח</span></button>
+        ${normalizedReports(sh).length?`<button type="button" class="wa-copy-btn" onclick="copyShiftReportsToWhatsApp('${sh.id}','',this)">📋 העתק לוואטסאפ</button>`:''}
       </div>
     </div>
 
@@ -4110,6 +4678,11 @@ function estimateNetDetails(gross){
   const pensionBase=gross>0 ? Math.min(gross, fullPensionBase) : 0;
   const pensionPct=Math.max(0,Number(s.pensionPct||0));
   const pension=pensionBase*(pensionPct/100);
+  const rawStudyPct=(s.studyFundPct==='' || s.studyFundPct===undefined || s.studyFundPct===null) ? 2.5 : Number(s.studyFundPct);
+  const studyFundPct=(Number.isFinite(rawStudyPct) && rawStudyPct>=0) ? rawStudyPct : 2.5;
+  const studyFundBaseMode=(s.studyFundBaseMode==='gross') ? 'gross' : 'base';
+  const studyFundBase=studyFundBaseMode==='gross' ? Math.max(0,gross) : pensionBase;
+  const studyFund=studyFundBase*(studyFundPct/100);
   const unionDeduction=gross*(Number(s.otherDeductPct||0)/100);
 
   // Statutory Section 45a (2026): 35% income tax credit on employee pension deposit,
@@ -4138,10 +4711,11 @@ function estimateNetDetails(gross){
   );
   const insurance=nationalInsurance+healthInsurance;
 
-  const net=Math.max(0,gross-pension-unionDeduction-tax-nationalInsurance-healthInsurance);
+  const net=Math.max(0,gross-pension-studyFund-unionDeduction-tax-nationalInsurance-healthInsurance);
   return {
     gross,tax,taxBeforeCredits,taxCredits,creditPoints,creditPointValue,
     pensionBaseHours,fullPensionBase,pensionBase,pensionPct,
+    studyFundPct,studyFundBaseMode,studyFundBase,studyFund,
     pensionCreditEligibleDeposit,pensionTaxCredit,
     nationalInsurance,healthInsurance,insurance,pension,unionDeduction,net,
     customTaxUsed:!!customTax,
@@ -4427,6 +5001,18 @@ function renderSummary(){
       </div>
 
       <div class="payroll-accordion">
+        <button type="button" class="payroll-toggle" data-payroll-toggle="studyFundDetails">
+          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>קרן השתלמות עובד</strong></span>
+          <span class="payroll-amount">− ${currency(netDetails.studyFund)}</span>
+        </button>
+        <div id="studyFundDetails" class="payroll-details hidden">
+          <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.studyFundBaseMode==='gross'?'לפי כל הברוטו':`שכר בסיס · ${netDetails.pensionBaseHours} שע׳`})</span></span><span>${currency(netDetails.studyFundBase)}</span></div>
+          <div class="payroll-row"><span>אחוז קרן השתלמות</span><span>${netDetails.studyFundPct}%</span></div>
+          <div class="payroll-row"><strong>ניכוי קרן השתלמות</strong><strong>${currency(netDetails.studyFund)}</strong></div>
+        </div>
+      </div>
+
+      <div class="payroll-accordion">
         <button type="button" class="payroll-toggle" data-payroll-toggle="unionDetails">
           <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ניכוי ועד</strong></span>
           <span class="payroll-amount">− ${currency(netDetails.unionDeduction)}</span>
@@ -4454,6 +5040,7 @@ function renderSummary(){
     };
   });
   renderLeaveBalanceUi();
+  if(typeof renderDdProfitabilityStats==='function') renderDdProfitabilityStats();
 }
 
 
@@ -5688,7 +6275,7 @@ function saveBulkEditPerShift(){
   }
   const changedIds=[];
   updates.forEach(({sh,patch})=>{
-    Object.assign(sh,patch);
+    Object.assign(sh,patch,{icsSeq:Number(sh.icsSeq||0)+1});
     changedIds.push(sh.id);
   });
   finishBulkShiftMutation(changedIds);
@@ -6000,7 +6587,8 @@ $('addShift').onclick=()=>{
         nightLineType:'none',
         ddType:'',
         ddNumber:'',
-        line:oldShift?.line||defaultLineKey()
+        line:oldShift?.line||defaultLineKey(),
+        icsSeq:Number(oldShift?.icsSeq||0)+1
       };
       const duplicate=shifts.some(x=>x.id!==editingShiftId && shiftSignature(x)===shiftSignature(data));
       if(duplicate){
@@ -6148,6 +6736,7 @@ $('addShift').onclick=()=>{
     ddType,
     ddNumber,
     line:selectedLine,
+    icsSeq:editingShiftId ? Number(oldShift?.icsSeq||0)+1 : Number(oldShift?.icsSeq||0),
     ...(copiedPlan?{
       trips:copiedPlan.trips,
       plannedEvents:copiedPlan.plannedEvents,
@@ -6314,7 +6903,7 @@ $('monthFilter').onchange=renderSummary;
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
-  let netGoalData=0, leaveBalanceData={};
+  let netGoalData=0, leaveBalanceData={}, reportTemplatesData=[];
   try{ shiftsData=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]'); }catch(e){ shiftsData=[]; }
   try{ settingsData=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}'); }catch(e){ settingsData={}; }
   try{ payslipsData=JSON.parse(localStorage.getItem(KEY_PAYSLIPS)||'{}'); }catch(e){ payslipsData={}; }
@@ -6325,6 +6914,7 @@ function buildBackupPayload(){
   try{ fontsData=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}'); }catch(e){ fontsData={}; }
   try{ netGoalData=Number(JSON.parse(localStorage.getItem(APP_GOAL_KEY)||'0'))||0; }catch(e){ netGoalData=0; }
   try{ leaveBalanceData=JSON.parse(localStorage.getItem(APP_LEAVE_BAL_KEY)||'{}'); }catch(e){ leaveBalanceData={}; }
+  try{ reportTemplatesData=JSON.parse(localStorage.getItem(APP_REPORT_TPL_KEY)||'[]'); }catch(e){ reportTemplatesData=[]; }
 
   return {
     app: 'salary-work-hours',
@@ -6340,7 +6930,8 @@ function buildBackupPayload(){
       theme: themeData && typeof themeData==='object'?themeData:{},
       fonts: fontsData && typeof fontsData==='object'?fontsData:{},
       netGoal: Number.isFinite(netGoalData) && netGoalData>0 ? netGoalData : 0,
-      leaveBalance: leaveBalanceData && typeof leaveBalanceData==='object' && !Array.isArray(leaveBalanceData)?leaveBalanceData:{}
+      leaveBalance: leaveBalanceData && typeof leaveBalanceData==='object' && !Array.isArray(leaveBalanceData)?leaveBalanceData:{},
+      reportTemplates: Array.isArray(reportTemplatesData)?reportTemplatesData:[]
     }
   };
 }
@@ -6527,6 +7118,9 @@ function applyBackupPayload(payload){
   if(payload.data.leaveBalance && typeof payload.data.leaveBalance==='object' && !Array.isArray(payload.data.leaveBalance)){
     localStorage.setItem(APP_LEAVE_BAL_KEY,JSON.stringify(payload.data.leaveBalance));
   }
+  if(Array.isArray(payload.data.reportTemplates)){
+    localStorage.setItem(APP_REPORT_TPL_KEY,JSON.stringify(payload.data.reportTemplates));
+  }
 }
 
 async function restoreFromDrive(){
@@ -6644,7 +7238,7 @@ $('clearBtn').onclick=()=>{
     [
       KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
       PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
-      APP_GOAL_KEY, APP_LEAVE_BAL_KEY,
+      APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
       KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
     ].forEach(k=>localStorage.removeItem(k));
     clearAppUnlockSession();
@@ -6827,6 +7421,7 @@ function exportMonthlyPdf(){
     <div class="box">ביטוח לאומי<b>${currency(net.nationalInsurance)}</b></div>
     <div class="box">ביטוח בריאות<b>${currency(net.healthInsurance)}</b></div>
     <div class="box">פנסיה עובד<b>${currency(net.pension)}</b></div>
+    <div class="box">קרן השתלמות (${net.studyFundPct}%)<b>${currency(net.studyFund)}</b></div>
     <div class="box">ניכוי ועד<b>${currency(net.unionDeduction)}</b></div>
     <div class="box net">נטו משוער<b>${currency(net.net)}</b></div>
   </div>
@@ -7697,6 +8292,15 @@ $('shiftSearchAllMonths')?.addEventListener('change',renderShifts);
 $('shiftMonthFilter').addEventListener('change',renderShifts);
 $('shiftSpecialFilter').addEventListener('change',renderShifts);
 $('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
+$('exportMonthIcsBtn')?.addEventListener('click',exportMonthShiftsToIcs);
+$('saveReportTemplateBtn')?.addEventListener('click',saveCurrentReportAsTemplate);
+$('ddStatsSort')?.addEventListener('change',renderDdProfitabilityStats);
+document.querySelectorAll('[data-dd-stats-scope]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    ddStatsScope=btn.dataset.ddStatsScope==='all'?'all':'month';
+    renderDdProfitabilityStats();
+  });
+});
 $('toggleNetGoalEditBtn')?.addEventListener('click',()=>{
   const row=$('netGoalEditRow');
   const inp=$('netGoalInput');

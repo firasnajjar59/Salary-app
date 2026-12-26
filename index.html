@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=109e">
+  <link rel="stylesheet" href="./css/app.css?v=109f">
 </head>
 <body>
 <header>
@@ -292,8 +292,9 @@
         </div>
         <div id="shiftReportTypesChips" class="report-filter-chips"></div>
       </div>
-      <div class="bulk-open-row">
-        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש שלם</button>
+      <div class="bulk-open-row bulk-open-row-dual">
+        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש</button>
+        <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
       </div>
     </div>
     <div class="shift-list-wrap">
@@ -350,6 +351,32 @@
         <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
       </div>
       <div id="leaveBalanceSummaryBody"></div>
+    </div>
+    <div id="ddStatsSummaryCard" class="card">
+      <details class="summary-rich-accordion" id="ddStatsAccordion" style="margin-top:0;border-top:0;padding-top:0">
+        <summary>
+          <span class="summary-rich-title">איזה DD הכי משתלם?</span>
+          <span class="shift-acc-end">
+            <span class="filter-count" id="ddStatsBadge">דירוג שכר לשעה</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="summary-rich-body" style="padding-top:10px">
+          <div class="dd-stats-controls">
+            <div class="dd-stats-scope" role="group" aria-label="תקופת ניתוח DD">
+              <button type="button" class="dd-stats-scope-btn active" data-dd-stats-scope="month">החודש</button>
+              <button type="button" class="dd-stats-scope-btn" data-dd-stats-scope="all">כל הזמן</button>
+            </div>
+            <select id="ddStatsSort" class="dd-stats-sort" aria-label="מיון DD">
+              <option value="hourly">הכי גבוה לשעה (₪/ש׳)</option>
+              <option value="avgPay">ממוצע שכר למשמרת</option>
+              <option value="extraMin">שעות נוספות ולילה</option>
+              <option value="count">הכי שכיח</option>
+            </select>
+          </div>
+          <div id="ddStatsBody"></div>
+        </div>
+      </details>
     </div>
     <div class="card">
       <button class="primary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
@@ -610,9 +637,17 @@
         <div><label>שווי נקודת זיכוי ₪</label><input id="creditPointValue" type="number" min="0" step="1" placeholder="242"></div>
         <div><label>פנסיה עובד %</label><input id="pensionPct" type="number" step="0.1" value="6"></div>
         <div><label>שעות בסיס לפנסיה</label><input id="pensionBaseHours" type="number" min="0" step="0.5" value="182" placeholder="182"></div>
+        <div><label>קרן השתלמות עובד %</label><input id="studyFundPct" type="number" min="0" step="0.1" value="2.5" placeholder="2.5"></div>
+        <div>
+          <label>בסיס קרן השתלמות</label>
+          <select id="studyFundBaseMode">
+            <option value="base">לפי שכר בסיס (182 שע׳)</option>
+            <option value="gross">לפי כל הברוטו</option>
+          </select>
+        </div>
         <div><label>ניכוי ועד %</label><input id="otherDeductPct" type="number" step="0.1" value="0"></div>
       </div>
-      <p class="note">נקודות הזיכוי וזיכוי מס על פנסיה (סעיף 45א: 35% מההפקדה עד 7% מתקרת 9,700 ₪ לחודש ב־2026) מופחתים אוטומטית ממס ההכנסה. הפנסיה מחושבת לפי הנמוך מבין הברוטו לבין שעות בסיס לפנסיה × שכר שעתי (ברירת מחדל 182 שעות). שווי נקודת זיכוי ריק = 242 ₪ (2026).</p>
+      <p class="note">נקודות הזיכוי וזיכוי מס על פנסיה (סעיף 45א: 35% מההפקדה עד 7% מתקרת 9,700 ₪ לחודש ב־2026) מופחתים אוטומטית ממס ההכנסה. הפנסיה מחושבת לפי הנמוך מבין הברוטו לבין שעות בסיס לפנסיה × שכר שעתי (ברירת מחדל 182 שעות). קרן השתלמות עובד (ברירת מחדל 2.5%) מחושבת לפי שכר בסיס או לפי כל הברוטו בהתאם לבחירה. שווי נקודת זיכוי ריק = 242 ₪ (2026).</p>
       <div style="height:10px"></div>
       <button class="primary" id="saveSettings">שמור הגדרות</button></div>
       </details>
@@ -1266,7 +1301,14 @@
       <button type="button" class="modal-close" id="closeReportModal" aria-label="סגור">×</button>
     </div>
     <div class="modal-body">
-      <div id="reportShiftInfo" class="note" style="margin-bottom:12px"></div>
+      <div id="reportShiftInfo" class="note" style="margin-bottom:10px"></div>
+      <div id="reportQuickTemplatesBox" class="quick-tpl-box">
+        <div class="quick-tpl-head">
+          <span>⚡ טמפלטים מהירים</span>
+          <button type="button" id="saveReportTemplateBtn" class="quick-tpl-save-btn">＋ שמור טקסט כטמפלט</button>
+        </div>
+        <div id="reportQuickTemplatesChips" class="quick-tpl-chips"></div>
+      </div>
       <div class="report-created-box">
         <strong>נוצר:</strong> <span id="reportCreatedAtLabel"></span>
       </div>
@@ -1306,7 +1348,15 @@
       <button type="button" class="modal-close" id="closeApprovalModal" aria-label="סגור">×</button>
     </div>
     <div class="modal-body">
-      <div id="approvalShiftInfo" class="note" style="margin-bottom:12px"></div>
+      <div id="approvalShiftInfo" class="note" style="margin-bottom:10px"></div>
+      <div id="approvalQuickWhatBox" class="quick-tpl-box">
+        <div class="quick-tpl-head"><span>⚡ שינוי מהיר</span></div>
+        <div id="approvalQuickWhatChips" class="quick-tpl-chips"></div>
+      </div>
+      <div id="approvalRecentByBox" class="quick-tpl-box hidden">
+        <div class="quick-tpl-head"><span>👤 מאשרים אחרונים</span></div>
+        <div id="approvalRecentByChips" class="quick-tpl-chips"></div>
+      </div>
       <div class="grid">
         <div>
           <label>מה קרה</label>
@@ -1497,7 +1547,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=109e"></script>
+<script src="./js/app.js?v=109f"></script>
 
 
 <script type="module" src="./js/push.js"></script>
