@@ -435,6 +435,58 @@ function setAppAccentColor(color){const p=getAppThemePrefs();p.color=color;local
 if(window.matchMedia){const mq=matchMedia('(prefers-color-scheme: dark)');const f=()=>{if(getAppThemePrefs().mode==='system')applyAppTheme()};mq.addEventListener?mq.addEventListener('change',f):mq.addListener(f)}
 document.addEventListener('DOMContentLoaded',applyAppTheme);applyAppTheme();
 
+const APP_FONT_KEY='salaryApp.fonts.v1';
+const DEFAULT_APP_FONTS={heading:16,value:13.5,number:15,label:11.5};
+const APP_FONT_LIMITS={heading:[13,22],value:[11,18],number:[12,22],label:[9.5,15]};
+function clampFontSize(key,val){
+  const [min,max]=APP_FONT_LIMITS[key]||[10,24];
+  const n=Number(val);
+  if(!Number.isFinite(n)) return DEFAULT_APP_FONTS[key];
+  const clamped=Math.min(max,Math.max(min,n));
+  return Math.round(clamped*2)/2;
+}
+function getAppFontPrefs(){
+  let raw={};
+  try{ raw=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}')||{}; }catch(_){ raw={}; }
+  return {
+    heading:clampFontSize('heading',raw.heading??DEFAULT_APP_FONTS.heading),
+    value:clampFontSize('value',raw.value??DEFAULT_APP_FONTS.value),
+    number:clampFontSize('number',raw.number??DEFAULT_APP_FONTS.number),
+    label:clampFontSize('label',raw.label??DEFAULT_APP_FONTS.label)
+  };
+}
+function applyAppFonts(){
+  const p=getAppFontPrefs();
+  const root=document.documentElement.style;
+  root.setProperty('--fs-heading',`${p.heading}px`);
+  root.setProperty('--fs-value',`${p.value}px`);
+  root.setProperty('--fs-number',`${p.number}px`);
+  root.setProperty('--fs-label',`${p.label}px`);
+  Object.keys(p).forEach(k=>{
+    const inp=document.querySelector(`[data-font-range="${k}"]`);
+    if(inp) inp.value=String(p[k]);
+    const out=document.querySelector(`[data-font-val="${k}"]`);
+    if(out) out.textContent=`${p[k]}px`;
+  });
+}
+function setAppFontSize(key,val){
+  if(!(key in DEFAULT_APP_FONTS)) return;
+  const p=getAppFontPrefs();
+  p[key]=clampFontSize(key,val);
+  localStorage.setItem(APP_FONT_KEY,JSON.stringify(p));
+  applyAppFonts();
+}
+function stepAppFontSize(key,delta){
+  if(!(key in DEFAULT_APP_FONTS)) return;
+  const p=getAppFontPrefs();
+  setAppFontSize(key,p[key]+Number(delta||0));
+}
+function resetAppFontSizes(){
+  localStorage.removeItem(APP_FONT_KEY);
+  applyAppFonts();
+}
+document.addEventListener('DOMContentLoaded',applyAppFonts);applyAppFonts();
+
 const VERSION_URL='./version.json';
 const GOOGLE_CLIENT_ID='671607022405-ctegk4jl7koo9elm30odvsb1binp49cb.apps.googleusercontent.com';
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.appdata';
@@ -865,12 +917,11 @@ function tripTypeOf(t){ return t?.tripType==='empty'?'empty':'commercial'; }
 function isEmptyTrip(t){ return tripTypeOf(t)==='empty'; }
 function updateTripTypeUi(){
   const empty=$('tripType')?.value==='empty';
-  $('tripPlannedEndWrap')?.classList.toggle('hidden',empty);
   $('tripTimingControls')?.classList.toggle('hidden',empty);
   $('tripTimingNote')?.classList.toggle('hidden',empty);
   if($('tripTypeHint')){
     $('tripTypeHint').textContent=empty
-      ? 'ריק / חזרה לדיפו: נשמרות רק שעות ההתחלה והסיום, ללא חישוב הקדמה או איחור.'
+      ? 'ריק / חזרה לדיפו: נשמרות שעות מתוכננות ובפועל, ללא חישוב הקדמה או איחור.'
       : 'נסיעה מסחרית: מחושב בזמן / איחור / הקדמה לפי אורך הסיבוב והטולרנס של הקו.';
   }
   updateTripDurationUi();
@@ -916,43 +967,56 @@ function inferTripTiming(t,sh=null){
 function tripLabel(t){
   return [isEmptyTrip(t)?'ריק': '',t.startPoint,t.rb,t.trainNumber?`רכבת ${t.trainNumber}`:'',t.startTime&&t.endTime?`${t.startTime}–${t.endTime}`:''].filter(Boolean).join(' · ')||'חצי סיבוב';
 }
-function updateTripDurationUi({syncEnd=false}={}){
+function updateTripDurationUi({syncEnd=false,syncPlannedEnd=false}={}){
   const start=$('tripStartTime')?.value||'';
+  const plannedStart=$('tripPlannedStartTime')?.value||'';
   const empty=$('tripType')?.value==='empty';
   const status=$('tripTimingStatus')?.value||'on_time';
   let variance=Math.max(0,Number($('tripTimingMinutes')?.value||0));
   if(status==='on_time') variance=0;
 
-  const sh=shifts.find(x=>x.id===tripShiftId), editing=sh&&editingTripId?tripById(sh,editingTripId):null;
+  const sh=shifts.find(x=>x.id===tripShiftId);
   const cfg=lineOperationalConfig(shiftLine(sh));
-  const plannedEnd=empty?'':(editing?.plannedEnd||hmAddMinutes(start,cfg.plannedTripMinutes));
-  if($('tripPlannedEndTime') && !editing?.plannedEnd) $('tripPlannedEndTime').value=plannedEnd;
+
+  if(syncPlannedEnd && plannedStart && !empty && $('tripPlannedEndTime') && !$('tripPlannedEndTime').value){
+    $('tripPlannedEndTime').value=hmAddMinutes(plannedStart,cfg.plannedTripMinutes);
+  }
 
   if($('tripTimingMinutes')){
     $('tripTimingMinutes').disabled=status==='on_time';
     if(status==='on_time') $('tripTimingMinutes').value='0';
   }
 
+  const plannedEndVal=$('tripPlannedEndTime')?.value||'';
   if(syncEnd && start && !empty){
-    const actualMinutes=cfg.plannedTripMinutes + (status==='late'?variance:status==='early'?-variance:0);
-    $('tripEndTime').value=hmAddMinutes(start,Math.max(0,actualMinutes));
+    const baseEnd=plannedEndVal || hmAddMinutes(start,cfg.plannedTripMinutes);
+    const delta=status==='late'?variance:status==='early'?-variance:0;
+    $('tripEndTime').value=plannedEndVal
+      ? hmAddMinutes(baseEnd,delta)
+      : hmAddMinutes(start,Math.max(0,cfg.plannedTripMinutes+delta));
   }
 
+  const plannedDur=durationBetweenHm(plannedStart,plannedEndVal);
   const actualDuration=durationBetweenHm(start,$('tripEndTime')?.value||'');
   const summary=$('tripDurationSummary');
   if(summary){
     summary.innerHTML=empty
-      ? `<div class="trip-duration-box"><span>משך ריק בפועל</span><strong>${actualDuration?fmtMin(actualDuration):'—'}</strong></div>`
-      : `<div class="trip-duration-box"><span>זמן מתוכנן</span><strong>${fmtMin(cfg.plannedTripMinutes)}</strong></div>
+      ? `<div class="trip-duration-box"><span>משך מתוכנן</span><strong>${plannedDur?fmtMin(plannedDur):'—'}</strong></div>
+         <div class="trip-duration-box"><span>משך ריק בפועל</span><strong>${actualDuration?fmtMin(actualDuration):'—'}</strong></div>`
+      : `<div class="trip-duration-box"><span>זמן מתוכנן</span><strong>${plannedDur?fmtMin(plannedDur):fmtMin(cfg.plannedTripMinutes)}</strong></div>
          <div class="trip-duration-box"><span>זמן נהיגה בפועל</span><strong>${actualDuration?fmtMin(actualDuration):'—'}</strong></div>`;
   }
 }
 function syncTimingFromActualEnd(){
   if($('tripType')?.value==='empty'){ updateTripDurationUi(); return; }
+  const sh=shifts.find(x=>x.id===tripShiftId);
   const start=$('tripStartTime')?.value||'';
   const end=$('tripEndTime')?.value||'';
+  const plannedStart=$('tripPlannedStartTime')?.value||'';
+  const plannedEnd=$('tripPlannedEndTime')?.value||'';
   if(!end){ updateTripDurationUi(); return; }
-  const x=tripTimingFromDuration(start,end,shiftLine(shifts.find(x=>x.id===tripShiftId)));
+  const x=(plannedEnd ? tripTimingAgainstPlannedEnd({plannedStart,plannedEnd,endTime:end},sh,end) : null)
+    || tripTimingFromDuration(start,end,shiftLine(sh));
   if(x.status==='late'){
     $('tripTimingStatus').value='late';
     $('tripTimingMinutes').value=String(x.minutes);
@@ -1021,7 +1085,6 @@ function finishActiveTripNow(shiftId,tripId){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
 }
 window.finishActiveTripNow=finishActiveTripNow;
-
 function currentVisibleAppView(){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) return 'shiftDetails';
   if(!$('todayDashboard')?.classList.contains('hidden')) return 'today';
@@ -1046,36 +1109,53 @@ function returnAfterTripAction(shiftId,view){
     showAppTab('mainDashboard',{remember:true,historyMode:'pop'});
   }
 }
+function syncTripCustomPointUi(selectId,customId){
+  const sel=$(selectId), inp=$(customId);
+  if(!sel || !inp) return;
+  const isCustom=sel.value==='__custom__';
+  inp.classList.toggle('hidden',!isCustom);
+  if(!isCustom) inp.value='';
+}
+function readTripPointValue(selectId,customId){
+  const sel=$(selectId), inp=$(customId);
+  if(!sel) return '';
+  if(sel.value==='__custom__') return (inp?.value||'').trim();
+  return sel.value||'';
+}
 function openTripModal(shiftId,tripId=''){
   const sh=shifts.find(x=>x.id===shiftId);if(!sh)return;
   tripReturnView=currentVisibleAppView();
   tripShiftId=shiftId;editingTripId=tripId||null;
   const t=editingTripId?tripById(sh,editingTripId):null;
-  const start=t?.startTime||(t?.plannedStart?'':localTimeHm());
   const inferred=inferTripTiming(t,sh);
 
-  $('tripModalTitle').textContent=t?'עריכת חצי סיבוב':'הוספת סיבוב';
-  $('tripShiftInfo').textContent=`משמרת ${formatDateHe(sh.date)} · ${sh.start}–${sh.end}`;
-  populateTripStartPoints(sh,t?.startPoint||'',!t);
-  if(t) $('tripStartPoint').value=t?.startPoint||'';
+  $('tripModalTitle').textContent=t?'עריכת סיבוב':'הוספת סיבוב';
+  $('tripShiftInfo').textContent=`משמרת ${formatDateHe(sh.date)} · ${sh.start||'—'}–${sh.end||'—'}`;
+
+  populateTripPointSelect('tripStartPoint','tripStartPointCustom',sh,t?.startPoint||'',!t);
+  populateTripPointSelect('tripEndPoint','tripEndPointCustom',sh,t?.endPoint||'',false);
+
   const smartPoint=!t?suggestedNextTripPoint(sh):'';
   if($('tripSmartHint')){
-    $('tripSmartHint').textContent=smartPoint?`הנקודה הבאה הוצעה אוטומטית: ${smartPoint}. אפשר לשנות או להשאיר ריק.`:'';
+    $('tripSmartHint').textContent=smartPoint?`נקודת ההתחלה הוצעה אוטומטית: ${smartPoint}. אפשר לשנות או להשאיר ריק.`:'';
     $('tripSmartHint').classList.toggle('hidden',!smartPoint);
   }
+
   $('tripType').value=tripTypeOf(t);
-  $('tripRb').value=t?.rb||'';
+  $('tripRb').value=t?.rb||t?.plannedRb||'';
   $('tripTrainNumber').value=t?.trainNumber||'';
-  $('tripStartTime').value=start;
-  $('tripPlannedStartWrap')?.classList.toggle('hidden',!t?.plannedStart);
   if($('tripPlannedStartTime')) $('tripPlannedStartTime').value=t?.plannedStart||'';
   if($('tripPlannedEndTime')) $('tripPlannedEndTime').value=t?.plannedEnd||'';
+  $('tripStartTime').value=t?.startTime||'';
+  $('tripEndTime').value=t?.endTime||'';
   $('tripTimingStatus').value=inferred.status;
   $('tripTimingMinutes').value=String(inferred.minutes||0);
-  $('tripEndTime').value=t?.endTime||'';
-  $('tripPostDriveFields')?.classList.toggle('hidden',!t);
-  $('tripQuickHint')?.classList.toggle('hidden',!!t);
-  $('saveTripBtn').textContent=t?'שמור שינויים':'התחל סיבוב';
+
+  $('tripPlannedStartWrap')?.classList.remove('hidden');
+  $('tripPostDriveFields')?.classList.remove('hidden');
+  $('tripQuickHint')?.classList.add('hidden');
+  $('saveTripBtn').textContent=t?'שמור שינויים':'הוסף סיבוב';
+  $('saveAndStartTripBtn')?.classList.toggle('hidden',!!t);
   updateTripTypeUi();
 
   $('tripModal').classList.remove('hidden');
@@ -1088,55 +1168,105 @@ function closeTripModal(){
   document.body.classList.remove('modal-open');
   tripShiftId=null;editingTripId=null;
 }
-function saveTrip(){
+function saveTrip({startNow=false}={}){
   const sh=shifts.find(x=>x.id===tripShiftId);if(!sh)return;
   const tripType=$('tripType')?.value==='empty'?'empty':'commercial';
-  const startPoint=$('tripStartPoint').value;
+  const startPoint=readTripPointValue('tripStartPoint','tripStartPointCustom');
+  const endPoint=readTripPointValue('tripEndPoint','tripEndPointCustom');
   const rb=$('tripRb').value.trim();
   const trainNumber=$('tripTrainNumber').value.trim();
-  const startTime=$('tripStartTime').value;
-  const endTime=$('tripEndTime').value||'';
+  let startTime=$('tripStartTime').value||'';
+  let endTime=$('tripEndTime').value||'';
   const plannedStart=$('tripPlannedStartTime')?.value||'';
   const plannedEnd=$('tripPlannedEndTime')?.value||'';
 
+  if(startNow){
+    if(!startTime) startTime=localTimeHm();
+    endTime='';
+  }
+
+  if(!startTime && !plannedStart){
+    alert('יש להזין לפחות שעת התחלה מתוכננת או שעת התחלה בפועל.');
+    return;
+  }
+
   const a=normalizedTrips(sh).map(t=>({...t}));
-  const editingExisting=editingTripId?a.find(t=>t.id===editingTripId):null;
-  if(!startTime && !editingExisting?.plannedStart){alert('יש להזין שעת התחלה.');return}
-  if(editingTripId){
-    const i=a.findIndex(t=>t.id===editingTripId);if(i<0)return;
-    if(a[i].plannedStart && !startTime && !endTime){
-      a[i]={...a[i],tripType,startPoint,rb,trainNumber,plannedStart:plannedStart||a[i].plannedStart,plannedEnd:plannedEnd||a[i].plannedEnd,updatedAt:new Date().toISOString()};
-      sh.trips=a; localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
-      const sid=sh.id,returnView=tripReturnView; closeTripModal(); returnAfterTripAction(sid,returnView); tripReturnView=''; return;
-    }
-    let timingStatus=tripType==='empty'?'not_applicable':'on_time',varianceMinutes=0,active=!endTime;
-    if(endTime){
-      if(tripType!=='empty'){
-        const timing=tripTimingAgainstPlannedEnd(a[i],sh,endTime)||tripTimingFromDuration(startTime,endTime,shiftLine(sh));
-        timingStatus=timing.status==='active'?'on_time':timing.status;
-        varianceMinutes=timing.minutes||0;
-      }
-      active=false;
-    }else{
-      const other=activeTripRecord();
-      if(other && !(other.shift.id===sh.id && other.trip.id===editingTripId)){
-        alert('כבר קיים סיבוב פעיל. יש לסיים אותו לפני השארת סיבוב אחר פעיל.');
-        return;
-      }
-    }
-    a[i]={...a[i],tripType,startPoint,rb,trainNumber,startTime,endTime,active,timingStatus,varianceMinutes,plannedStart:plannedStart||a[i].plannedStart||'',plannedEnd:plannedEnd||a[i].plannedEnd||'',plannedMinutes:tripType==='empty'?null:lineOperationalConfig(shiftLine(sh)).plannedTripMinutes,updatedAt:new Date().toISOString()};
+  const cfg=lineOperationalConfig(shiftLine(sh));
+  const plannedMinutes=tripType==='empty'?null:cfg.plannedTripMinutes;
+
+  const isPlannedOnly=!startTime && !endTime && !!plannedStart;
+  let active=false;
+  let timingStatus='on_time';
+  let varianceMinutes=0;
+
+  if(isPlannedOnly){
+    active=false;
+    timingStatus='planned';
+    varianceMinutes=0;
+  }else if(startTime && !endTime){
+    active=true;
+    timingStatus='active';
+    varianceMinutes=0;
   }else{
-    const current=activeTripRecord();
-    if(current){
-      alert(`כבר קיים סיבוב פעיל שהתחיל ב־${current.trip.startTime}. יש לסיים אותו לפני התחלת סיבוב חדש.`);
+    active=false;
+    if(tripType==='empty'){
+      timingStatus='not_applicable';
+      varianceMinutes=0;
+    }else{
+      const timing=(plannedEnd?tripTimingAgainstPlannedEnd({plannedStart,plannedEnd,endTime},sh,endTime):null)
+        || tripTimingFromDuration(startTime,endTime,shiftLine(sh));
+      timingStatus=timing.status==='active'?'on_time':timing.status;
+      varianceMinutes=timing.minutes||0;
+    }
+  }
+
+  if(active){
+    const other=activeTripRecord();
+    if(other && !(editingTripId && other.shift.id===sh.id && other.trip.id===editingTripId)){
+      alert(`כבר קיים סיבוב פעיל שהתחיל ב־${other.trip.startTime}. כדי להוסיף סיבוב מתוכנן נוסף, השאר את "התחלה בפועל" ריק ומלא רק "זמנים מתוכננים".`);
       return;
     }
+  }
+
+  if(editingTripId){
+    const i=a.findIndex(t=>t.id===editingTripId);if(i<0)return;
+    a[i]={
+      ...a[i],
+      tripType,
+      startPoint,
+      endPoint,
+      rb,
+      plannedRb:a[i].plannedRb || (isPlannedOnly ? rb : ''),
+      trainNumber,
+      startTime,
+      endTime,
+      plannedStart,
+      plannedEnd,
+      active,
+      timingStatus,
+      varianceMinutes,
+      plannedMinutes,
+      updatedAt:new Date().toISOString()
+    };
+  }else{
     a.push({
       id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,
       createdAt:new Date().toISOString(),
-      tripType,startPoint,rb,trainNumber,startTime,endTime:'',
-      active:true,timingStatus:tripType==='empty'?'not_applicable':'on_time',varianceMinutes:0,
-      plannedMinutes:tripType==='empty'?null:lineOperationalConfig(shiftLine(sh)).plannedTripMinutes
+      source:'manual',
+      tripType,
+      startPoint,
+      endPoint,
+      rb,
+      plannedRb:isPlannedOnly ? rb : '',
+      trainNumber,
+      startTime,
+      endTime,
+      plannedStart,
+      plannedEnd,
+      active,
+      timingStatus,
+      varianceMinutes,
+      plannedMinutes
     });
   }
 
@@ -1157,20 +1287,77 @@ function deleteTrip(shiftId,tripId){
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
   renderTodayDashboard();renderShifts();openShiftDetails(shiftId);
 }
+function tripStructuredCardContent(sh,t,idx){
+  const empty=isEmptyTrip(t);
+  const active=!!(t.active&&!t.endTime);
+  const rbVal=t.rb||t.plannedRb||'';
+  const showStart=t.startTime||t.plannedStart||'—';
+  const showEnd=active?'פעיל':(t.endTime||t.plannedEnd||'—');
+  const timingLabel=tripTimingText(t,sh);
+  let statusCls='';
+  if(active) statusCls='status-active';
+  else if(!empty && t.endTime){
+    const x=tripTimingAgainstPlannedEnd(t,sh)||tripTimingFromDuration(t.startTime,t.endTime,shiftLine(sh));
+    if(x.status==='late') statusCls='status-late';
+    else if(x.status==='early') statusCls='status-early';
+    else statusCls='status-on_time';
+  }
+  const badges=[];
+  if(rbVal) badges.push(`<span class="tl-badge rb">${escapeHtml(rbVal)}</span>`);
+  if(t.trainNumber) badges.push(`<span class="tl-badge">רכבת ${escapeHtml(t.trainNumber)}</span>`);
+  if(timingLabel && !(empty && !active)) badges.push(`<span class="tl-badge ${statusCls}">${escapeHtml(timingLabel)}</span>`);
+
+  const subParts=[];
+  if(t.plannedStart && t.startTime){
+    subParts.push(`<span>תכנון: <span class="tl-time-range" dir="ltr">${escapeHtml(t.plannedStart)}–${escapeHtml(t.plannedEnd||'—')}</span></span>`);
+    subParts.push(`<span>בפועל: <span class="tl-time-range" dir="ltr">${escapeHtml(t.startTime)}–${active?'עכשיו':escapeHtml(t.endTime||'—')}</span></span>`);
+  }else if(!t.startTime && t.plannedStart){
+    const pDur=durationBetweenHm(t.plannedStart,t.plannedEnd);
+    subParts.push(`<span>מתוכנן · טרם התחיל${pDur?` · ${fmtMin(pDur)}`:''}</span>`);
+  }else if(t.startTime && t.endTime){
+    const aDur=durationBetweenHm(t.startTime,t.endTime);
+    if(aDur) subParts.push(`<span>משך בפועל: ${fmtMin(aDur)}</span>`);
+  }
+
+  const bodyHtml=`
+    <div class="tl-card-head">
+      <div class="tl-title-wrap">
+        <div class="timeline-title">${empty?'נסיעה ריקה':'סיבוב'} ${idx+1}</div>
+        <span class="tl-type-sub">${empty?'ריק / דיפו':'מסחרית'}</span>
+      </div>
+      ${badges.length?`<div class="tl-badges">${badges.join('')}</div>`:''}
+    </div>
+    <div class="tl-route-box">
+      <div class="tl-route-row">
+        <div class="tl-route-place">
+          <span class="tl-route-lbl">תחילת נסיעה</span>
+          <strong class="tl-route-loc">${escapeHtml(t.startPoint||'—')}</strong>
+        </div>
+        <span class="tl-route-time">${escapeHtml(showStart)}</span>
+      </div>
+      <div class="tl-route-row">
+        <div class="tl-route-place">
+          <span class="tl-route-lbl">סיום נסיעה</span>
+          <strong class="tl-route-loc">${escapeHtml(t.endPoint||'—')}</strong>
+        </div>
+        <span class="tl-route-time">${escapeHtml(showEnd)}</span>
+      </div>
+    </div>
+    ${subParts.length?`<div class="tl-sub-meta">${subParts.join('')}</div>`:''}
+  `;
+  return {empty,active,bodyHtml};
+}
 function tripsHtmlForShift(sh){
   const a=normalizedTrips(sh).slice().sort((x,y)=>timelineSortMinute(x.plannedStart||x.startTime,sh.start)-timelineSortMinute(y.plannedStart||y.startTime,sh.start));
   if(!a.length)return `<p class="note" style="margin:8px 0 0">אין סיבובים מתוכננים או מתועדים למשמרת הזו.</p>`;
-  return `<div class="trip-list">${a.map((t,i)=>{
-    const active=!!(t.active&&!t.endTime), planned=!!t.plannedStart;
-    const actual=active?tripElapsedMinutes(sh,t):(t.startTime&&t.endTime?durationBetweenHm(t.startTime,t.endTime):0);
-    const plannedDuration=planned?durationBetweenHm(t.plannedStart,t.plannedEnd):lineOperationalConfig(shiftLine(sh)).plannedTripMinutes;
-    const route=[t.startPoint,t.endPoint].filter(Boolean).join(' ← ');
-    return `<div class="trip-card">
-      <div class="trip-card-title">${isEmptyTrip(t)?'נסיעה ריקה':'סיבוב'} ${i+1} · ${escapeHtml(route||t.startPoint||'נקודת התחלה לא הוזנה')} ${active?'<span class="trip-active-badge">● בנסיעה</span>':''}</div>
-      ${planned?`<div class="trip-card-meta">תכנון: ${escapeHtml(t.plannedStart)}–${escapeHtml(t.plannedEnd)}${t.plannedRb?` · ${escapeHtml(t.plannedRb)}`:''}</div>`:''}
-      <div class="trip-card-meta">בפועל: ${escapeHtml(t.startTime||'טרם התחיל')}–${active?'עכשיו':escapeHtml(t.endTime||'—')}${t.rb?` · ${escapeHtml(t.rb)}`:''}${t.trainNumber?` · רכבת ${escapeHtml(t.trainNumber)}`:''}</div>
-      <div class="trip-card-meta">מתוכנן ${fmtMin(plannedDuration)}${(active||actual)?` · ${active?'זמן שחלף':'בפועל'} ${actual?fmtMin(actual):'—'}`:''} · ${escapeHtml(tripTimingText(t,sh))}</div>
-      <div class="trip-actions">
+  return `<div class="live-trip-list">${a.map((t,i)=>{
+    const {empty,active,bodyHtml}=tripStructuredCardContent(sh,t,i);
+    const planned=!!t.plannedStart;
+    return `<div class="live-trip-card ${empty?'is-empty':'is-commercial'}${active?' is-active':''}">
+      <div class="live-trip-tap" onclick="openTripModal('${sh.id}','${t.id}')" role="button" tabindex="0">
+        ${bodyHtml}
+      </div>
+      <div class="trip-actions live-trip-actions">
         ${planned&&!t.startTime&&!t.endTime?`<button class="primary" onclick="startPlannedTripNow('${sh.id}','${t.id}')">▶ התחל סיבוב</button>`:''}
         ${active?`<button class="primary" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב</button>`:''}
         <button class="secondary" onclick="openTripModal('${sh.id}','${t.id}')">ערוך</button>
@@ -1371,21 +1558,50 @@ function renderLineOperationalSettings(){
   host.querySelectorAll('[data-line-op-key]').forEach(bindLineOperationalCard);
 }
 function suggestedNextTripPoint(sh){
+  const trips=normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start));
+  const last=trips[trips.length-1];
+  if(last && String(last.endPoint||'').trim()) return String(last.endPoint).trim();
   const points=linePoints(shiftLine(sh)); if(points.length<2) return '';
-  const trips=normalizedTrips(sh).filter(t=>String(t.startPoint||'').trim());
-  if(!trips.length) return '';
-  const current=String(trips[trips.length-1].startPoint||'').trim();
+  const withStart=trips.filter(t=>String(t.startPoint||'').trim());
+  if(!withStart.length) return '';
+  const current=String(withStart[withStart.length-1].startPoint||'').trim();
   const i=points.indexOf(current); if(i<0) return '';
   return points[(i+1)%points.length]||'';
 }
-function populateTripStartPoints(sh,selected='',suggest=false){
-  const el=$('tripStartPoint'); if(!el) return;
-  const points=linePoints(shiftLine(sh));
-  const chosen=selected||((suggest)?suggestedNextTripPoint(sh):'');
-  const values=[...points]; if(chosen&&!values.includes(chosen)) values.push(chosen);
+function availableTripPointsForShift(sh){
+  const seen=new Set();
+  const list=[];
+  const add=v=>{
+    const s=String(v||'').trim();
+    if(!s || seen.has(s)) return;
+    seen.add(s);
+    list.push(s);
+  };
+  linePoints(shiftLine(sh)).forEach(add);
+  normalizedTrips(sh).forEach(t=>{ add(t?.startPoint); add(t?.endPoint); });
+  try{
+    const tables=getDdTables();
+    const lineObj=tables?.lines?.[shiftLine(sh)];
+    const sched0=lineObj?.schedules?.['0']||{};
+    Object.values(sched0).forEach(duty=>{
+      (duty?.activities||[]).forEach(a=>{ add(a?.from); add(a?.to); });
+    });
+  }catch(e){}
+  return list;
+}
+function populateTripPointSelect(selectId,customId,sh,selected='',suggest=false){
+  const el=$(selectId); if(!el) return;
+  const values=availableTripPointsForShift(sh);
+  const chosen=String(selected||((suggest)?suggestedNextTripPoint(sh):'')).trim();
+  if(chosen && !values.includes(chosen)) values.push(chosen);
   el.innerHTML=`<option value="">לא חובה — אפשר לבחור אחר כך</option>`+
-    values.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
+    values.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('')+
+    `<option value="__custom__">אחר (הקלדה חופשית)</option>`;
   el.value=chosen||'';
+  syncTripCustomPointUi(selectId,customId);
+}
+function populateTripStartPoints(sh,selected='',suggest=false){
+  populateTripPointSelect('tripStartPoint','tripStartPointCustom',sh,selected,suggest);
 }
 function saveSettings(){
   const current=readStoredSettings();
@@ -1913,6 +2129,151 @@ function calcShift(sh){
   };
 }
 
+function shiftAbsoluteRange(sh){
+  if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return null;
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(sh.date||'').trim());
+  if(!m) return null;
+  const sMin=hmToMinutes(sh.start);
+  const eMinRaw=hmToMinutes(sh.end);
+  if(sMin===null || eMinRaw===null) return null;
+  const dayStart=Math.floor(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]))/60000);
+  let endClock=eMinRaw<=sMin ? eMinRaw+1440 : eMinRaw;
+  if(sh.dayType==='split'){
+    const e1Raw=hmToMinutes(sh.splitEnd1||sh.end);
+    const e1=e1Raw!==null ? (e1Raw<=sMin ? e1Raw+1440 : e1Raw) : endClock;
+    if(sh.splitDidNotReturn){
+      endClock=e1;
+    }else if(sh.splitStart2 && sh.splitEnd2){
+      const s2Raw=hmToMinutes(sh.splitStart2);
+      const e2Raw=hmToMinutes(sh.splitEnd2);
+      if(s2Raw!==null && e2Raw!==null){
+        const s2=s2Raw<sMin ? s2Raw+1440 : s2Raw;
+        const e2=e2Raw<=s2 ? e2Raw+1440 : e2Raw;
+        endClock=e2;
+      }
+    }
+  }
+  const startAbs=dayStart+sMin;
+  const endAbs=dayStart+endClock;
+  return {startAbs,endAbs,durationMin:Math.max(0,endAbs-startAbs)};
+}
+
+function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
+  if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return [];
+  const warnings=[];
+  const isSplit=sh.dayType==='split';
+
+  // Rule 1: Non-split shift max 12 hours (720 min)
+  if(!isSplit){
+    const c=calcShift(sh);
+    const workedMin=Number(c.workedMinutes||0);
+    if(workedMin>720){
+      warnings.push({
+        code:'over_12h',
+        badge:`⚠ חריגה מ־12 שע׳ (${fmtMin(workedMin)})`,
+        detail:`חריגה מ־12 שעות עבודה — משך המשמרת ${fmtMin(workedMin)}`
+      });
+    }
+  }
+
+  // Rule 2: At least 8 hours (480 min) rest between consecutive work shifts
+  const curRange=shiftAbsoluteRange(sh);
+  if(curRange){
+    const curId=sh.id || '__draft__';
+    const ordered=(Array.isArray(allList)?allList:[])
+      .filter(x=>x && x.id!==curId && !isLeaveShift(x))
+      .map(x=>({id:x.id,sh:x,range:shiftAbsoluteRange(x)}))
+      .filter(x=>x.range);
+    ordered.push({id:curId,sh,range:curRange});
+    ordered.sort((a,b)=>a.range.startAbs-b.range.startAbs || a.range.endAbs-b.range.endAbs || String(a.id||'').localeCompare(String(b.id||'')));
+    const idx=ordered.findIndex(x=>x.id===curId);
+    if(idx>0){
+      const prev=ordered[idx-1];
+      const restMin=curRange.startAbs-prev.range.endAbs;
+      if(restMin<0){
+        warnings.push({
+          code:'rest_under_8h',
+          badge:'⚠ חפיפה למשמרת קודמת',
+          detail:`חפיפה בזמנים עם המשמרת הקודמת (${formatDateHe(prev.sh.date)} · ${prev.sh.start||''}–${prev.sh.end||''})`
+        });
+      }else if(restMin<480){
+        warnings.push({
+          code:'rest_under_8h',
+          badge:`⚠ פחות מ־8 שע׳ מנוחה (${fmtMin(restMin)})`,
+          detail:`אין 8 שעות מנוחה מהמשמרת הקודמת (${formatDateHe(prev.sh.date)}) — מנוחה של ${fmtMin(restMin)} בלבד`
+        });
+      }
+    }
+    if(includeNext && idx>=0 && idx<ordered.length-1){
+      const next=ordered[idx+1];
+      const nextRest=next.range.startAbs-curRange.endAbs;
+      if(nextRest<0){
+        warnings.push({
+          code:'next_rest_under_8h',
+          badge:'⚠ חפיפה למשמרת הבאה',
+          detail:`חפיפה בזמנים עם המשמרת הבאה (${formatDateHe(next.sh.date)} · ${next.sh.start||''}–${next.sh.end||''})`
+        });
+      }else if(nextRest<480){
+        warnings.push({
+          code:'next_rest_under_8h',
+          badge:`⚠ פחות מ־8 שע׳ לפני המשמרת הבאה (${fmtMin(nextRest)})`,
+          detail:`פחות מ־8 שעות מנוחה עד המשמרת הבאה (${formatDateHe(next.sh.date)}) — ${fmtMin(nextRest)} בלבד`
+        });
+      }
+    }
+  }
+
+  // Rule 3: Split shift gap at least 3 hours (180 min) between Part 1 end and Part 2 start
+  if(isSplit){
+    const sp=splitShiftInfo(sh);
+    if(sp.returned && sp.gapMinutes!==null && !sp.gapOk){
+      warnings.push({
+        code:'split_under_3h',
+        badge:`⚠ פיצול מתחת ל־3 שע׳ (${fmtMin(sp.gapMinutes)})`,
+        detail:`הפסקת הפיצול בין יציאה 1 לכניסה 2 קצרה מ־3 שעות (${fmtMin(sp.gapMinutes)} בלבד)`
+      });
+    }
+  }
+
+  return warnings;
+}
+
+function updateShiftValidationBanner(){
+  const banner=$('shiftValidationBanner');
+  if(!banner) return;
+  const dayType=$('dayType')?.value||'auto';
+  if(dayType==='sick' || dayType==='vacation'){
+    banner.innerHTML='';
+    banner.classList.add('hidden');
+    return;
+  }
+  const date=$('date')?.value||'';
+  const start=$('start')?.value||'';
+  const end=$('end')?.value||'';
+  if(!date || !start || !end){
+    banner.innerHTML='';
+    banner.classList.add('hidden');
+    return;
+  }
+  const draft={
+    id:editingShiftId||'__draft__',
+    date,start,end,dayType,
+    breakMin:Number($('breakMin')?.value||0),
+    splitEnd1:dayType==='split'?end:'',
+    splitStart2:dayType==='split'?($('splitStart2')?.value||''):'',
+    splitEnd2:dayType==='split'?($('splitEnd2')?.value||''):'',
+    splitDidNotReturn:dayType==='split'?!!$('splitDidNotReturn')?.checked:false
+  };
+  const warnings=validateShiftCompliance(draft,shifts,{includeNext:true});
+  if(!warnings.length){
+    banner.innerHTML='';
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.innerHTML=`<strong>⚠ שים לב — חריגת זמנים במשמרת:</strong>${warnings.map(w=>`<div class="shift-warning-item">• ${escapeHtml(w.detail)}</div>`).join('')}`;
+  banner.classList.remove('hidden');
+}
+
 function monthlyTravelForShifts(list){
   const s=getSettings();
   const perDay=Math.max(0,Number(s.travelPerDay||0));
@@ -1989,6 +2350,155 @@ function renderShiftReportTypeFilter(){
   });
 }
 
+const SPECIAL_EXTRA_FILTER_OPTIONS=[
+  {key:'half',label:'חצי סיבוב'},
+  {key:'full',label:'סיבוב מלא'},
+  {key:'to2',label:'קו לילה עד 02:00'},
+  {key:'to3',label:'קו לילה עד 03:00'},
+  {key:'over3',label:'קו לילה מעל 03:00'},
+  {key:'bonus',label:'תוספת ידנית'},
+  {key:'none',label:'ללא תוספת מיוחדת'}
+];
+const selectedSpecialExtraFilters=new Set();
+
+function renderShiftSpecialExtrasFilter(){
+  const box=$('shiftSpecialExtrasFilterBox');
+  const chipsEl=$('shiftSpecialExtrasChips');
+  const countEl=$('shiftSpecialExtrasCount');
+  const clearBtn=$('clearSpecialExtrasFilter');
+  if(!box || !chipsEl) return;
+
+  const isMode=$('shiftSpecialFilter')?.value==='specialExtras';
+  box.classList.toggle('hidden',!isMode);
+  if(!isMode) return;
+
+  if(countEl){
+    countEl.textContent=selectedSpecialExtraFilters.size
+      ? `(${selectedSpecialExtraFilters.size} נבחרו)`
+      : '(כל התוספות)';
+  }
+  if(clearBtn){
+    clearBtn.classList.toggle('hidden',selectedSpecialExtraFilters.size===0);
+  }
+
+  chipsEl.innerHTML=SPECIAL_EXTRA_FILTER_OPTIONS.map(opt=>{
+    const active=selectedSpecialExtraFilters.has(opt.key);
+    return `<button type="button" class="report-filter-chip${active?' selected':''}" data-extra-filter-key="${escapeHtml(opt.key)}" aria-pressed="${active?'true':'false'}">${active?'<span class="chip-check" aria-hidden="true">✓</span>':''}<span>${escapeHtml(opt.label)}</span></button>`;
+  }).join('');
+
+  chipsEl.querySelectorAll('[data-extra-filter-key]').forEach(btn=>{
+    btn.onclick=()=>{
+      const key=btn.dataset.extraFilterKey;
+      if(!key) return;
+      if(selectedSpecialExtraFilters.has(key)) selectedSpecialExtraFilters.delete(key);
+      else selectedSpecialExtraFilters.add(key);
+      renderShifts();
+    };
+  });
+}
+
+const selectedStartLocFilters=new Set();
+const selectedEndLocFilters=new Set();
+let startLocFilterMode='include';
+let endLocFilterMode='include';
+
+function normalizeLocationKey(value){
+  return String(value||'').trim().replace(/\s+/g,' ');
+}
+
+function availableShiftFilterLocations(){
+  const map=new Map();
+  const add=raw=>{
+    const label=normalizeLocationKey(raw);
+    if(!label) return;
+    const key=label.toLowerCase();
+    if(!map.has(key)) map.set(key,{key,label});
+  };
+  const month=$('shiftMonthFilter')?.value||'';
+  const monthShifts=month?shifts.filter(s=>s.date&&s.date.startsWith(month)):shifts;
+  monthShifts.forEach(sh=>{
+    if(isLeaveShift(sh)) return;
+    const r=shiftRouteEndpoints(sh);
+    add(r.start);
+    add(r.end);
+  });
+  shifts.forEach(sh=>{
+    if(isLeaveShift(sh)) return;
+    const r=shiftRouteEndpoints(sh);
+    add(r.start);
+    add(r.end);
+  });
+  Object.values(getSettings().lines||{}).forEach(ln=>{
+    (Array.isArray(ln?.points)?ln.points:[]).forEach(add);
+  });
+  return [...map.values()].sort((a,b)=>a.label.localeCompare(b.label,'he'));
+}
+
+function renderShiftLocationFilter(){
+  const box=$('shiftLocationFilterBox');
+  const startEl=$('shiftStartLocChips');
+  const endEl=$('shiftEndLocChips');
+  const countEl=$('shiftLocationFilterCount');
+  const clearBtn=$('clearLocationFilter');
+  if(!box || !startEl || !endEl) return;
+
+  const isMode=$('shiftSpecialFilter')?.value==='location';
+  box.classList.toggle('hidden',!isMode);
+  if(!isMode) return;
+
+  const locs=availableShiftFilterLocations();
+  const validKeys=new Set(locs.map(x=>x.key));
+  [...selectedStartLocFilters].forEach(k=>{ if(!validKeys.has(k)) selectedStartLocFilters.delete(k); });
+  [...selectedEndLocFilters].forEach(k=>{ if(!validKeys.has(k)) selectedEndLocFilters.delete(k); });
+
+  const totalSel=selectedStartLocFilters.size+selectedEndLocFilters.size;
+  if(countEl){
+    countEl.textContent=totalSel ? `(${totalSel} נבחרו)` : '(הכול)';
+  }
+  if(clearBtn){
+    clearBtn.classList.toggle('hidden',totalSel===0);
+  }
+
+  box.querySelectorAll('[data-loc-side]').forEach(btn=>{
+    const side=btn.dataset.locSide;
+    const mode=btn.dataset.locMode;
+    const current=side==='start'?startLocFilterMode:endLocFilterMode;
+    btn.classList.toggle('active',mode===current);
+    btn.setAttribute('aria-pressed',mode===current?'true':'false');
+    btn.onclick=()=>{
+      if(side==='start') startLocFilterMode=mode;
+      else endLocFilterMode=mode;
+      renderShifts();
+    };
+  });
+
+  const renderSide=(el,set,mode,side)=>{
+    if(!locs.length){
+      el.innerHTML=`<span class="note" style="margin:0">אין עדיין מיקומי התחלה/סיום במשמרות.</span>`;
+      return;
+    }
+    const isExcl=mode==='exclude';
+    el.innerHTML=locs.map(loc=>{
+      const active=set.has(loc.key);
+      const cls=`report-filter-chip${active?' selected':''}${active&&isExcl?' exclude-mode':''}`;
+      const icon=active?(isExcl?'✕':'✓'):'';
+      return `<button type="button" class="${cls}" data-loc-chip-side="${side}" data-loc-chip-key="${escapeHtml(loc.key)}" aria-pressed="${active?'true':'false'}">${icon?`<span class="chip-check" aria-hidden="true">${icon}</span>`:''}<span>${escapeHtml(loc.label)}</span></button>`;
+    }).join('');
+    el.querySelectorAll('[data-loc-chip-key]').forEach(btn=>{
+      btn.onclick=()=>{
+        const key=btn.dataset.locChipKey;
+        if(!key) return;
+        if(set.has(key)) set.delete(key);
+        else set.add(key);
+        renderShifts();
+      };
+    });
+  };
+
+  renderSide(startEl,selectedStartLocFilters,startLocFilterMode,'start');
+  renderSide(endEl,selectedEndLocFilters,endLocFilterMode,'end');
+}
+
 function shiftMatchesSpecialFilter(sh, filter){
   if(!filter || filter==='all') return true;
   if(filter==='sick') return sh.dayType==='sick';
@@ -2003,6 +2513,9 @@ function shiftMatchesSpecialFilter(sh, filter){
   if(filter==='hasApproval'){
     return normalizedApprovals(sh).length>0;
   }
+  if(filter==='hasWarning'){
+    return validateShiftCompliance(sh).length>0;
+  }
 
   const extra = sh.extraLoopType || (sh.extraLoop ? 'full' : 'none');
   let night = sh.nightLineType;
@@ -2010,6 +2523,48 @@ function shiftMatchesSpecialFilter(sh, filter){
     if(sh.nightLine2) night='to2';
     else if(sh.nightLine3) night='to3';
     else night='none';
+  }
+  const hasBonus=Number(sh.bonus||0)>0;
+
+  if(filter==='specialExtras'){
+    if(selectedSpecialExtraFilters.size===0){
+      return extra!=='none' || night!=='none' || hasBonus;
+    }
+    for(const key of selectedSpecialExtraFilters){
+      if(key==='half' && extra==='half') return true;
+      if(key==='full' && extra==='full') return true;
+      if(key==='to2' && night==='to2') return true;
+      if(key==='to3' && night==='to3') return true;
+      if(key==='over3' && night==='over3') return true;
+      if(key==='bonus' && hasBonus) return true;
+      if(key==='none' && extra==='none' && night==='none' && !hasBonus) return true;
+    }
+    return false;
+  }
+
+  if(filter==='location'){
+    const hasStart=selectedStartLocFilters.size>0;
+    const hasEnd=selectedEndLocFilters.size>0;
+    if(!hasStart && !hasEnd) return true;
+    if(isLeaveShift(sh)) return false;
+    const route=shiftRouteEndpoints(sh);
+    const startKey=normalizeLocationKey(route.start).toLowerCase();
+    const endKey=normalizeLocationKey(route.end).toLowerCase();
+    if(hasStart){
+      if(startLocFilterMode==='include'){
+        if(!startKey || !selectedStartLocFilters.has(startKey)) return false;
+      }else{
+        if(startKey && selectedStartLocFilters.has(startKey)) return false;
+      }
+    }
+    if(hasEnd){
+      if(endLocFilterMode==='include'){
+        if(!endKey || !selectedEndLocFilters.has(endKey)) return false;
+      }else{
+        if(endKey && selectedEndLocFilters.has(endKey)) return false;
+      }
+    }
+    return true;
   }
 
   const dayType = determineDayType(sh.date, sh.dayType);
@@ -2113,6 +2668,8 @@ function toggleShiftSortOrder(){
 function renderShifts(){
   updateShiftSortUi();
   renderShiftReportTypeFilter();
+  renderShiftSpecialExtrasFilter();
+  renderShiftLocationFilter();
   const dir=shiftSortOrder==='asc'?1:-1;
   const filtered=getFilteredShifts().slice().sort((a,b)=>{
     const byDate=String(a.date||'').localeCompare(String(b.date||''));
@@ -2140,6 +2697,7 @@ function renderShifts(){
     const selected=selectedShiftIds.has(sh.id);
     const reports=normalizedReports(sh);
     const approvals=normalizedApprovals(sh);
+    const complianceWarnings=validateShiftCompliance(sh);
     const reportTypes=[...new Set(reports.map(r=>String(r?.type||'').trim()).filter(Boolean))];
     const reportBadgeText=reports.length===1
       ? (reportTypes.length ? `דוח · ${reportTypes[0]}` : 'דוח נהג')
@@ -2199,7 +2757,7 @@ function renderShifts(){
             </div>
           </div>`}
 
-      ${!isLeave && sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>${c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ פיצול קצר מ־3 שעות — לבדוק מול הסדרן</div>`:''}`:''}
+      ${!isLeave && sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`:''}
 
       <div class="shift-card-pills">
         ${isLeave
@@ -2217,6 +2775,7 @@ function renderShifts(){
              ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
              ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
              ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}`}
+        ${complianceWarnings.map(w=>`<span class="pill pill-warning" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
         ${reports.length?`<span class="pill pill-report">${escapeHtml(reportBadgeText)}</span>`:''}
         ${approvals.length?`<span class="pill pill-approval">${escapeHtml(approvalBadgeText)}</span>`:''}
       </div>
@@ -2474,9 +3033,9 @@ function quickActionsHtml(sh){
 }
 function shiftTimelineHtml(sh){
   const c=calcShift(sh), items=[];
-  const push=(time,title,meta='',kind='event',onclick='')=>{
+  const push=(time,title,meta='',kind='event',onclick='',bodyHtml='')=>{
     if(!time) return;
-    items.push({time,title,meta,kind,onclick,sort:timelineSortMinute(time,sh.start)});
+    items.push({time,title,meta,kind,onclick,bodyHtml,sort:timelineSortMinute(time,sh.start)});
   };
 
   if(sh.dayType==='split' && !c.provisional){
@@ -2496,11 +3055,9 @@ function shiftTimelineHtml(sh){
   }
 
   normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start)).forEach((t,i)=>{
-    const active=!!(t.active&&!t.endTime), time=t.startTime||t.plannedStart;
-    const plan=t.plannedStart?`מתוכנן ${t.plannedStart}–${t.plannedEnd}`:'';
-    const actual=t.startTime?(active?`התחיל בפועל ${t.startTime}`:`בפועל ${t.startTime}–${t.endTime||'—'}`):'טרם התחיל';
-    const meta=[isEmptyTrip(t)?'ריק / חזרה לדיפו':'נסיעה מסחרית',[t.startPoint,t.endPoint].filter(Boolean).join(' ← '),plan,actual,t.rb||t.plannedRb||'',t.trainNumber?`רכבת ${t.trainNumber}`:'',tripTimingText(t,sh)].filter(Boolean).join(' · ');
-    push(time,`${isEmptyTrip(t)?'נסיעה ריקה':'סיבוב'} ${i+1}${active?' · פעיל':''}`,meta,isEmptyTrip(t)?'empty':'commercial',`openTripModal('${sh.id}','${t.id}')`);
+    const time=t.startTime||t.plannedStart;
+    const {empty,bodyHtml}=tripStructuredCardContent(sh,t,i);
+    push(time,`${empty?'נסיעה ריקה':'סיבוב'} ${i+1}`,'',empty?'empty':'commercial',`openTripModal('${sh.id}','${t.id}')`,bodyHtml);
   });
   normalizedPlannedEvents(sh).forEach(e=>{
     const x=effectivePlannedEvent(sh,e);
@@ -2528,8 +3085,7 @@ function shiftTimelineHtml(sh){
     <span class="timeline-dot"></span>
     <div class="timeline-time">${escapeHtml(x.time)}</div>
     <div class="timeline-card ${x.onclick?'clickable':''}" ${x.onclick?`onclick="${x.onclick}" role="button" tabindex="0"`:''}>
-      <div class="timeline-title">${escapeHtml(x.title)}</div>
-      ${x.meta?`<div class="timeline-meta">${escapeHtml(x.meta)}</div>`:''}
+      ${x.bodyHtml || `<div class="timeline-title">${escapeHtml(x.title)}</div>${x.meta?`<div class="timeline-meta">${escapeHtml(x.meta)}</div>`:''}`}
     </div>
   </div>`).join('')}</div>`;
 }
@@ -2572,81 +3128,180 @@ function openShiftDetails(id,{historyMode='push'}={}){
     ? leaveTypeLabel(c.type)
     : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]||''));
   const isSaturday=c.type==='saturday';
-  const ddText=isLeave
-    ? `${dayLabel} · ${c.leavePayPct}%`
-    : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
-  const hourParts=[];
+  const hasDd=!isLeave && sh.ddType && sh.ddNumber!=='';
+  const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
+  const lineName=lineLabel(shiftLine(sh));
+
+  // Header: date + weekday + instant Edit & PDF buttons (no scrolling needed)
+  if($('shiftDetailsPageEyebrow')){
+    $('shiftDetailsPageEyebrow').textContent=`פרטי משמרת · ${dayNameHe(sh.date)}`;
+  }
+  $('shiftDetailsPageTitle').textContent=formatDateHe(sh.date);
+  if($('shiftDetailsTopActions')){
+    $('shiftDetailsTopActions').innerHTML=`
+      <button type="button" class="shift-top-btn" onclick="editShiftFromDetails('${sh.id}')">עריכה</button>
+      <button type="button" class="shift-top-btn" onclick="exportShiftPdf('${sh.id}')">PDF</button>
+    `;
+  }
+
+  // Dynamic Hours breakdown rows (only non-zero items)
+  const hourRows=[];
   if(isLeave){
     const regHours=Number(getSettings().regularDailyHours||8);
-    hourParts.push(`יום עבודה ${regHours} שע׳ × ${c.leavePayPct}%`);
+    hourRows.push(['יום עבודה בהגדרות',`${regHours} שע׳`]);
+    hourRows.push(['אחוז תשלום',`${c.leavePayPct}%`]);
+    hourRows.push(['שעות לתשלום',fmtMin(c.grossMinutes)]);
   }else{
-    if(!isSaturday && c.regMin>0) hourParts.push(`רגיל ${fmtMin(c.regMin)}`);
-    if(isSaturday && c.grossMinutes>0) hourParts.push(`שבת 225% ${fmtMin(c.grossMinutes)}`);
-    if(c.ot1Min>0) hourParts.push(`125% ${fmtMin(c.ot1Min)}`);
-    if(c.ot2Min>0) hourParts.push(`150% ${fmtMin(c.ot2Min)}`);
-    if(c.nightMin>0) hourParts.push(`לילה ${fmtMin(c.nightMin)}`);
+    if(!isSaturday && c.regMin>0) hourRows.push(['שעות רגילות',fmtMin(c.regMin)]);
+    if(isSaturday && c.grossMinutes>0) hourRows.push(['שבת 225%',fmtMin(c.grossMinutes)]);
+    if(c.ot1Min>0) hourRows.push(['שעות נוספות 125%',fmtMin(c.ot1Min)]);
+    if(c.ot2Min>0) hourRows.push(['שעות נוספות 150%',fmtMin(c.ot2Min)]);
+    if(c.nightMin>0) hourRows.push(['שעות לילה',fmtMin(c.nightMin)]);
+    if(c.isSplit) hourRows.push(['עבודה בפועל',fmtMin(c.workedMinutes)]);
+    if(c.splitBonusMinutes>0) hourRows.push(['תוספת שעת פיצול','+1:00']);
+    if(c.isSplit && c.splitReturned){
+      hourRows.push(['הפסקת פיצול',`${fmtMin(c.splitGapMinutes)}${c.splitGapOk?' ✓':' ⚠'}`]);
+    }
+    if(!hourRows.length) hourRows.push(['סה״כ לתשלום',fmtMin(c.grossMinutes)]);
   }
 
-  const payParts=[];
+  // Dynamic Pay breakdown rows (only non-zero items — adapts per shift!)
+  const payRows=[];
   if(isLeave){
-    payParts.push(`${dayLabel} (${c.leavePayPct}%) ${detailMoney(c.regPay)}`);
+    if((c.regPay||0)>0) payRows.push([`${dayLabel} (${c.leavePayPct}%)`,detailMoney(c.regPay)]);
   }else{
-    if(!isSaturday && (c.regPay||0)>0) payParts.push(`רגיל ${detailMoney(c.regPay)}`);
-    if(isSaturday && (c.regPay||0)>0) payParts.push(`שבת ${detailMoney(c.regPay)}`);
-    if((c.ot1Pay||0)>0) payParts.push(`125% ${detailMoney(c.ot1Pay)}`);
-    if((c.ot2Pay||0)>0) payParts.push(`150% ${detailMoney(c.ot2Pay)}`);
-    if((c.nightExtra||0)>0) payParts.push(`לילה ${detailMoney(c.nightExtra)}`);
+    if(!isSaturday && (c.regPay||0)>0) payRows.push(['שעות רגילות',detailMoney(c.regPay)]);
+    if(isSaturday && (c.regPay||0)>0) payRows.push(['שבת 225%',detailMoney(c.regPay)]);
+    if((c.ot1Pay||0)>0) payRows.push(['שעות נוספות 125%',detailMoney(c.ot1Pay)]);
+    if((c.ot2Pay||0)>0) payRows.push(['שעות נוספות 150%',detailMoney(c.ot2Pay)]);
+    if((c.nightExtra||0)>0) payRows.push(['תוספת לילה',detailMoney(c.nightExtra)]);
   }
+  if((c.travel||0)>0) payRows.push(['נסיעות',detailMoney(c.travel)]);
+  if((c.perDiem||0)>0) payRows.push(['אש״ל',detailMoney(c.perDiem)]);
+  if((c.extraLoopPay||0)>0){
+    payRows.push([sh.extraLoopType==='half'?'חצי סיבוב':'סיבוב מלא',detailMoney(c.extraLoopPay)]);
+  }
+  if((c.nightLinePay||0)>0){
+    const nlLabel=sh.nightLineType==='to2'?'קו לילה עד 02:00':(sh.nightLineType==='to3'?'קו לילה עד 03:00':'קו לילה מעל 03:00');
+    payRows.push([nlLabel,detailMoney(c.nightLinePay)]);
+  }
+  if((c.bonus||0)>0) payRows.push(['תוספת ידנית',detailMoney(c.bonus)]);
+  if(!payRows.length) payRows.push(['ללא תשלום למשמרת זו',detailMoney(0)]);
 
-  $('shiftDetailsPageTitle').textContent=isLeave ? `${formatDateHe(sh.date)} · ${dayLabel}` : `${formatDateHe(sh.date)} · ${ddText}`;
+  const heroTitle=isLeave
+    ? escapeHtml(dayLabel)
+    : (hasDd ? `משמרת ${escapeHtml(ddCode)}` : 'משמרת');
+
+  const splitSubline=!isLeave && sh.dayType==='split'
+    ? `<div class="shift-split-meta" style="margin-top:0">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`
+    : '';
+  const complianceWarnings=validateShiftCompliance(sh);
+  const complianceWarningsHtml=complianceWarnings.length
+    ? `<div class="shift-warnings-box" role="alert">${complianceWarnings.map(w=>`<div class="shift-warning-item">⚠ ${escapeHtml(w.detail)}</div>`).join('')}</div>`
+    : '';
+
   $('shiftDetailsPageContent').innerHTML=`
-    <div class="shift-page-hero">
-      <div class="shift-page-hero-main">
-        <span>${isLeave?'היעדרות בתשלום':escapeHtml(lineLabel(shiftLine(sh)))} · ${escapeHtml(dayLabel)}</span>
-        <strong>${escapeHtml(ddText)}</strong>
-        <small>${escapeHtml(formatDateHe(sh.date))}</small>
-      </div>
-      <div class="shift-page-hero-time">${isLeave?`${c.leavePayPct}%`:`${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}`}</div>
-      ${(routeEndpoints.start||routeEndpoints.end)?`<div class="shift-page-route"><span>מתחיל: <strong>${escapeHtml(routeEndpoints.start||'—')}</strong></span><span>מסיים: <strong>${escapeHtml(routeEndpoints.end||'—')}</strong></span></div>`:''}
-    </div>
-    <div class="shift-detail-cards">
-      <div class="shift-detail-card summary-tile">
-        <div class="shift-detail-card-title">${isLeave?'פרטי יום':'שעות'}</div>
-        <div class="shift-detail-card-main">${isLeave
-          ? `${escapeHtml(dayLabel)} · ${c.leavePayPct}%`
-          : (sh.dayType==='split'
-            ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
-            : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`)}</div>
-        <div class="shift-detail-card-sub">${isLeave
-          ? `שעות לתשלום: ${fmtMin(c.grossMinutes)} · ללא נסיעות ואש״ל`
-          : `${c.isSplit?`עבודה בפועל ${fmtMin(c.workedMinutes)} · לתשלום ${fmtMin(c.grossMinutes)}`:`${fmtMin(c.grossMinutes)}`} · ${escapeHtml(dayLabel)} · ${escapeHtml(ddText)}`}</div>
-        ${c.splitBonusMinutes?`<div class="shift-detail-card-sub">כולל תוספת שעת פיצול: +1:00</div>`:''}
-        ${c.isSplit&&c.provisional?`<div class="shift-detail-card-sub">חישוב זמני לפי שעות ה־DD — שעות הפיצול טרם עודכנו</div>`:''}
-        ${c.isSplit&&c.didNotReturn?`<div class="shift-detail-card-sub">לא חזר לחלק השני — ללא תוספת שעה</div>`:''}
-        ${c.isSplit&&c.splitReturned?`<div class="${c.splitGapOk?'shift-detail-card-sub':'split-detail-warning'}">הפסקת פיצול ${fmtMin(c.splitGapMinutes)}${c.splitGapOk?' ✓':' · פחות מ־3 שעות — לבדוק מול הסדרן'}</div>`:''}
-        ${hourParts.length?`<div class="shift-detail-card-sub">${hourParts.map(escapeHtml).join(' · ')}</div>`:''}
+    <div class="shift-page-hero shift-hero-v2">
+      <div class="shift-hero-head">
+        <div class="shift-hero-title-group">
+          <strong class="shift-hero-title">${heroTitle}</strong>
+          ${isLeave
+            ? `<span class="shift-leave-badge ${c.type}">${c.leavePayPct}%</span>`
+            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}`}
+        </div>
+        ${!isLeave && dayLabel?`<span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>`:''}
       </div>
 
-      <div class="shift-detail-card summary-tile">
-        <div class="shift-detail-card-title">שכר</div>
-        <div class="shift-detail-card-main">${detailMoney(c.pay||0)}</div>
-        <div class="shift-detail-card-sub">${isLeave?'תשלום צפוי ליום':'שכר צפוי למשמרת'}</div>
-        ${payParts.length?`<div class="shift-detail-card-sub">${payParts.map(escapeHtml).join(' · ')}</div>`:''}
-        ${(c.travel||0)>0?`<div class="shift-detail-mini"><span>נסיעות</span><strong>${detailMoney(c.travel)}</strong></div>`:''}
-        ${(c.perDiem||0)>0?`<div class="shift-detail-mini"><span>אש"ל</span><strong>${detailMoney(c.perDiem)}</strong></div>`:''}
-        ${(c.specialPay||0)>0?`<div class="shift-detail-mini"><span>תוספות</span><strong>${detailMoney(c.specialPay)}</strong></div>`:''}
-        ${(c.bonus||0)>0?`<div class="shift-detail-mini"><span>ידני</span><strong>${detailMoney(c.bonus)}</strong></div>`:''}
-      </div>
+      ${isLeave
+        ? `<div class="shift-schedule-box shift-hero-schedule">
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                <span class="shift-leg-label">סוג יום</span>
+                <strong class="shift-leg-loc">${escapeHtml(dayLabel)} · תשלום ${c.leavePayPct}%</strong>
+              </div>
+              <div class="shift-leg-time">
+                <strong class="shift-time-big">${fmtMin(c.grossMinutes)}</strong>
+              </div>
+            </div>
+          </div>`
+        : `<div class="shift-schedule-box shift-hero-schedule">
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                ${routeEndpoints.start
+                  ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.start)}</strong>`
+                  : `<span class="shift-leg-label">התחלה</span>`}
+              </div>
+              <div class="shift-leg-time">
+                <span class="shift-leg-at">בשעה</span>
+                <strong class="shift-time-big">${escapeHtml(sh.start||'—')}</strong>
+              </div>
+            </div>
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                ${routeEndpoints.end
+                  ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.end)}</strong>`
+                  : `<span class="shift-leg-label">סיום</span>`}
+              </div>
+              <div class="shift-leg-time">
+                <span class="shift-leg-at">בשעה</span>
+                <strong class="shift-time-big">${escapeHtml(sh.end||'—')}</strong>
+              </div>
+            </div>
+          </div>`}
+      ${splitSubline}
+      ${complianceWarningsHtml}
+    </div>
+
+    <div class="shift-detail-cards">
+      <details class="shift-detail-accordion">
+        <summary>
+          <span class="shift-acc-title">${isLeave?'פירוט יום':'פירוט שעות'}</span>
+          <span class="shift-acc-end">
+            <strong class="shift-acc-val">${fmtMin(c.grossMinutes)}</strong>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="shift-breakdown-list">
+          ${hourRows.map(([k,v])=>`<div class="shift-breakdown-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}
+          ${c.isSplit&&c.provisional?`<div class="shift-detail-card-sub">חישוב זמני לפי שעות ה־DD — שעות הפיצול טרם עודכנו</div>`:''}
+          ${c.isSplit&&c.didNotReturn?`<div class="shift-detail-card-sub">לא חזר לחלק השני — ללא תוספת שעה</div>`:''}
+          ${c.isSplit&&c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ הפסקת פיצול קצרה מ־3 שעות — לבדוק מול הסדרן</div>`:''}
+        </div>
+      </details>
+
+      <details class="shift-detail-accordion">
+        <summary>
+          <span class="shift-acc-title">פירוט שכר</span>
+          <span class="shift-acc-end">
+            <strong class="shift-acc-val">${detailMoney(c.pay||0)}</strong>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="shift-breakdown-list">
+          ${payRows.map(([k,v])=>`<div class="shift-breakdown-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}
+        </div>
+      </details>
+
       ${isLeave?'':`<div class="shift-detail-wide">
-        <div class="break-summary"><span>זמן הפסקות בין סיבובים</span><strong>${breakInfo.known?fmtMin(breakInfo.minutes):'לא ידוע'}</strong></div>
+        <div class="shift-detail-wide-head">
+          <h3>זמני נהיגה והפסקות</h3>
+        </div>
         ${operationalMetricsHtml(sh)}
       </div>`}
     </div>
 
-    ${isLeave?'':`<div class="shift-details-section">
-      <div class="shift-head" style="margin-bottom:8px"><h3 style="margin:0">מה קרה במשמרת</h3><span class="filter-count">ציר זמן</span></div>
-      ${shiftTimelineHtml(sh)}
-    </div>`}
+    ${isLeave?'':`<details class="shift-section-accordion">
+      <summary>
+        <h3>מה קרה במשמרת</h3>
+        <span class="shift-acc-end">
+          <span class="filter-count">ציר זמן</span>
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
+        </span>
+      </summary>
+      <div class="shift-section-acc-body">
+        ${shiftTimelineHtml(sh)}
+      </div>
+    </details>`}
 
     ${sh.notes?`
       <div class="shift-details-section">
@@ -2654,16 +3309,19 @@ function openShiftDetails(id,{historyMode='push'}={}){
         <div class="report-text">${escapeHtml(sh.notes)}</div>
       </div>`:''}
 
-    <div class="shift-page-main-actions">
-      <button type="button" class="secondary" onclick="editShiftFromDetails('${sh.id}')">${isLeave?'עריכת אחוז / פרטים':'עריכת משמרת'}</button>
-      <button type="button" class="secondary" onclick="exportShiftPdf('${sh.id}')">PDF משמרת</button>
-    </div>
-
-    ${isLeave?'':`<div class="shift-details-section">
-      <div class="shift-head" style="margin-bottom:8px"><h3 style="margin:0">נסיעות / חצאי סיבוב</h3><span class="filter-count">${normalizedTrips(sh).length} נסיעות</span></div>
-      ${tripsHtmlForShift(sh)}
-      <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button></div>
-    </div>`}
+    ${isLeave?'':`<details class="shift-section-accordion">
+      <summary>
+        <h3>נסיעות / חצאי סיבוב</h3>
+        <span class="shift-acc-end">
+          <span class="filter-count">${normalizedTrips(sh).length} נסיעות</span>
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
+        </span>
+      </summary>
+      <div class="shift-section-acc-body">
+        ${tripsHtmlForShift(sh)}
+        <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>הוסף סיבוב</span></button></div>
+      </div>
+    </details>`}
 
     <div class="shift-details-section">
       <div class="shift-head" style="margin-bottom:8px">
@@ -3053,32 +3711,63 @@ function renderSummary(){
   const filtered=month?shifts.filter(s=>s.date.startsWith(month)):shifts;
   const travelInfo=monthlyTravelForShifts(filtered);
   let totals={
-    grossMinutes:0,nightMin:0,weekendMin:0,pay:0,
-    regPay:0,saturdayMin:0,saturdayPay:0,sickCount:0,sickPay:0,vacationCount:0,vacationPay:0,
-    ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus:0,specialPay:0,
+    grossMinutes:0,workedMinutes:0,nightMin:0,weekendMin:0,pay:0,
+    regWorkMin:0,ot1Min:0,ot2Min:0,
+    fridayMin:0,fridayCount:0,holidayMin:0,holidayCount:0,
+    saturdayMin:0,saturdayCount:0,saturdayPay:0,
+    splitCount:0,splitBonusMin:0,
+    sickCount:0,sickMin:0,sickPay:0,vacationCount:0,vacationMin:0,vacationPay:0,
+    workShiftCount:0,
+    regPay:0,ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus:0,specialPay:0,
     halfLoopCount:0,halfLoopPay:0,fullLoopCount:0,fullLoopPay:0,
     nightTo2Count:0,nightTo2Pay:0,nightTo3Count:0,nightTo3Pay:0,
-    nightOver3Count:0,nightOver3Pay:0
+    nightOver3Count:0,nightOver3Pay:0,
+    tripsTotal:0,tripsCommercial:0,tripsEmpty:0,
+    reportsTotal:0,shiftsWithReports:0,reportByType:{},
+    approvalsTotal:0,shiftsWithApprovals:0
   };
   filtered.forEach(sh=>{
     const c=calcShift(sh);
-    totals.grossMinutes+=c.grossMinutes; totals.nightMin+=c.nightMin; totals.pay+=c.pay;
+    totals.grossMinutes+=c.grossMinutes;
+    totals.workedMinutes+=(c.workedMinutes||0);
+    totals.nightMin+=c.nightMin;
+    totals.pay+=c.pay;
     if(c.type==='friday' || c.type==='saturday' || c.type==='holiday') totals.weekendMin+=c.grossMinutes;
 
     // Saturday / sick / vacation are already paid accurately by calcShift().
     // Separate them here only for clearer display; do not alter the payroll math.
     if(c.type==='saturday'){
+      totals.saturdayCount++;
       totals.saturdayMin += c.grossMinutes;
       totals.saturdayPay += c.regPay;
+      totals.workShiftCount++;
     }else if(c.type==='sick'){
       totals.sickCount++;
+      totals.sickMin += c.grossMinutes;
       totals.sickPay += c.regPay;
     }else if(c.type==='vacation'){
       totals.vacationCount++;
+      totals.vacationMin += c.grossMinutes;
       totals.vacationPay += c.regPay;
     }else{
       totals.regPay += c.regPay;
+      totals.regWorkMin += (c.regMin||0);
+      totals.workShiftCount++;
+      if(c.type==='friday'){
+        totals.fridayCount++;
+        totals.fridayMin += c.grossMinutes;
+      }else if(c.type==='holiday'){
+        totals.holidayCount++;
+        totals.holidayMin += c.grossMinutes;
+      }
     }
+    totals.ot1Min += (c.ot1Min||0);
+    totals.ot2Min += (c.ot2Min||0);
+    if(c.isSplit){
+      totals.splitCount++;
+      totals.splitBonusMin += (c.splitBonusMinutes||0);
+    }
+
     ['ot1Pay','ot2Pay','nightExtra','perDiem','bonus','specialPay'].forEach(k=>totals[k]+=c[k]);
     // Travel is monthly: daily rate × unique work days, capped once per month.
     totals.pay-=c.travel||0;
@@ -3103,6 +3792,26 @@ function renderSummary(){
       totals.nightOver3Count++;
       totals.nightOver3Pay += c.nightLinePay;
     }
+
+    const shTrips=normalizedTrips(sh);
+    if(shTrips.length){
+      totals.tripsTotal+=shTrips.length;
+      shTrips.forEach(t=>{ if(isEmptyTrip(t)) totals.tripsEmpty++; else totals.tripsCommercial++; });
+    }
+    const shReports=normalizedReports(sh);
+    if(shReports.length){
+      totals.reportsTotal+=shReports.length;
+      totals.shiftsWithReports++;
+      shReports.forEach(r=>{
+        const rt=String(r.type||'כללי').trim()||'כללי';
+        totals.reportByType[rt]=(totals.reportByType[rt]||0)+1;
+      });
+    }
+    const shApprovals=normalizedApprovals(sh);
+    if(shApprovals.length){
+      totals.approvalsTotal+=shApprovals.length;
+      totals.shiftsWithApprovals++;
+    }
   });
   totals.travel=travelInfo.paid;
   totals.pay+=travelInfo.paid;
@@ -3115,6 +3824,64 @@ function renderSummary(){
 
   const netDetails=estimateNetDetails(totals.pay);
   $('net').textContent=currency(netDetails.net);
+
+  const richBody=$('monthlyRichSummaryBody');
+  if(richBody){
+    const avgShiftMin=totals.workShiftCount>0?Math.round((totals.grossMinutes-totals.sickMin-totals.vacationMin)/totals.workShiftCount):0;
+    const hourItems=[
+      ['שעות רגילות (100%)', fmtMin(totals.regWorkMin)],
+      ['שעות נוספות 125%', fmtMin(totals.ot1Min)],
+      ['שעות נוספות 150%', fmtMin(totals.ot2Min)],
+      ['שעות לילה', fmtMin(totals.nightMin)],
+      totals.saturdayMin||totals.saturdayCount ? ['שבתות (225%)', `${fmtMin(totals.saturdayMin)} · ${totals.saturdayCount} משמ׳`] : null,
+      totals.fridayMin||totals.fridayCount ? ['שישי', `${fmtMin(totals.fridayMin)} · ${totals.fridayCount} משמ׳`] : null,
+      totals.holidayMin||totals.holidayCount ? ['חגים', `${fmtMin(totals.holidayMin)} · ${totals.holidayCount} משמ׳`] : null,
+      totals.splitCount ? ['משמרות פיצול', `${totals.splitCount}${totals.splitBonusMin?` · +${fmtMin(totals.splitBonusMin)}`:''}`] : null,
+      totals.sickCount ? ['ימי מחלה', `${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'}${totals.sickMin?` (${fmtMin(totals.sickMin)})`:''}`] : null,
+      totals.vacationCount ? ['ימי חופש', `${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'}${totals.vacationMin?` (${fmtMin(totals.vacationMin)})`:''}`] : null,
+      ['ימי עבודה בפועל', `${travelInfo.workDays}${avgShiftMin?` · ממוצע ${fmtMin(avgShiftMin)}`:''}`]
+    ].filter(Boolean);
+
+    const nightLinesTotal=totals.nightTo2Count+totals.nightTo3Count+totals.nightOver3Count;
+    const extrasItems=[
+      ['חצאי סיבובים נוספים', `${totals.halfLoopCount}${totals.halfLoopPay?` (${currency(totals.halfLoopPay)})`:''}`],
+      ['סיבובים מלאים נוספים', `${totals.fullLoopCount}${totals.fullLoopPay?` (${currency(totals.fullLoopPay)})`:''}`],
+      totals.nightTo2Count ? ['קווי לילה עד 02:00', `${totals.nightTo2Count}${totals.nightTo2Pay?` (${currency(totals.nightTo2Pay)})`:''}`] : null,
+      totals.nightTo3Count ? ['קווי לילה עד 03:00', `${totals.nightTo3Count}${totals.nightTo3Pay?` (${currency(totals.nightTo3Pay)})`:''}`] : null,
+      totals.nightOver3Count ? ['קווי לילה מעל 03:00', `${totals.nightOver3Count}${totals.nightOver3Pay?` (${currency(totals.nightOver3Pay)})`:''}`] : null,
+      !nightLinesTotal ? ['קווי לילה', '0'] : null,
+      totals.bonus>0 ? ['תוספות ידניות', currency(totals.bonus)] : null
+    ].filter(Boolean);
+
+    const reportTypePills=Object.entries(totals.reportByType)
+      .sort((a,b)=>b[1]-a[1])
+      .map(([name,cnt])=>`<span class="summary-rich-pill">${escapeHtml(name)} ×${cnt}</span>`)
+      .join('');
+
+    const warningShiftsCount=filtered.filter(sh=>validateShiftCompliance(sh).length>0).length;
+    const opsItems=[
+      ['נסיעות / סיבובים מתועדים', totals.tripsTotal ? `${totals.tripsTotal} (${totals.tripsCommercial} מסחריות${totals.tripsEmpty?` · ${totals.tripsEmpty} ריקות`:''})` : '0'],
+      ['דוחות נהג בחודש', totals.reportsTotal ? `${totals.reportsTotal} (${totals.shiftsWithReports} משמ׳)` : '0'],
+      ['אישורים ושינויים', totals.approvalsTotal ? `${totals.approvalsTotal} (${totals.shiftsWithApprovals} משמ׳)` : '0'],
+      warningShiftsCount ? ['חריגות זמנים (⚠)', `${warningShiftsCount} ${warningShiftsCount===1?'משמרת':'משמרות'}`] : null
+    ].filter(Boolean);
+
+    const renderGroup=(title,rows,extraHtml='')=>`
+      <div class="summary-rich-group">
+        <div class="summary-rich-group-title">${title}</div>
+        <div class="summary-rich-rows">
+          ${rows.map(([k,v])=>`<div class="summary-rich-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(String(v))}</strong></div>`).join('')}
+        </div>
+        ${extraHtml}
+      </div>
+    `;
+
+    richBody.innerHTML=filtered.length
+      ? `${renderGroup('פירוט שעות וימים',hourItems)}
+         ${renderGroup('תוספות וסיבובים נוספים',extrasItems)}
+         ${renderGroup('תיעוד, נסיעות ודוחות',opsItems,reportTypePills?`<div class="summary-rich-pills">${reportTypePills}</div>`:'')}`
+      : `<div class="note" style="margin:6px 0 0">אין משמרות בחודש שנבחר.</div>`;
+  }
 
   const specialItems = [
     ['חצי סיבוב', totals.halfLoopCount, totals.halfLoopPay],
@@ -3591,17 +4358,106 @@ function renderDdPreview(){
   const duration=operationalDurationMinutes(tpl.start,tpl.end);
   const acts=Array.isArray(duty?.activities)?duty.activities:[];
   const trips=acts.filter(a=>a.type==='נסיעה מסחרית'||a.type==='נסיעה ריקה');
-  const first=trips[0], last=trips[trips.length-1];
+  const first=trips[0]||acts.find(a=>a.from), last=trips[trips.length-1]||[...acts].reverse().find(a=>a.to);
   const driving=trips.reduce((sum,a)=>sum+Math.max(0,operationalDurationMinutes(a.start,a.end)),0);
-  const events=acts.filter(a=>a.type!=='נסיעה מסחרית'&&a.type!=='נסיעה ריקה');
-  box.innerHTML=`<div class="dd-preview-hero"><small>${escapeHtml(lineLabel(line))}</small><strong>DD${escapeHtml(number)}</strong><div>${escapeHtml(start)}–${escapeHtml(end)}</div></div>
-    <div class="dd-preview-stats">
-      <div class="dd-preview-stat"><span>שעות עבודה</span><b>${fmtMin(duration)}</b></div>
-      <div class="dd-preview-stat"><span>נהיגה מתוכננת</span><b>${duty?fmtMin(driving):'—'}</b></div>
-      <div class="dd-preview-stat"><span>מתחיל</span><b>${escapeHtml(first?.from||'—')}</b></div>
-      <div class="dd-preview-stat"><span>מסיים</span><b>${escapeHtml(last?.to||'—')}</b></div>
+  const sum=duty?.summary||tpl?.summary||{};
+  const cleanHm=v=>String(v||'').trim().replace(/^0(\d:)/,'$1');
+  const workText=sum.duration?cleanHm(sum.duration):fmtMin(duration);
+  const drivingText=sum.driving?cleanHm(sum.driving):(duty?fmtMin(driving):'—');
+  let breakText='—';
+  if(sum.breakRefresh){
+    breakText=cleanHm(sum.breakRefresh);
+  }else if(trips.length>1){
+    let gapTotal=0;
+    for(let i=0;i<trips.length-1;i++){
+      const g=operationalDurationMinutes(trips[i].end,trips[i+1].start);
+      if(g>0 && g<600) gapTotal+=g;
+    }
+    breakText=fmtMin(gapTotal);
+  }
+  const splitBreakText=sum.splitBreak?cleanHm(sum.splitBreak):'';
+  const statsCls=splitBreakText?'dd-preview-stats dd-preview-stats-4':'dd-preview-stats dd-preview-stats-3';
+
+  const tripCardsHtml=acts.map(a=>{
+    const aStart=operationalToClock(a.start), aEnd=operationalToClock(a.end);
+    const aDur=Math.max(0,operationalDurationMinutes(a.start,a.end));
+    const isTripAct=a.type==='נסיעה מסחרית'||a.type==='נסיעה ריקה';
+    const startLabel=isTripAct?'תחילת נסיעה':'התחלה';
+    const endLabel=isTripAct?'סיום נסיעה':'סיום';
+    const fromLoc=a.from||'';
+    const toLoc=a.to||a.from||'';
+    return `<details class="dd-trip-card">
+      <summary class="dd-trip-head">
+        <strong>${escapeHtml(a.type)}</strong>
+        <div class="dd-trip-meta">
+          ${a.rb?`<span class="dd-trip-rb">${escapeHtml(a.rb)}</span>`:''}
+          ${aDur>0?`<span class="dd-trip-dur">${fmtMin(aDur)}</span>`:''}
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
+        </div>
+      </summary>
+      <div class="dd-trip-body">
+        <div class="shift-schedule-box dd-trip-schedule">
+          <div class="shift-schedule-row">
+            <div class="shift-leg-place">
+              <span class="shift-leg-label">${startLabel}</span>
+              ${fromLoc?`<strong class="shift-leg-loc">${escapeHtml(fromLoc)}</strong>`:''}
+            </div>
+            <div class="shift-leg-time">
+              <span class="shift-leg-at">בשעה</span>
+              <strong class="shift-time-big">${escapeHtml(aStart||'—')}</strong>
+            </div>
+          </div>
+          <div class="shift-schedule-row">
+            <div class="shift-leg-place">
+              <span class="shift-leg-label">${endLabel}</span>
+              ${toLoc?`<strong class="shift-leg-loc">${escapeHtml(toLoc)}</strong>`:''}
+            </div>
+            <div class="shift-leg-time">
+              <span class="shift-leg-at">בשעה</span>
+              <strong class="shift-time-big">${escapeHtml(aEnd||'—')}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>`;
+  }).join('');
+
+  box.innerHTML=`
+    <div class="dd-preview-hero dd-preview-hero-v2">
+      <div class="dd-preview-hero-top">
+        <strong>DD${escapeHtml(number)}</strong>
+        <span class="shift-hero-line-badge">קו ${escapeHtml(lineLabel(line))}</span>
+      </div>
+      <div class="shift-schedule-box dd-preview-schedule">
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            <span class="shift-leg-label">מתחיל</span>
+            ${first?.from?`<strong class="shift-leg-loc">${escapeHtml(first.from)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(start||'—')}</strong>
+          </div>
+        </div>
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            <span class="shift-leg-label">מסיים</span>
+            ${last?.to?`<strong class="shift-leg-loc">${escapeHtml(last.to)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(end||'—')}</strong>
+          </div>
+        </div>
+      </div>
     </div>
-    ${duty?`<div class="dd-preview-list">${acts.map(a=>`<div class="dd-preview-row"><b>${escapeHtml(a.type)}</b><div>${escapeHtml(operationalToClock(a.start))}–${escapeHtml(operationalToClock(a.end))}${a.from||a.to?` · ${escapeHtml(a.from||'')} → ${escapeHtml(a.to||'')}`:''}</div>${a.rb?`<small>${escapeHtml(a.rb)}</small>`:''}</div>`).join('')}</div>`:`<div class="note" style="margin-top:12px">ליום זה נשמרות כרגע שעות ה־DD בלבד, ללא סיבובים.</div>`}`;
+    <div class="${statsCls}">
+      <div class="dd-preview-stat"><span>שעות עבודה</span><b>${escapeHtml(workText)}</b></div>
+      <div class="dd-preview-stat"><span>נהיגה מתוכננת</span><b>${escapeHtml(drivingText)}</b></div>
+      <div class="dd-preview-stat"><span>זמן הפסקות</span><b>${escapeHtml(breakText)}</b></div>
+      ${splitBreakText?`<div class="dd-preview-stat"><span>הפסקת פיצול</span><b>${escapeHtml(splitBreakText)}</b></div>`:''}
+    </div>
+    ${duty?`<div class="dd-preview-list">${tripCardsHtml}</div>`:`<div class="note" style="margin-top:12px">ליום זה נשמרות כרגע שעות ה־DD בלבד, ללא סיבובים.</div>`}`;
 }
 
 
@@ -4059,6 +4915,7 @@ function openShiftModal(editing=false){
   $('shiftModal').setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');
   $('shiftModalTitle').textContent=editing?'עריכת משמרת':'הוספת משמרת';
+  setTimeout(updateShiftValidationBanner,0);
 }
 
 function closeShiftModal(){
@@ -4090,8 +4947,12 @@ $('ddEditLine')?.addEventListener('change',renderDdEditor);
 $('monthlyEntryLine')?.addEventListener('change',renderMonthlyEntry);
 $('ddEditTable').addEventListener('change',()=>{$('ddEditType').value=$('ddEditTable').value==='ddr'?'DDR':'DD'; $('ddEditType').disabled=true;});
 $('ddEditType').disabled=true;
-$('ddPreset').addEventListener('change',e=>applyDdPreset(e.target.value));
-$('date').addEventListener('change',refreshDdPresetOptions);
+$('ddPreset').addEventListener('change',e=>{ applyDdPreset(e.target.value); updateShiftValidationBanner(); });
+$('date').addEventListener('change',()=>{ refreshDdPresetOptions(); updateShiftValidationBanner(); });
+['date','start','end','dayType','splitStart2','splitEnd2','splitDidNotReturn'].forEach(id=>{
+  $(id)?.addEventListener('input',updateShiftValidationBanner);
+  $(id)?.addEventListener('change',updateShiftValidationBanner);
+});
 populateLineSelects();
 refreshDdStatus();
 refreshDdPresetOptions();
@@ -4209,6 +5070,9 @@ $('addShift').onclick=()=>{
       localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
       renderShifts(); renderSummary(); renderTodayDashboard();
       if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+      if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===data.id){
+        openShiftDetails(data.id,{historyMode:'pop'});
+      }
       window.dispatchEvent(new CustomEvent('salary-shift-changed',{
         detail:{action:'upsert',shiftId:data.id}
       }));
@@ -4370,6 +5234,9 @@ $('addShift').onclick=()=>{
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
   renderShifts(); renderSummary(); renderTodayDashboard();
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+  if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===data.id){
+    openShiftDetails(data.id,{historyMode:'pop'});
+  }
   window.dispatchEvent(new CustomEvent('salary-shift-changed',{
     detail:{action:'upsert',shiftId:data.id}
   }));
@@ -4467,8 +5334,15 @@ $('approvalModalBackdrop')?.addEventListener('click',closeApprovalModal);
 $('saveApprovalBtn')?.addEventListener('click',saveShiftApproval);
 $('closeTripModal')?.addEventListener('click',closeTripModal);
 $('tripModalBackdrop')?.addEventListener('click',closeTripModal);
-$('saveTripBtn')?.addEventListener('click',saveTrip);
-$('tripStartTime')?.addEventListener('change',()=>updateTripDurationUi({syncEnd:true}));
+$('saveTripBtn')?.addEventListener('click',()=>saveTrip({startNow:false}));
+$('saveAndStartTripBtn')?.addEventListener('click',()=>saveTrip({startNow:true}));
+$('tripStartPoint')?.addEventListener('change',()=>syncTripCustomPointUi('tripStartPoint','tripStartPointCustom'));
+$('tripEndPoint')?.addEventListener('change',()=>syncTripCustomPointUi('tripEndPoint','tripEndPointCustom'));
+$('tripStartNowBtn')?.addEventListener('click',()=>{ if($('tripStartTime')) $('tripStartTime').value=localTimeHm(); updateTripDurationUi(); });
+$('tripEndNowBtn')?.addEventListener('click',()=>{ if($('tripEndTime')) $('tripEndTime').value=localTimeHm(); syncTimingFromActualEnd(); });
+$('tripPlannedStartTime')?.addEventListener('change',()=>updateTripDurationUi({syncPlannedEnd:true}));
+$('tripPlannedEndTime')?.addEventListener('change',()=>updateTripDurationUi());
+$('tripStartTime')?.addEventListener('change',()=>updateTripDurationUi());
 $('tripType')?.addEventListener('change',updateTripTypeUi);
 $('tripTimingStatus')?.addEventListener('change',()=>updateTripDurationUi({syncEnd:true}));
 $('tripTimingMinutes')?.addEventListener('input',()=>updateTripDurationUi({syncEnd:true}));
@@ -4494,7 +5368,7 @@ $('monthFilter').onchange=renderSummary;
 
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
-  let personalEventsData=[], calendarPrefsData={}, themeData={};
+  let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
   try{ shiftsData=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]'); }catch(e){ shiftsData=[]; }
   try{ settingsData=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}'); }catch(e){ settingsData={}; }
   try{ payslipsData=JSON.parse(localStorage.getItem(KEY_PAYSLIPS)||'{}'); }catch(e){ payslipsData={}; }
@@ -4502,6 +5376,7 @@ function buildBackupPayload(){
   try{ personalEventsData=JSON.parse(localStorage.getItem(PERSONAL_EVENTS_KEY)||'[]'); }catch(e){ personalEventsData=[]; }
   try{ calendarPrefsData=JSON.parse(localStorage.getItem(CALENDAR_PREFS_KEY)||'{}'); }catch(e){ calendarPrefsData={}; }
   try{ themeData=JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'); }catch(e){ themeData={}; }
+  try{ fontsData=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}'); }catch(e){ fontsData={}; }
 
   return {
     app: 'salary-work-hours',
@@ -4514,7 +5389,8 @@ function buildBackupPayload(){
       ddTables: ddTablesData,
       personalEvents: Array.isArray(personalEventsData)?personalEventsData:[],
       calendarPrefs: calendarPrefsData && typeof calendarPrefsData==='object'?calendarPrefsData:{},
-      theme: themeData && typeof themeData==='object'?themeData:{}
+      theme: themeData && typeof themeData==='object'?themeData:{},
+      fonts: fontsData && typeof fontsData==='object'?fontsData:{}
     }
   };
 }
@@ -4691,6 +5567,10 @@ function applyBackupPayload(payload){
   if(payload.data.theme && typeof payload.data.theme==='object' && !Array.isArray(payload.data.theme)){
     localStorage.setItem(APP_THEME_KEY,JSON.stringify(payload.data.theme));
   }
+  if(payload.data.fonts && typeof payload.data.fonts==='object' && !Array.isArray(payload.data.fonts)){
+    localStorage.setItem(APP_FONT_KEY,JSON.stringify(payload.data.fonts));
+    applyAppFonts();
+  }
 }
 
 async function restoreFromDrive(){
@@ -4807,7 +5687,7 @@ $('clearBtn').onclick=()=>{
   if(confirm('למחוק את כל המשמרות, התלושים, האירועים האישיים וההגדרות?')){
     [
       KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
-      PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY,
+      PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
       KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
     ].forEach(k=>localStorage.removeItem(k));
     clearAppUnlockSession();
@@ -5455,6 +6335,10 @@ function renderTodayDashboard(){
     const extraTodayNote=isOvernightLive
       ? ` · ממשיכה מ־${formatDateHe(sh.date)}${todays.length?' (המשמרת של היום תוצג בסיום)':''}`
       : (todays.length>1?` · קיימות ${todays.length} משמרות היום${liveActive?' · מוצגת הפעילה עכשיו':''}`:'');
+    const todayWarnings=validateShiftCompliance(sh);
+    const todayWarningsHtml=todayWarnings.length
+      ? `<div class="today-warnings-row">${todayWarnings.map(w=>`<span class="today-warning-chip" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}</div>`
+      : '';
     $('todayShiftContent').innerHTML=`
       ${isLeave?'':liveShiftPanelHtml(sh)}
       <div class="today-shift-open" onclick="openShiftDetails('${sh.id}')">
@@ -5473,20 +6357,26 @@ function renderTodayDashboard(){
           <div class="today-chip"><span>${isLeave?'תשלום ליום':'שכר צפוי'}</span><strong>${currency(c.pay)}</strong></div>
         </div>
         <div class="today-status">${escapeHtml(shiftStatusText(sh))}${escapeHtml(extraTodayNote)}</div>
-        ${c.isSplit&&c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ הפיצול קצר מ־3 שעות — דבר עם הסדרן כדי לסדר את זה.</div>`:''}
+        ${todayWarningsHtml}
       </div>
 
       <div class="today-sections-stack">
         <div class="today-info-card">
           <div class="today-reports-header">
             <strong>נסיעות / חצאי סיבוב</strong>
-            <button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button>
+            <button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>הוסף סיבוב</span></button>
           </div>
           ${normalizedTrips(sh).length
-            ? `<div class="today-report-preview">${normalizedTrips(sh).slice().sort((a,b)=>String(a.startTime||'').localeCompare(String(b.startTime||''))).map((t,i)=>{
-                const active=!!(t.active&&!t.endTime);
-                const actual=active?tripElapsedMinutes(sh,t):durationBetweenHm(t.startTime,t.endTime);
-                return `<div class="today-trip-pill" style="display:block"><button type="button" class="today-trip-link" style="width:100%;border:0;background:transparent;text-align:right;padding:0" onclick="openTripModal('${sh.id}','${t.id}')"><strong>חצי סיבוב ${i+1} · ${escapeHtml(t.startPoint||'')} ${active?'· פעיל':''}</strong>${t.rb?` · ${escapeHtml(t.rb)}`:''}${t.trainNumber?` · רכבת ${escapeHtml(t.trainNumber)}`:''}<small>${escapeHtml(t.startTime||'—')}–${active?'עכשיו':escapeHtml(t.endTime||'—')} · ${active?'זמן שחלף':'בפועל'} ${actual?fmtMin(actual):'—'} · ${escapeHtml(tripTimingText(t,sh))}</small></button>${active?`<button type="button" class="primary" style="width:100%;margin-top:7px" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב עכשיו</button>`:''}</div>`;
+            ? `<div class="live-trip-list">${normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start)).map((t,i)=>{
+                const {empty,active,bodyHtml}=tripStructuredCardContent(sh,t,i);
+                const canStartPlanned=!!(t.plannedStart && !t.startTime && !t.endTime);
+                return `<div class="live-trip-card ${empty?'is-empty':'is-commercial'}${active?' is-active':''}">
+                  <div class="live-trip-tap" onclick="openTripModal('${sh.id}','${t.id}')" role="button" tabindex="0">
+                    ${bodyHtml}
+                  </div>
+                  ${active?`<div class="live-trip-quick-action"><button type="button" class="primary" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב עכשיו</button></div>`:''}
+                  ${canStartPlanned?`<div class="live-trip-quick-action"><button type="button" class="secondary" onclick="startPlannedTripNow('${sh.id}','${t.id}')">▶ התחל סיבוב עכשיו</button></div>`:''}
+                </div>`;
               }).join('')}</div>`
             : `<div class="today-status">אין עדיין חצאי סיבוב מתועדים.</div>`}
         </div>
@@ -5675,6 +6565,17 @@ $('shiftSpecialFilter').addEventListener('change',renderShifts);
 $('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();
+  renderShifts();
+});
+$('clearSpecialExtrasFilter')?.addEventListener('click',()=>{
+  selectedSpecialExtraFilters.clear();
+  renderShifts();
+});
+$('clearLocationFilter')?.addEventListener('click',()=>{
+  selectedStartLocFilters.clear();
+  selectedEndLocFilters.clear();
+  startLocFilterMode='include';
+  endLocFilterMode='include';
   renderShifts();
 });
 $('payslipMonth').value=currentMonth;

@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=107e">
+  <link rel="stylesheet" href="./css/app.css?v=108h">
 </head>
 <body>
 <header>
@@ -201,20 +201,51 @@
           <label>סינון משמרות</label>
           <select id="shiftSpecialFilter">
             <option value="all">כל המשמרות</option>
-            <option value="sick">יום מחלה</option>
-            <option value="vacation">יום חופש</option>
+            <option value="specialExtras">תוספות מיוחדות</option>
+            <option value="location">מיקום התחלה / סיום</option>
             <option value="hasReport">דוח נהג</option>
             <option value="hasApproval">אישור / שינוי</option>
+            <option value="hasWarning">חריגות זמנים</option>
             <option value="friday">שישי</option>
             <option value="saturday">שבת</option>
-            <option value="half">חצי סיבוב</option>
-            <option value="full">סיבוב מלא</option>
-            <option value="nightAny">קווי לילה</option>
-            <option value="to2">קו לילה עד 02:00</option>
-            <option value="to3">קו לילה עד 03:00</option>
-            <option value="over3">קו לילה מעל 03:00</option>
-            <option value="none">ללא תוספת מיוחדת</option>
+            <option value="sick">יום מחלה</option>
+            <option value="vacation">יום חופש</option>
           </select>
+        </div>
+      </div>
+      <div id="shiftSpecialExtrasFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <span>תוספות מיוחדות להצגה <small id="shiftSpecialExtrasCount">(כל התוספות)</small></span>
+          <button type="button" id="clearSpecialExtrasFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div id="shiftSpecialExtrasChips" class="report-filter-chips"></div>
+      </div>
+      <div id="shiftLocationFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <span>סינון לפי מיקום <small id="shiftLocationFilterCount">(הכול)</small></span>
+          <button type="button" id="clearLocationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div class="loc-filter-stack">
+          <div class="loc-filter-card" data-loc-box="start">
+            <div class="loc-filter-card-head">
+              <strong>מיקום התחלה</strong>
+              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום התחלה">
+                <button type="button" class="loc-mode-btn active" data-loc-side="start" data-loc-mode="include">בדיוק המסומן</button>
+                <button type="button" class="loc-mode-btn" data-loc-side="start" data-loc-mode="exclude">לא המסומן</button>
+              </div>
+            </div>
+            <div id="shiftStartLocChips" class="report-filter-chips"></div>
+          </div>
+          <div class="loc-filter-card" data-loc-box="end">
+            <div class="loc-filter-card-head">
+              <strong>מיקום סיום</strong>
+              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום סיום">
+                <button type="button" class="loc-mode-btn active" data-loc-side="end" data-loc-mode="include">בדיוק המסומן</button>
+                <button type="button" class="loc-mode-btn" data-loc-side="end" data-loc-mode="exclude">לא המסומן</button>
+              </div>
+            </div>
+            <div id="shiftEndLocChips" class="report-filter-chips"></div>
+          </div>
         </div>
       </div>
       <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
@@ -254,6 +285,16 @@
         <div class="stat"><strong id="gross" class="money">₪0</strong><span>ברוטו מחושב</span></div>
         <div class="stat"><strong id="net" class="money">₪0</strong><span>נטו משוער</span></div>
       </div>
+      <details class="summary-rich-accordion" id="monthlyRichSummaryCard">
+        <summary>
+          <span class="summary-rich-title">פירוט חודשי מלא</span>
+          <span class="shift-acc-end">
+            <span class="filter-count" id="monthlyRichBadge">שעות ותיעוד</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="summary-rich-body" id="monthlyRichSummaryBody"></div>
+      </details>
       <p class="note">הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</p>
     </div>
     <div class="card payroll-card">
@@ -339,6 +380,91 @@
 <button type="button" class="pixel-color purple" data-app-color="purple" onclick="setAppAccentColor('purple')" aria-label="סגול"></button>
 <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button></div>
 <div class="small muted">פלטת צבעים בסגנון Pixel / Material You.</div></div>
+</details>
+</div>
+
+<div class="card settings-accordion font-settings-card" id="fontSettingsCard">
+<details>
+<summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M4 18l4.5-12h1L14 18M5.8 14h6.4M16.5 18v-6.5a2.2 2.2 0 0 1 4.2-.8M16.5 15.2c0-1.4 1.1-2.2 2.5-2.2h1.5v5h-1.8a2.2 2.2 0 0 1-2.2-2.2z"/></svg></span><span>גדלי טקסט</span></span></summary>
+<div class="settings-accordion-body">
+  <h2>גדלי טקסט</h2>
+  <div class="small muted" style="margin-bottom:10px">התאם בנפרד את גודל הכותרות, הנתונים, השעות והתוויות באפליקציה.</div>
+
+  <div class="font-preview-card" aria-label="תצוגה מקדימה">
+    <div class="font-preview-head">
+      <strong class="font-preview-title">משמרת DD67</strong>
+      <span class="shift-hero-line-badge">קו אדום</span>
+    </div>
+    <div class="font-preview-row">
+      <div class="shift-leg-place">
+        <span class="shift-leg-label">מתחיל</span>
+        <strong class="shift-leg-loc">דיפו · גבעת המבתר</strong>
+      </div>
+      <div class="shift-leg-time">
+        <span class="shift-leg-at">בשעה</span>
+        <strong class="shift-time-big">08:12</strong>
+      </div>
+    </div>
+    <div class="font-preview-foot">
+      <span class="font-preview-lbl">סיכום משמרת</span>
+      <strong class="font-preview-num">8:24 · ₪ 1,056</strong>
+    </div>
+  </div>
+
+  <div class="font-control-list">
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">כותרות</span>
+        <span class="font-control-val" data-font-val="heading">16px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('heading',-1)" aria-label="הקטן כותרות">−</button>
+        <input type="range" min="13" max="22" step="1" value="16" data-font-range="heading" oninput="setAppFontSize('heading',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('heading',1)" aria-label="הגדל כותרות">+</button>
+      </div>
+    </div>
+
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">נתונים נשלפים (מיקומים ופירוט)</span>
+        <span class="font-control-val" data-font-val="value">13.5px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('value',-0.5)" aria-label="הקטן נתונים">−</button>
+        <input type="range" min="11" max="18" step="0.5" value="13.5" data-font-range="value" oninput="setAppFontSize('value',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('value',0.5)" aria-label="הגדל נתונים">+</button>
+      </div>
+    </div>
+
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">שעות ומספרים</span>
+        <span class="font-control-val" data-font-val="number">15px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('number',-1)" aria-label="הקטן מספרים">−</button>
+        <input type="range" min="12" max="22" step="1" value="15" data-font-range="number" oninput="setAppFontSize('number',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('number',1)" aria-label="הגדל מספרים">+</button>
+      </div>
+    </div>
+
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">תוויות וכותרות משנה</span>
+        <span class="font-control-val" data-font-val="label">11.5px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('label',-0.5)" aria-label="הקטן תוויות">−</button>
+        <input type="range" min="9.5" max="15" step="0.5" value="11.5" data-font-range="label" oninput="setAppFontSize('label',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('label',0.5)" aria-label="הגדל תוויות">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:12px">
+    <button type="button" class="secondary" id="resetFontSizesBtn" onclick="resetAppFontSizes()">איפוס לברירת מחדל</button>
+  </div>
+</div>
 </details>
 </div>
 
@@ -645,9 +771,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <div class="shift-page-heading">
-        <div class="shift-page-eyebrow">פרטי משמרת</div>
+        <div id="shiftDetailsPageEyebrow" class="shift-page-eyebrow">פרטי משמרת</div>
         <h2 id="shiftDetailsPageTitle">משמרת</h2>
       </div>
+      <div id="shiftDetailsTopActions" class="shift-page-top-actions"></div>
     </div>
     <div id="shiftDetailsPageContent"></div>
   </section>
@@ -779,6 +906,7 @@
           </div>
         </div>
       </div>
+      <div id="shiftValidationBanner" class="shift-validation-banner hidden" aria-live="polite"></div>
       <div style="height:12px"></div>
       <button class="primary" id="addShift">הוסף משמרת</button>
     
@@ -789,18 +917,20 @@
 <div id="ddPreviewModal" class="modal hidden" aria-hidden="true">
   <div class="modal-backdrop" id="ddPreviewBackdrop"></div>
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="ddPreviewTitle">
-    <div class="modal-header">
-      <h2 id="ddPreviewTitle" style="margin:0">הצגת DD</h2>
+    <div class="modal-header dd-preview-modal-head">
+      <div class="dd-preview-modal-title-wrap">
+        <h2 id="ddPreviewTitle" style="margin:0">הצגת DD</h2>
+        <span class="dd-preview-modal-sub">תצוגה בלבד · ללא שינוי משמרת</span>
+      </div>
       <button type="button" class="modal-close" id="closeDdPreview" aria-label="סגור">×</button>
     </div>
-    <div class="modal-body">
-      <p class="note">תצוגה בלבד — בחירה כאן לא מוסיפה ולא משנה משמרת.</p>
-      <div class="grid">
-        <div><label>קו</label><select id="ddPreviewLine"></select></div>
-        <div><label>יום</label><select id="ddPreviewDay"><option value="0">ראשון</option><option value="1">שני</option><option value="2">שלישי</option><option value="3">רביעי</option><option value="4">חמישי</option><option value="5">שישי</option><option value="6">שבת</option></select></div>
-        <div><label>DD</label><select id="ddPreviewSelect"></select></div>
+    <div class="modal-body dd-preview-modal-body">
+      <div class="dd-preview-toolbar">
+        <div class="dd-preview-field"><label for="ddPreviewLine">קו</label><select id="ddPreviewLine"></select></div>
+        <div class="dd-preview-field"><label for="ddPreviewDay">יום</label><select id="ddPreviewDay"><option value="0">ראשון</option><option value="1">שני</option><option value="2">שלישי</option><option value="3">רביעי</option><option value="4">חמישי</option><option value="5">שישי</option><option value="6">שבת</option></select></div>
+        <div class="dd-preview-field"><label for="ddPreviewSelect">DD</label><select id="ddPreviewSelect"></select></div>
       </div>
-      <div id="ddPreviewContent" style="margin-top:14px"></div>
+      <div id="ddPreviewContent" style="margin-top:10px"></div>
       <div style="height:12px"></div>
       <button type="button" class="secondary" id="exportDdPreviewPdfBtn" style="width:100%">ייצוא ה-DD המסומן ל-PDF</button>
     </div>
@@ -1047,70 +1177,104 @@
         </select>
         <div id="tripTypeHint" class="note">בנסיעה מסחרית מחושב בזמן / איחור / הקדמה לפי הגדרות הקו.</div>
       </div>
-      <div style="height:10px"></div>
 
-      <div class="grid">
-        <div>
-          <label>התחלה</label>
-          <select id="tripStartPoint">
-            <option value="">לא חובה — אפשר לבחור אחר כך</option>
-          </select><div id="tripSmartHint" class="trip-smart-hint hidden"></div>
-        </div>
-        <div id="tripPlannedStartWrap" class="hidden">
-          <label>שעת התחלה מתוכננת</label>
-          <input id="tripPlannedStartTime" type="time">
-        </div>
-        <div>
-          <label>שעת התחלה בפועל</label>
-          <input id="tripStartTime" type="time">
-        </div>
-        <div>
-          <label>מספר RB <span class="note">(לא חובה)</span></label>
-          <input id="tripRb" type="text" maxlength="60" placeholder="אפשר להשאיר ריק">
-        </div>
-        <div>
-          <label>מספר רכבת <span class="note">(לא חובה)</span></label>
-          <input id="tripTrainNumber" type="text" maxlength="60" inputmode="numeric" placeholder="אפשר להשאיר ריק">
+      <div class="trip-modal-group">
+        <div class="trip-modal-group-title">מסלול הנסיעה</div>
+        <div class="grid">
+          <div>
+            <label>נקודת התחלה</label>
+            <select id="tripStartPoint">
+              <option value="">לא חובה — אפשר לבחור אחר כך</option>
+            </select>
+            <input id="tripStartPointCustom" class="hidden" type="text" maxlength="80" placeholder="הקלד מיקום התחלה" style="margin-top:6px">
+            <div id="tripSmartHint" class="trip-smart-hint hidden"></div>
+          </div>
+          <div>
+            <label>נקודת סיום</label>
+            <select id="tripEndPoint">
+              <option value="">לא חובה — אפשר לבחור אחר כך</option>
+            </select>
+            <input id="tripEndPointCustom" class="hidden" type="text" maxlength="80" placeholder="הקלד מיקום סיום" style="margin-top:6px">
+          </div>
         </div>
       </div>
 
-      <div id="tripPostDriveFields" class="hidden">
-        <div style="height:10px"></div>
+      <div class="trip-modal-group">
+        <div class="trip-modal-group-title">זמנים מתוכננים (סידור)</div>
         <div class="grid">
+          <div id="tripPlannedStartWrap">
+            <label>התחלה מתוכננת</label>
+            <input id="tripPlannedStartTime" type="time">
+          </div>
           <div id="tripPlannedEndWrap">
-            <label>שעת סיום מתוכננת</label>
+            <label>סיום מתוכנן</label>
             <input id="tripPlannedEndTime" type="time">
           </div>
+        </div>
+      </div>
+
+      <div class="trip-modal-group">
+        <div class="trip-modal-group-title">זמנים בפועל <span class="note">(אופציונלי לסיבוב מתוכנן)</span></div>
+        <div class="grid">
           <div>
-            <label>שעת סיום בפועל</label>
+            <div class="trip-label-row">
+              <label for="tripStartTime">התחלה בפועל</label>
+              <button type="button" class="trip-now-chip" id="tripStartNowBtn">עכשיו</button>
+            </div>
+            <input id="tripStartTime" type="time">
+          </div>
+          <div>
+            <div class="trip-label-row">
+              <label for="tripEndTime">סיום בפועל</label>
+              <button type="button" class="trip-now-chip" id="tripEndNowBtn">עכשיו</button>
+            </div>
             <input id="tripEndTime" type="time">
           </div>
         </div>
+      </div>
 
-        <div id="tripTimingControls">
-        <div style="height:10px"></div>
+      <div class="trip-modal-group">
         <div class="grid">
           <div>
-            <label>הגעה</label>
-            <select id="tripTimingStatus">
-              <option value="on_time">בזמן</option>
-              <option value="late">איחור</option>
-              <option value="early">הקדמה</option>
-            </select>
+            <label>מספר RB <span class="note">(לא חובה)</span></label>
+            <input id="tripRb" type="text" maxlength="60" placeholder="למשל RB110">
           </div>
           <div>
-            <label>כמה דקות</label>
-            <input id="tripTimingMinutes" type="number" min="0" max="180" step="1" value="0">
+            <label>מספר רכבת <span class="note">(לא חובה)</span></label>
+            <input id="tripTrainNumber" type="text" maxlength="60" inputmode="numeric" placeholder="אפשר להשאיר ריק">
           </div>
         </div>
+      </div>
+
+      <div id="tripPostDriveFields">
+        <div id="tripTimingControls">
+          <div style="height:10px"></div>
+          <div class="grid">
+            <div>
+              <label>הגעה</label>
+              <select id="tripTimingStatus">
+                <option value="on_time">בזמן</option>
+                <option value="late">איחור</option>
+                <option value="early">הקדמה</option>
+              </select>
+            </div>
+            <div>
+              <label>כמה דקות</label>
+              <input id="tripTimingMinutes" type="number" min="0" max="180" step="1" value="0">
+            </div>
+          </div>
         </div>
 
         <div id="tripDurationSummary" class="trip-duration-summary"></div>
-        <div id="tripTimingNote" class="note" style="margin-top:8px">בנסיעה מסחרית זמן הסיבוב והטולרנס נלקחים מהגדרות הקו. שינוי איחור/הקדמה יעדכן את שעת הסיום בפועל, ועדיין אפשר לשנות אותה ידנית.</div>
+        <div id="tripTimingNote" class="note" style="margin-top:8px">אפשר להוסיף כמה סיבובים מתוכננים מראש (בלי שעת התחלה בפועל), ואז להפעיל כל אחד בזמן המשמרת.</div>
       </div>
-      <div id="tripQuickHint" class="note" style="margin-top:10px">להתחלת נסיעה אפשר לשמור גם בלי נקודת התחלה ולעדכן אותה אחר כך. השעה כבר הוכנסה אוטומטית.</div>
+
+      <div id="tripQuickHint" class="note hidden"></div>
       <div style="height:12px"></div>
-      <button class="primary" id="saveTripBtn" type="button" style="width:100%">שמור חצי סיבוב</button>
+      <div class="trip-modal-actions">
+        <button class="primary" id="saveTripBtn" type="button">הוסף סיבוב</button>
+        <button class="secondary" id="saveAndStartTripBtn" type="button">▶ הוסף והתחל עכשיו</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1164,7 +1328,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=108"></script>
+<script src="./js/app.js?v=108h"></script>
 
 
 <script type="module" src="./js/push.js"></script>
