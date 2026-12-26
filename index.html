@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=109d">
+  <link rel="stylesheet" href="./css/app.css?v=109e">
 </head>
 <body>
 <header>
@@ -76,6 +76,18 @@
           <small id="dashboardForecastShiftCount">0 משמרות</small>
         </div>
       </div>
+    </div>
+
+    <div id="homeWidgetNetGoal" class="card" data-home-widget="netGoal">
+      <div class="shift-head" style="margin-bottom:8px">
+        <h2 style="margin:0">יעד שכר נטו</h2>
+        <button type="button" id="toggleNetGoalEditBtn" class="goal-edit-btn">הגדר יעד</button>
+      </div>
+      <div id="netGoalEditRow" class="goal-edit-row hidden">
+        <input id="netGoalInput" type="number" inputmode="decimal" min="0" step="100" placeholder="למשל 14000">
+        <button type="button" id="saveNetGoalBtn" class="primary">שמור</button>
+      </div>
+      <div id="netGoalBody"></div>
     </div>
 
     <div id="homeWidgetAnalytics" class="card" data-home-widget="analytics">
@@ -207,8 +219,14 @@
         </div>
       </div>
       <div style="margin-bottom:10px">
-        <label>חיפוש לפי DD / DDR</label>
-        <input id="shiftDdSearch" type="search" placeholder="למשל DD50 או DDR3" autocomplete="off">
+        <div class="search-head-row">
+          <label for="shiftDdSearch">חיפוש חופשי במשמרות</label>
+          <label class="search-all-months-toggle">
+            <input id="shiftSearchAllMonths" type="checkbox">
+            <span>חפש בכל החודשים</span>
+          </label>
+        </div>
+        <input id="shiftDdSearch" type="search" placeholder="DD, רכבת, סדרן, הערה, דוח, תחנה..." autocomplete="off">
       </div>
       <div class="grid shift-filter-grid">
         <div>
@@ -325,6 +343,13 @@
         <button class="secondary" id="exportPdfBtn" type="button">ייצוא PDF</button>
       </div>
       <div id="breakdown"></div>
+    </div>
+    <div id="leaveBalanceSummaryCard" class="card">
+      <div class="shift-head" style="margin-bottom:4px">
+        <h2 style="margin:0">יתרת ימי מחלה וחופשה</h2>
+        <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
+      </div>
+      <div id="leaveBalanceSummaryBody"></div>
     </div>
     <div class="card">
       <button class="primary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
@@ -590,6 +615,31 @@
       <p class="note">נקודות הזיכוי וזיכוי מס על פנסיה (סעיף 45א: 35% מההפקדה עד 7% מתקרת 9,700 ₪ לחודש ב־2026) מופחתים אוטומטית ממס ההכנסה. הפנסיה מחושבת לפי הנמוך מבין הברוטו לבין שעות בסיס לפנסיה × שכר שעתי (ברירת מחדל 182 שעות). שווי נקודת זיכוי ריק = 242 ₪ (2026).</p>
       <div style="height:10px"></div>
       <button class="primary" id="saveSettings">שמור הגדרות</button></div>
+      </details>
+    </div>
+    <div id="leaveBalanceSettingsCard" class="card settings-accordion">
+      <details>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4"/></svg></span><span>יתרת ימי מחלה וחופשה</span></span></summary>
+        <div class="settings-accordion-body settings-group-body">
+          <h2>יתרת פתיחה וצבירה</h2>
+          <p class="note">הזן את היתרה העדכנית מהתלוש ואת התאריך שבו היא נכונה. האפליקציה תחשב צבירה ותפחית ימי מחלה/חופש <strong>רק עבור משמרות שאחרי תאריך הפתיחה</strong>. כשמעדכנים שוב בהמשך — מעדכנים את היתרה והתאריך והחישוב מתאפס לנקודת הפתיחה החדשה.</p>
+          <div class="grid">
+            <div><label for="leaveBalAsOfDate">תאריך יתרת פתיחה</label><input id="leaveBalAsOfDate" type="date"></div>
+            <div><label for="leaveBalSickOpen">יתרת פתיחה מחלה (ימים)</label><input id="leaveBalSickOpen" type="number" step="0.01" placeholder="0"></div>
+            <div><label for="leaveBalVacOpen">יתרת פתיחה חופשה (ימים)</label><input id="leaveBalVacOpen" type="number" step="0.01" placeholder="0"></div>
+            <div><label for="leaveBalFullHours">שעות משרה מלאה (לחודש)</label><input id="leaveBalFullHours" type="number" min="1" step="1" value="182" placeholder="182"></div>
+            <div><label for="leaveBalSickRate">צבירת מחלה למשרה מלאה (ימים/חודש)</label><input id="leaveBalSickRate" type="number" min="0" step="0.05" value="1.5" placeholder="1.5"></div>
+            <div><label for="leaveBalVacRate">צבירת חופשה למשרה מלאה (ימים/חודש)</label><input id="leaveBalVacRate" type="number" min="0" step="0.05" value="1" placeholder="1"></div>
+          </div>
+          <label class="pixel-check-row" style="margin-top:10px">
+            <input id="leaveBalCap100" type="checkbox" checked>
+            <span class="pixel-check-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+            </span>
+            <span>הגבל אחוז משרה לצבירה למקסימום 100% בחודש</span>
+          </label>
+          <div id="leaveBalSettingsPreview" class="leave-bal-preview"></div>
+        </div>
       </details>
     </div>
     <div class="card settings-accordion">
@@ -1447,7 +1497,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=109d"></script>
+<script src="./js/app.js?v=109e"></script>
 
 
 <script type="module" src="./js/push.js"></script>

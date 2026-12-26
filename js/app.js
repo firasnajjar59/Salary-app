@@ -499,11 +499,209 @@ let drivePendingAction=null;
 
 const HOME_WIDGETS=[
   {id:'forecast',label:'תחזית שכר'},
+  {id:'netGoal',label:'יעד שכר נטו'},
   {id:'calendar',label:'לוח שנה'},
   {id:'analytics',label:'השוואה וגרפים'},
   {id:'shiftValue',label:'כמה שווה לי משמרת?'}
 ];
 let homeLayoutDraft=[];
+
+const APP_GOAL_KEY='salaryApp.netGoal.v1';
+function getMonthlyNetGoal(){
+  try{
+    const n=Number(JSON.parse(localStorage.getItem(APP_GOAL_KEY)||'0'));
+    return Number.isFinite(n) && n>0 ? n : 0;
+  }catch(_){ return 0; }
+}
+function setMonthlyNetGoal(val){
+  const n=Number(val);
+  const clean=(Number.isFinite(n) && n>0) ? Math.round(n) : 0;
+  localStorage.setItem(APP_GOAL_KEY,JSON.stringify(clean));
+  renderTodayDashboard();
+}
+
+const APP_LEAVE_BAL_KEY='salaryApp.leaveBalance.v1';
+const DEFAULT_LEAVE_BAL_CFG={
+  asOfDate:'',
+  sickOpening:0,
+  vacationOpening:0,
+  sickMonthlyRate:1.5,
+  vacationMonthlyRate:1.0,
+  fullTimeHours:182,
+  capAt100Pct:true
+};
+function getLeaveBalanceConfig(){
+  let raw={};
+  try{ raw=JSON.parse(localStorage.getItem(APP_LEAVE_BAL_KEY)||'{}')||{}; }catch(_){ raw={}; }
+  const num=(v,def,min=0)=>{
+    const n=Number(v);
+    return Number.isFinite(n) && n>=min ? n : def;
+  };
+  return {
+    asOfDate:/^\d{4}-\d{2}-\d{2}$/.test(String(raw.asOfDate||'')) ? String(raw.asOfDate) : '',
+    sickOpening:num(raw.sickOpening,0,-999),
+    vacationOpening:num(raw.vacationOpening,0,-999),
+    sickMonthlyRate:num(raw.sickMonthlyRate,1.5,0),
+    vacationMonthlyRate:num(raw.vacationMonthlyRate,1.0,0),
+    fullTimeHours:Math.max(1,num(raw.fullTimeHours,182,1)),
+    capAt100Pct:raw.capAt100Pct!==false
+  };
+}
+function saveLeaveBalanceConfig(patch){
+  const next=Object.assign(getLeaveBalanceConfig(),patch||{});
+  localStorage.setItem(APP_LEAVE_BAL_KEY,JSON.stringify(next));
+  renderLeaveBalanceUi();
+}
+function fmtDaysNum(n){
+  const v=Math.round(Number(n||0)*100)/100;
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/,'');
+}
+function calcLeaveBalances(targetYm=''){
+  const cfg=getLeaveBalanceConfig();
+  const cutoff=cfg.asOfDate || '';
+  const relevant=shifts.filter(sh=>sh && sh.date && (!cutoff || sh.date>cutoff));
+
+  const regMinByMonth={};
+  let sickUsed=0, vacUsed=0;
+  relevant.forEach(sh=>{
+    const c=calcShift(sh);
+    if(sh.dayType==='sick') sickUsed+=1;
+    else if(sh.dayType==='vacation') vacUsed+=1;
+
+    // Job percentage uses regular hours (excluding Saturday 225% shifts)
+    if(c.type!=='saturday' && (c.regMin||0)>0){
+      const ym=sh.date.slice(0,7);
+      regMinByMonth[ym]=(regMinByMonth[ym]||0)+(c.regMin||0);
+    }
+  });
+
+  let sickAccrued=0, vacAccrued=0;
+  const monthBreakdown={};
+  Object.entries(regMinByMonth).forEach(([ym,regMin])=>{
+    const regHours=regMin/60;
+    const rawPct=regHours/cfg.fullTimeHours;
+    const jobPct=cfg.capAt100Pct ? Math.min(1,rawPct) : rawPct;
+    const mSick=jobPct*cfg.sickMonthlyRate;
+    const mVac=jobPct*cfg.vacationMonthlyRate;
+    sickAccrued+=mSick;
+    vacAccrued+=mVac;
+    monthBreakdown[ym]={regHours,jobPct,mSick,mVac};
+  });
+
+  const activeYm=targetYm || localDateIso().slice(0,7);
+  const currentMonthInfo=monthBreakdown[activeYm] || {regHours:0,jobPct:0,mSick:0,mVac:0};
+  return {
+    cfg,
+    sickOpening:cfg.sickOpening,
+    vacOpening:cfg.vacationOpening,
+    sickAccrued,
+    vacAccrued,
+    sickUsed,
+    vacUsed,
+    currentSick:cfg.sickOpening+sickAccrued-sickUsed,
+    currentVac:cfg.vacationOpening+vacAccrued-vacUsed,
+    monthsCount:Object.keys(regMinByMonth).length,
+    currentMonthInfo,
+    activeYm
+  };
+}
+function renderLeaveBalanceUi(){
+  const targetYm=$('monthFilter')?.value || localDateIso().slice(0,7);
+  const b=calcLeaveBalances(targetYm);
+  const cfg=b.cfg;
+  const asOfText=cfg.asOfDate ? `נכון ל־${formatDateHe(cfg.asOfDate)}` : 'ללא תאריך פתיחה (מחושב על כל המשמרות)';
+  const pctDisplay=Math.round((b.currentMonthInfo.jobPct||0)*100);
+  const regHDisplay=Math.round((b.currentMonthInfo.regHours||0)*10)/10;
+
+  const summaryBody=$('leaveBalanceSummaryBody');
+  if(summaryBody){
+    summaryBody.innerHTML=`
+      <div class="leave-bal-grid">
+        <div class="leave-bal-tile sick">
+          <span class="leave-bal-tile-lbl">יתרת ימי מחלה</span>
+          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentSick)} ימים</strong>
+          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.sickOpening)} · צבירה +${fmtDaysNum(b.sickAccrued)} · נוצלו −${b.sickUsed}</span>
+        </div>
+        <div class="leave-bal-tile vacation">
+          <span class="leave-bal-tile-lbl">יתרת ימי חופשה</span>
+          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentVac)} ימים</strong>
+          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.vacOpening)} · צבירה +${fmtDaysNum(b.vacAccrued)} · נוצלו −${b.vacUsed}</span>
+        </div>
+      </div>
+      <div class="leave-bal-meta">
+        <div><strong>יתרת פתיחה:</strong> ${escapeHtml(asOfText)} (רק ימים ומשמרות שאחרי תאריך זה נכללים בחישוב).</div>
+        <div><strong>חודש ${escapeHtml(monthLabelHe(b.activeYm))}:</strong> ${regHDisplay} / ${cfg.fullTimeHours} שע׳ רגילות (${pctDisplay}% משרה) ← +${fmtDaysNum(b.currentMonthInfo.mSick)} מחלה · +${fmtDaysNum(b.currentMonthInfo.mVac)} חופשה.</div>
+      </div>`;
+  }
+
+  // Sync Settings inputs & preview
+  if($('leaveBalAsOfDate') && document.activeElement!==$('leaveBalAsOfDate')) $('leaveBalAsOfDate').value=cfg.asOfDate;
+  if($('leaveBalSickOpen') && document.activeElement!==$('leaveBalSickOpen')) $('leaveBalSickOpen').value=String(cfg.sickOpening);
+  if($('leaveBalVacOpen') && document.activeElement!==$('leaveBalVacOpen')) $('leaveBalVacOpen').value=String(cfg.vacationOpening);
+  if($('leaveBalSickRate') && document.activeElement!==$('leaveBalSickRate')) $('leaveBalSickRate').value=String(cfg.sickMonthlyRate);
+  if($('leaveBalVacRate') && document.activeElement!==$('leaveBalVacRate')) $('leaveBalVacRate').value=String(cfg.vacationMonthlyRate);
+  if($('leaveBalFullHours') && document.activeElement!==$('leaveBalFullHours')) $('leaveBalFullHours').value=String(cfg.fullTimeHours);
+  if($('leaveBalCap100')) $('leaveBalCap100').checked=!!cfg.capAt100Pct;
+
+  const preview=$('leaveBalSettingsPreview');
+  if(preview){
+    preview.innerHTML=`<strong>יתרה משוערת נוכחית:</strong> מחלה <strong>${fmtDaysNum(b.currentSick)}</strong> ימים · חופשה <strong>${fmtDaysNum(b.currentVac)}</strong> ימים<br><span class="muted">נוסחה: (שעות רגילות ÷ ${cfg.fullTimeHours})${cfg.capAt100Pct?' עד 100%':''} × ${cfg.sickMonthlyRate} מחלה / × ${cfg.vacationMonthlyRate} חופשה · ${escapeHtml(asOfText)}</span>`;
+  }
+  refreshDateInputDisplays();
+}
+
+function renderNetGoalWidget(accruedGross, forecastGross){
+  const body=$('netGoalBody');
+  const toggleBtn=$('toggleNetGoalEditBtn');
+  if(!body) return;
+  const goal=getMonthlyNetGoal();
+  if(toggleBtn) toggleBtn.textContent=goal>0?'ערוך יעד':'הגדר יעד';
+
+  if(!goal){
+    body.innerHTML=`<p class="note" style="margin:0">הגדר יעד נטו חודשי (למשל ₪14,000) כדי לראות פס התקדמות וכמה משמרות נשארו להגיע אליו.</p>`;
+    return;
+  }
+
+  const accNet=estimateNetDetails(accruedGross).net;
+  const fcNet=estimateNetDetails(forecastGross).net;
+  const accPct=Math.max(0,Math.min(100,Math.round((accNet/goal)*100)));
+  const fcPct=Math.max(0,Math.min(100,Math.round((fcNet/goal)*100)));
+  const gap=Math.max(0,goal-fcNet);
+
+  let insightHtml='';
+  if(gap<=0){
+    const surplus=Math.round(fcNet-goal);
+    insightHtml=`<div class="goal-insight-pill done">🎉 הצפי החודשי עומד ביעד!${surplus>0?` (+${currency(surplus)} מעל היעד)`:''}</div>`;
+  }else{
+    const s=getSettings();
+    const base=Number(s.baseRate||50);
+    const regH=Math.max(1,Number(s.regularDailyHours||8));
+    const oneRegGross=regH*base + Number(s.perDiemPerDay||0);
+    const oneSatGross=regH*base*2.25 + Number(s.perDiemPerDay||0);
+    const margRegNet=Math.max(1,estimateNetDetails(forecastGross+oneRegGross).net - fcNet);
+    const margSatNet=Math.max(1,estimateNetDetails(forecastGross+oneSatGross).net - fcNet);
+    const regNeed=Math.max(1,Math.ceil(gap/margRegNet));
+    const satNeed=Math.max(1,Math.ceil(gap/margSatNet));
+    insightHtml=`<div class="goal-insight-pill">חסרים עוד <strong>${currency(gap)}</strong> ליעד — בערך <strong>${regNeed}</strong> ${regNeed===1?'משמרת רגילה':'משמרות רגילות'} או <strong>${satNeed}</strong> ${satNeed===1?'משמרת שבת':'משמרות שבת'}.</div>`;
+  }
+
+  body.innerHTML=`
+    <div class="goal-progress-wrap">
+      <div class="goal-numbers-row">
+        <strong class="goal-big-val">${currency(fcNet)}</strong>
+        <span class="goal-target-meta">יעד: ${currency(goal)} (${fcPct}%)</span>
+      </div>
+      <div class="goal-bar-track" role="progressbar" aria-valuenow="${fcPct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="goal-bar-forecast" style="width:${fcPct}%"></div>
+        <div class="goal-bar-accrued" style="width:${accPct}%"></div>
+      </div>
+      <div class="goal-legend-row">
+        <span>נצבר עד היום: <strong>${currency(accNet)}</strong> (${accPct}%)</span>
+        <span>צפי חודש: <strong>${currency(fcNet)}</strong> (${fcPct}%)</span>
+      </div>
+      ${insightHtml}
+    </div>`;
+}
 
 const ANALYTICS_CHARTS=[
   {id:'gross',label:'ברוטו'},
@@ -2180,7 +2378,7 @@ function nextDayRestInfo(sh, allList=shifts){
   const title=restMin<0
     ? `חפיפה עם המשמרת של מחר (${next.sh.start||''})`
     : `זמן מנוחה עד המשמרת של מחר (${next.sh.start||''}): ${fmtMin(restMin)}${extendMin>0?` · מרווח להארכה: ${fmtMin(extendMin)}`:' · אין מרווח להארכה'}`;
-  return {restMin,status,extendMin,label,title,nextShift:next.sh};
+  return {restMin,status,extendMin,label,title,nextShift:next.sh,nextStartAbs:next.range.startAbs};
 }
 
 function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
@@ -2648,20 +2846,81 @@ function normalizeDdSearch(value){
   return String(value||'').toUpperCase().replace(/\s+/g,'').trim();
 }
 
+function shiftSearchHaystack(sh){
+  if(!sh) return '';
+  const parts=[];
+  if(sh.ddType && sh.ddNumber!=='' && sh.ddNumber!=null){
+    parts.push(`${sh.ddType}${sh.ddNumber}`,`${sh.ddType} ${sh.ddNumber}`,String(sh.ddNumber));
+  }
+  if(sh.line) parts.push(sh.line, lineLabel(sh.line));
+  if(sh.date){
+    const dHe=formatDateHe(sh.date);
+    parts.push(sh.date, dHe, dHe.slice(0,5), dayNameHe(sh.date));
+  }
+  const typeWords={
+    sick:'מחלה יום מחלה',
+    vacation:'חופש חופשה יום חופש',
+    split:'פיצול',
+    friday:'שישי',
+    saturday:'שבת',
+    holiday:'חג'
+  };
+  if(sh.dayType && typeWords[sh.dayType]) parts.push(typeWords[sh.dayType]);
+  if(sh.start) parts.push(sh.start);
+  if(sh.end) parts.push(sh.end);
+  if(sh.notes) parts.push(sh.notes);
+  if(!isLeaveShift(sh)){
+    const ep=shiftRouteEndpoints(sh);
+    if(ep.start) parts.push(ep.start);
+    if(ep.end) parts.push(ep.end);
+  }
+  normalizedTrips(sh).forEach(t=>{
+    if(t.startPoint) parts.push(t.startPoint);
+    if(t.endPoint) parts.push(t.endPoint);
+    if(t.rb) parts.push(t.rb);
+    if(t.plannedRb) parts.push(t.plannedRb);
+    if(t.trainNumber) parts.push(String(t.trainNumber), `רכבת ${t.trainNumber}`);
+    if(t.notes) parts.push(t.notes);
+  });
+  (Array.isArray(sh.reports)?sh.reports:[]).forEach(r=>{
+    if(r.type) parts.push(r.type);
+    if(r.description) parts.push(r.description);
+    if(r.eventTime) parts.push(r.eventTime);
+    if(r.location) parts.push(r.location);
+    if(r.trainNumber) parts.push(String(r.trainNumber), `רכבת ${r.trainNumber}`);
+  });
+  (Array.isArray(sh.approvals)?sh.approvals:[]).forEach(a=>{
+    if(a.what) parts.push(a.what);
+    if(a.approvedBy) parts.push(a.approvedBy);
+    if(a.note) parts.push(a.note);
+    if(a.approvalTime) parts.push(a.approvalTime);
+  });
+  return parts.join(' ').toLowerCase();
+}
+
 function getFilteredShifts(){
   const month=$('shiftMonthFilter')?.value || '';
   const special=$('shiftSpecialFilter')?.value || 'all';
-  const ddSearch=normalizeDdSearch($('shiftDdSearch')?.value || '');
+  const rawQuery=String($('shiftDdSearch')?.value || '').trim();
+  const searchAllMonths=!!$('shiftSearchAllMonths')?.checked;
+  const ignoreMonth=!!(searchAllMonths && rawQuery);
+  const tokens=rawQuery ? rawQuery.toLowerCase().split(/\s+/).filter(Boolean) : [];
 
   return shifts.filter(sh=>{
-    const monthOk=!month || sh.date.startsWith(month);
+    const monthOk=ignoreMonth || !month || sh.date.startsWith(month);
     if(!monthOk || !shiftMatchesSpecialFilter(sh,special)) return false;
 
-    if(ddSearch){
+    if(tokens.length){
+      const hay=shiftSearchHaystack(sh);
       const shiftDd=normalizeDdSearch(
         (sh.ddType && sh.ddNumber!=='') ? `${sh.ddType}${sh.ddNumber}` : ''
       );
-      if(!shiftDd.includes(ddSearch)) return false;
+      const matched=tokens.every(tok=>{
+        if(hay.includes(tok)) return true;
+        const normTok=normalizeDdSearch(tok);
+        return !!(shiftDd && normTok && shiftDd.includes(normTok));
+      });
+      if(!matched) return false;
     }
     return true;
   });
@@ -2740,12 +2999,13 @@ function renderShifts(){
     return String(a.start||'').localeCompare(String(b.start||''))*dir;
   });
 
+  const allMonthsActive=!!($('shiftSearchAllMonths')?.checked && String($('shiftDdSearch')?.value||'').trim());
   if($('shiftFilterCount')){
-    $('shiftFilterCount').textContent=`${filtered.length} ${filtered.length===1?'משמרת':'משמרות'}`;
+    $('shiftFilterCount').textContent=`${filtered.length} ${filtered.length===1?'משמרת':'משמרות'}${allMonthsActive?' (כל החודשים)':''}`;
   }
 
   if(!filtered.length){
-    $('shiftList').innerHTML='<div class="card muted">אין משמרות שמתאימות לחודש ולסינון שנבחרו.</div>';
+    $('shiftList').innerHTML=`<div class="card muted">${allMonthsActive?'אין משמרות שמתאימות לחיפוש ולסינון שנבחרו.':'אין משמרות שמתאימות לחודש ולסינון שנבחרו.'}</div>`;
     updateBulkDeleteBar();
     return;
   }
@@ -3056,6 +3316,117 @@ function toggleLiveQuickMenu(){
   fab?.setAttribute('aria-expanded',open?'true':'false');
 }
 window.liveQuickAction=liveQuickAction;
+function clockFromAbsMin(absMin){
+  const m=((Math.round(absMin)%1440)+1440)%1440;
+  return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+}
+
+function liveShiftExtensionInfo(sh){
+  if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return null;
+  const range=shiftAbsoluteRange(sh);
+  if(!range) return null;
+  const isSplit=sh.dayType==='split';
+  const breakMin=Number(sh.breakMin||0);
+
+  let maxBy12h=null;
+  if(!isSplit) maxBy12h=range.startAbs+720+breakMin;
+
+  let maxByRest=null;
+  let nextStartStr='';
+  const nextRest=nextDayRestInfo(sh);
+  if(nextRest && Number.isFinite(nextRest.nextStartAbs)){
+    maxByRest=nextRest.nextStartAbs-480;
+    nextStartStr=nextRest.nextShift?.start || '';
+  }
+
+  if(maxBy12h===null && maxByRest===null) return null;
+
+  let limitAbs, reason;
+  if(maxBy12h!==null && maxByRest!==null){
+    if(maxByRest < maxBy12h){
+      limitAbs=maxByRest;
+      reason=`8 שע׳ מנוחה לפני מחר (${nextStartStr})`;
+    }else if(maxBy12h < maxByRest){
+      limitAbs=maxBy12h;
+      reason='תקרת 12 שע׳ עבודה';
+    }else{
+      limitAbs=maxBy12h;
+      reason=`תקרת 12 שע׳ ומנוחה למחר (${nextStartStr})`;
+    }
+  }else if(maxByRest!==null){
+    limitAbs=maxByRest;
+    reason=`8 שע׳ מנוחה לפני מחר (${nextStartStr})`;
+  }else{
+    limitAbs=maxBy12h;
+    reason='תקרת 12 שע׳ עבודה';
+  }
+
+  const startClockMin=toMin(sh.start);
+  const dayStart=range.startAbs-startClockMin;
+  const nowRel=timelineSortMinute(localTimeHm(),sh.start);
+  const nowAbs=dayStart+nowRel;
+  const limitClock=clockFromAbsMin(limitAbs);
+  const extraFromEnd=limitAbs-range.endAbs;
+
+  if(nowAbs>limitAbs){
+    return {
+      cls:'ext-warn',
+      left:`⚠ עברת את שעת הגבול (${limitClock})`,
+      right:reason
+    };
+  }
+  if(extraFromEnd<0){
+    return {
+      cls:'ext-warn',
+      left:`⚠ המשמרת חורגת ב־${fmtMin(Math.abs(extraFromEnd))} מהמותר (עד ${limitClock})`,
+      right:reason
+    };
+  }
+  if(extraFromEnd===0){
+    return {
+      cls:'ext-tight',
+      left:`⏱ אפשר למשוך עד ${limitClock} (אין מרווח הארכה)`,
+      right:reason
+    };
+  }
+  if(extraFromEnd<60){
+    return {
+      cls:'ext-tight',
+      left:`⏱ אפשר להאריך היום עד ${limitClock} (+${fmtMin(extraFromEnd)})`,
+      right:reason
+    };
+  }
+  return {
+    cls:'ext-ok',
+    left:`✅ אפשר להאריך היום עד ${limitClock} (+${fmtMin(extraFromEnd)})`,
+    right:reason
+  };
+}
+
+function liveNextTripCountdownInfo(sh, active){
+  if(!sh || !sh.start) return null;
+  const nowMin=timelineSortMinute(localTimeHm(),sh.start);
+  if(active){
+    if(!active.plannedEnd) return null;
+    let pe=timelineSortMinute(active.plannedEnd,sh.start);
+    if(active.startTime && pe<timelineSortMinute(active.startTime,sh.start)) pe+=1440;
+    const diff=pe-nowMin;
+    const dest=active.endPoint?` · ${active.endPoint}`:'';
+    if(diff>0) return {overdue:false, left:`🚆 סיבוב פעיל מסתיים בעוד ${fmtMin(diff)}`, right:`מתוכנן ${active.plannedEnd}${dest}`};
+    if(diff===0) return {overdue:false, left:'🚆 סיום סיבוב מתוכנן עכשיו', right:`${active.plannedEnd}${dest}`};
+    return {overdue:true, left:`⏰ סיבוב פעיל באיחור של ${fmtMin(Math.abs(diff))}`, right:`מתוכנן ${active.plannedEnd}${dest}`};
+  }
+  const next=nextUnstartedPlannedTrip(sh);
+  if(!next || !next.plannedStart) return null;
+  const ps=timelineSortMinute(next.plannedStart,sh.start);
+  const diff=ps-nowMin;
+  const route=next.startPoint ? `${next.startPoint}${next.endPoint?` ← ${next.endPoint}`:''}` : '';
+  const right=`${next.plannedStart}${route?` · ${route}`:''}`;
+  if(diff>0) return {overdue:false, left:`⏳ סיבוב הבא בעוד ${fmtMin(diff)}`, right};
+  if(diff===0) return {overdue:false, left:'⏳ הסיבוב הבא יוצא עכשיו', right};
+  return {overdue:true, left:`⏰ יציאה מתוכננת עברה לפני ${fmtMin(Math.abs(diff))}`, right};
+}
+
 function liveShiftPanelHtml(sh){
   const live=shiftLiveState(sh);
   if(!live.visible) return '';
@@ -3063,6 +3434,15 @@ function liveShiftPanelHtml(sh){
   const active=activeTripForShift(sh);
   const m=shiftOperationalMetrics(sh,{live:true});
   const statusText=live.state==='split_break'?'בהפסקת פיצול':'במשמרת';
+  const tripCd=liveNextTripCountdownInfo(sh,active);
+  const extInfo=liveShiftExtensionInfo(sh);
+  const intelPills=[];
+  if(tripCd){
+    intelPills.push(`<div class="live-intel-pill next-trip${tripCd.overdue?' overdue':''}"><span>${escapeHtml(tripCd.left)}</span><span style="opacity:.85">${escapeHtml(tripCd.right)}</span></div>`);
+  }
+  if(extInfo){
+    intelPills.push(`<div class="live-intel-pill ${extInfo.cls}"><span>${escapeHtml(extInfo.left)}</span><span style="opacity:.85">${escapeHtml(extInfo.right)}</span></div>`);
+  }
 
   return `<div class="live-shift-panel">
     <div class="live-shift-head"><strong><span class="live-dot"></span>סטטוס משמרת חי</strong><span class="filter-count">${escapeHtml(localTimeHm())}</span></div>
@@ -3073,6 +3453,7 @@ function liveShiftPanelHtml(sh){
       <div class="live-stat"><span>נהיגה מתועדת</span><strong>${fmtMin(m.driving)}</strong></div>
       <div class="live-stat"><span>הפסקות</span><strong>${m.breaksKnown?fmtMin(m.breakMinutes):'לא ידוע'}</strong></div>
     </div>
+    ${intelPills.length?`<div class="live-intel-stack">${intelPills.join('')}</div>`:''}
     ${active?`<div class="active-trip-card">
       <div class="active-trip-title">● סיבוב פעיל · ${escapeHtml(active.startPoint||'')}</div>
       <div class="active-trip-meta">התחיל ${escapeHtml(active.startTime||'—')} · זמן שחלף ${fmtMin(tripElapsedMinutes(sh,active))}${active.rb?` · ${escapeHtml(active.rb)}`:''}${active.trainNumber?` · רכבת ${escapeHtml(active.trainNumber)}`:''}</div>
@@ -4072,6 +4453,7 @@ function renderSummary(){
       arrow.textContent=opening?'▼':'◀';
     };
   });
+  renderLeaveBalanceUi();
 }
 
 
@@ -5932,6 +6314,7 @@ $('monthFilter').onchange=renderSummary;
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
+  let netGoalData=0, leaveBalanceData={};
   try{ shiftsData=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]'); }catch(e){ shiftsData=[]; }
   try{ settingsData=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}'); }catch(e){ settingsData={}; }
   try{ payslipsData=JSON.parse(localStorage.getItem(KEY_PAYSLIPS)||'{}'); }catch(e){ payslipsData={}; }
@@ -5940,6 +6323,8 @@ function buildBackupPayload(){
   try{ calendarPrefsData=JSON.parse(localStorage.getItem(CALENDAR_PREFS_KEY)||'{}'); }catch(e){ calendarPrefsData={}; }
   try{ themeData=JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'); }catch(e){ themeData={}; }
   try{ fontsData=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}'); }catch(e){ fontsData={}; }
+  try{ netGoalData=Number(JSON.parse(localStorage.getItem(APP_GOAL_KEY)||'0'))||0; }catch(e){ netGoalData=0; }
+  try{ leaveBalanceData=JSON.parse(localStorage.getItem(APP_LEAVE_BAL_KEY)||'{}'); }catch(e){ leaveBalanceData={}; }
 
   return {
     app: 'salary-work-hours',
@@ -5953,7 +6338,9 @@ function buildBackupPayload(){
       personalEvents: Array.isArray(personalEventsData)?personalEventsData:[],
       calendarPrefs: calendarPrefsData && typeof calendarPrefsData==='object'?calendarPrefsData:{},
       theme: themeData && typeof themeData==='object'?themeData:{},
-      fonts: fontsData && typeof fontsData==='object'?fontsData:{}
+      fonts: fontsData && typeof fontsData==='object'?fontsData:{},
+      netGoal: Number.isFinite(netGoalData) && netGoalData>0 ? netGoalData : 0,
+      leaveBalance: leaveBalanceData && typeof leaveBalanceData==='object' && !Array.isArray(leaveBalanceData)?leaveBalanceData:{}
     }
   };
 }
@@ -6134,6 +6521,12 @@ function applyBackupPayload(payload){
     localStorage.setItem(APP_FONT_KEY,JSON.stringify(payload.data.fonts));
     applyAppFonts();
   }
+  if(Number.isFinite(Number(payload.data.netGoal))){
+    localStorage.setItem(APP_GOAL_KEY,JSON.stringify(Math.max(0,Math.round(Number(payload.data.netGoal)))));
+  }
+  if(payload.data.leaveBalance && typeof payload.data.leaveBalance==='object' && !Array.isArray(payload.data.leaveBalance)){
+    localStorage.setItem(APP_LEAVE_BAL_KEY,JSON.stringify(payload.data.leaveBalance));
+  }
 }
 
 async function restoreFromDrive(){
@@ -6251,6 +6644,7 @@ $('clearBtn').onclick=()=>{
     [
       KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
       PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
+      APP_GOAL_KEY, APP_LEAVE_BAL_KEY,
       KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
     ].forEach(k=>localStorage.removeItem(k));
     clearAppUnlockSession();
@@ -6979,6 +7373,8 @@ function renderTodayDashboard(){
   $('dashboardForecastNet').textContent=currency(forecastNet);
   $('dashboardForecastHours').textContent=fmtMin(forecastTotals.minutes);
   $('dashboardForecastShiftCount').textContent=`${forecastTotals.count} משמרות`;
+  renderNetGoalWidget(accruedTotals.gross, forecastTotals.gross);
+  renderLeaveBalanceUi();
   renderDashboardAnalytics();
   renderDashboardCalendar();
   refreshLiveQuickActions();
@@ -7297,9 +7693,83 @@ $('shiftMonthFilter').value=availableShiftMonths.includes(currentMonth)
   : (availableShiftMonths[0] || currentMonth);
 
 $('shiftDdSearch').addEventListener('input',renderShifts);
+$('shiftSearchAllMonths')?.addEventListener('change',renderShifts);
 $('shiftMonthFilter').addEventListener('change',renderShifts);
 $('shiftSpecialFilter').addEventListener('change',renderShifts);
 $('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
+$('toggleNetGoalEditBtn')?.addEventListener('click',()=>{
+  const row=$('netGoalEditRow');
+  const inp=$('netGoalInput');
+  if(!row) return;
+  const opening=row.classList.contains('hidden');
+  row.classList.toggle('hidden',!opening);
+  if(opening && inp){
+    const cur=getMonthlyNetGoal();
+    inp.value=cur>0?String(cur):'';
+    setTimeout(()=>inp.focus(),30);
+  }
+});
+$('saveNetGoalBtn')?.addEventListener('click',()=>{
+  const inp=$('netGoalInput');
+  const raw=String(inp?.value||'').trim();
+  if(raw!==''){
+    const n=Number(raw);
+    if(!Number.isFinite(n) || n<0){
+      alert('יש להזין יעד שכר תקין (מספר חיובי או 0 לביטול).');
+      inp?.focus();
+      return;
+    }
+    setMonthlyNetGoal(n);
+  }else{
+    setMonthlyNetGoal(0);
+  }
+  $('netGoalEditRow')?.classList.add('hidden');
+});
+$('netGoalInput')?.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+    e.preventDefault();
+    $('saveNetGoalBtn')?.click();
+  }
+});
+$('editLeaveBalanceFromSummary')?.addEventListener('click',()=>{
+  showAppTab('settings');
+  const card=$('leaveBalanceSettingsCard');
+  const det=card?.querySelector('details');
+  if(det) det.open=true;
+  renderLeaveBalanceUi();
+  setTimeout(()=>card?.scrollIntoView({behavior:'smooth',block:'start'}),60);
+});
+const bindLeaveBalInput=(id, handler, events=['input','change'])=>{
+  const el=$(id);
+  if(!el) return;
+  events.forEach(ev=>el.addEventListener(ev,()=>handler(el)));
+};
+bindLeaveBalInput('leaveBalAsOfDate',el=>saveLeaveBalanceConfig({asOfDate:el.value||''}),['change','input']);
+bindLeaveBalInput('leaveBalSickOpen',el=>{
+  const v=String(el.value).trim();
+  if(v==='') return saveLeaveBalanceConfig({sickOpening:0});
+  const n=Number(v);
+  if(Number.isFinite(n)) saveLeaveBalanceConfig({sickOpening:n});
+});
+bindLeaveBalInput('leaveBalVacOpen',el=>{
+  const v=String(el.value).trim();
+  if(v==='') return saveLeaveBalanceConfig({vacationOpening:0});
+  const n=Number(v);
+  if(Number.isFinite(n)) saveLeaveBalanceConfig({vacationOpening:n});
+});
+bindLeaveBalInput('leaveBalFullHours',el=>{
+  const n=Number(el.value);
+  if(Number.isFinite(n) && n>=1) saveLeaveBalanceConfig({fullTimeHours:n});
+});
+bindLeaveBalInput('leaveBalSickRate',el=>{
+  const n=Number(el.value);
+  if(Number.isFinite(n) && n>=0) saveLeaveBalanceConfig({sickMonthlyRate:n});
+});
+bindLeaveBalInput('leaveBalVacRate',el=>{
+  const n=Number(el.value);
+  if(Number.isFinite(n) && n>=0) saveLeaveBalanceConfig({vacationMonthlyRate:n});
+});
+bindLeaveBalInput('leaveBalCap100',el=>saveLeaveBalanceConfig({capAt100Pct:!!el.checked}),['change']);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();
   renderShifts();
@@ -7327,7 +7797,7 @@ $('openPayslipFromSummary')?.addEventListener('click',()=>{
 setTimeout(openDeepLinkFromUrl,0);
 $('savePayslip').addEventListener('click',savePayslipData);
 
-renderShifts(); renderSummary(); renderPayslipComparison(); renderTodayDashboard();
+renderShifts(); renderSummary(); renderPayslipComparison(); renderTodayDashboard(); renderLeaveBalanceUi();
 
 /*
   ניווט התחלתי:
