@@ -2572,81 +2572,173 @@ function openShiftDetails(id,{historyMode='push'}={}){
     ? leaveTypeLabel(c.type)
     : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]||''));
   const isSaturday=c.type==='saturday';
-  const ddText=isLeave
-    ? `${dayLabel} · ${c.leavePayPct}%`
-    : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
-  const hourParts=[];
+  const hasDd=!isLeave && sh.ddType && sh.ddNumber!=='';
+  const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
+  const lineName=lineLabel(shiftLine(sh));
+
+  // Header: date + weekday + instant Edit & PDF buttons (no scrolling needed)
+  if($('shiftDetailsPageEyebrow')){
+    $('shiftDetailsPageEyebrow').textContent=`פרטי משמרת · ${dayNameHe(sh.date)}`;
+  }
+  $('shiftDetailsPageTitle').textContent=formatDateHe(sh.date);
+  if($('shiftDetailsTopActions')){
+    $('shiftDetailsTopActions').innerHTML=`
+      <button type="button" class="shift-top-btn" onclick="editShiftFromDetails('${sh.id}')">עריכה</button>
+      <button type="button" class="shift-top-btn" onclick="exportShiftPdf('${sh.id}')">PDF</button>
+    `;
+  }
+
+  // Dynamic Hours breakdown rows (only non-zero items)
+  const hourRows=[];
   if(isLeave){
     const regHours=Number(getSettings().regularDailyHours||8);
-    hourParts.push(`יום עבודה ${regHours} שע׳ × ${c.leavePayPct}%`);
+    hourRows.push(['יום עבודה בהגדרות',`${regHours} שע׳`]);
+    hourRows.push(['אחוז תשלום',`${c.leavePayPct}%`]);
+    hourRows.push(['שעות לתשלום',fmtMin(c.grossMinutes)]);
   }else{
-    if(!isSaturday && c.regMin>0) hourParts.push(`רגיל ${fmtMin(c.regMin)}`);
-    if(isSaturday && c.grossMinutes>0) hourParts.push(`שבת 225% ${fmtMin(c.grossMinutes)}`);
-    if(c.ot1Min>0) hourParts.push(`125% ${fmtMin(c.ot1Min)}`);
-    if(c.ot2Min>0) hourParts.push(`150% ${fmtMin(c.ot2Min)}`);
-    if(c.nightMin>0) hourParts.push(`לילה ${fmtMin(c.nightMin)}`);
+    if(!isSaturday && c.regMin>0) hourRows.push(['שעות רגילות',fmtMin(c.regMin)]);
+    if(isSaturday && c.grossMinutes>0) hourRows.push(['שבת 225%',fmtMin(c.grossMinutes)]);
+    if(c.ot1Min>0) hourRows.push(['שעות נוספות 125%',fmtMin(c.ot1Min)]);
+    if(c.ot2Min>0) hourRows.push(['שעות נוספות 150%',fmtMin(c.ot2Min)]);
+    if(c.nightMin>0) hourRows.push(['שעות לילה',fmtMin(c.nightMin)]);
+    if(c.isSplit) hourRows.push(['עבודה בפועל',fmtMin(c.workedMinutes)]);
+    if(c.splitBonusMinutes>0) hourRows.push(['תוספת שעת פיצול','+1:00']);
+    if(c.isSplit && c.splitReturned){
+      hourRows.push(['הפסקת פיצול',`${fmtMin(c.splitGapMinutes)}${c.splitGapOk?' ✓':' ⚠'}`]);
+    }
+    if(!hourRows.length) hourRows.push(['סה״כ לתשלום',fmtMin(c.grossMinutes)]);
   }
 
-  const payParts=[];
+  // Dynamic Pay breakdown rows (only non-zero items — adapts per shift!)
+  const payRows=[];
   if(isLeave){
-    payParts.push(`${dayLabel} (${c.leavePayPct}%) ${detailMoney(c.regPay)}`);
+    if((c.regPay||0)>0) payRows.push([`${dayLabel} (${c.leavePayPct}%)`,detailMoney(c.regPay)]);
   }else{
-    if(!isSaturday && (c.regPay||0)>0) payParts.push(`רגיל ${detailMoney(c.regPay)}`);
-    if(isSaturday && (c.regPay||0)>0) payParts.push(`שבת ${detailMoney(c.regPay)}`);
-    if((c.ot1Pay||0)>0) payParts.push(`125% ${detailMoney(c.ot1Pay)}`);
-    if((c.ot2Pay||0)>0) payParts.push(`150% ${detailMoney(c.ot2Pay)}`);
-    if((c.nightExtra||0)>0) payParts.push(`לילה ${detailMoney(c.nightExtra)}`);
+    if(!isSaturday && (c.regPay||0)>0) payRows.push(['שעות רגילות',detailMoney(c.regPay)]);
+    if(isSaturday && (c.regPay||0)>0) payRows.push(['שבת 225%',detailMoney(c.regPay)]);
+    if((c.ot1Pay||0)>0) payRows.push(['שעות נוספות 125%',detailMoney(c.ot1Pay)]);
+    if((c.ot2Pay||0)>0) payRows.push(['שעות נוספות 150%',detailMoney(c.ot2Pay)]);
+    if((c.nightExtra||0)>0) payRows.push(['תוספת לילה',detailMoney(c.nightExtra)]);
   }
+  if((c.travel||0)>0) payRows.push(['נסיעות',detailMoney(c.travel)]);
+  if((c.perDiem||0)>0) payRows.push(['אש״ל',detailMoney(c.perDiem)]);
+  if((c.extraLoopPay||0)>0){
+    payRows.push([sh.extraLoopType==='half'?'חצי סיבוב':'סיבוב מלא',detailMoney(c.extraLoopPay)]);
+  }
+  if((c.nightLinePay||0)>0){
+    const nlLabel=sh.nightLineType==='to2'?'קו לילה עד 02:00':(sh.nightLineType==='to3'?'קו לילה עד 03:00':'קו לילה מעל 03:00');
+    payRows.push([nlLabel,detailMoney(c.nightLinePay)]);
+  }
+  if((c.bonus||0)>0) payRows.push(['תוספת ידנית',detailMoney(c.bonus)]);
+  if(!payRows.length) payRows.push(['ללא תשלום למשמרת זו',detailMoney(0)]);
 
-  $('shiftDetailsPageTitle').textContent=isLeave ? `${formatDateHe(sh.date)} · ${dayLabel}` : `${formatDateHe(sh.date)} · ${ddText}`;
+  const heroTitle=isLeave
+    ? escapeHtml(dayLabel)
+    : (hasDd ? `משמרת ${escapeHtml(ddCode)}` : 'משמרת');
+
+  const splitSubline=!isLeave && sh.dayType==='split'
+    ? `<div class="shift-split-meta" style="margin-top:0">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`
+    : '';
+
   $('shiftDetailsPageContent').innerHTML=`
-    <div class="shift-page-hero">
-      <div class="shift-page-hero-main">
-        <span>${isLeave?'היעדרות בתשלום':escapeHtml(lineLabel(shiftLine(sh)))} · ${escapeHtml(dayLabel)}</span>
-        <strong>${escapeHtml(ddText)}</strong>
-        <small>${escapeHtml(formatDateHe(sh.date))}</small>
-      </div>
-      <div class="shift-page-hero-time">${isLeave?`${c.leavePayPct}%`:`${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}`}</div>
-      ${(routeEndpoints.start||routeEndpoints.end)?`<div class="shift-page-route"><span>מתחיל: <strong>${escapeHtml(routeEndpoints.start||'—')}</strong></span><span>מסיים: <strong>${escapeHtml(routeEndpoints.end||'—')}</strong></span></div>`:''}
-    </div>
-    <div class="shift-detail-cards">
-      <div class="shift-detail-card summary-tile">
-        <div class="shift-detail-card-title">${isLeave?'פרטי יום':'שעות'}</div>
-        <div class="shift-detail-card-main">${isLeave
-          ? `${escapeHtml(dayLabel)} · ${c.leavePayPct}%`
-          : (sh.dayType==='split'
-            ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
-            : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`)}</div>
-        <div class="shift-detail-card-sub">${isLeave
-          ? `שעות לתשלום: ${fmtMin(c.grossMinutes)} · ללא נסיעות ואש״ל`
-          : `${c.isSplit?`עבודה בפועל ${fmtMin(c.workedMinutes)} · לתשלום ${fmtMin(c.grossMinutes)}`:`${fmtMin(c.grossMinutes)}`} · ${escapeHtml(dayLabel)} · ${escapeHtml(ddText)}`}</div>
-        ${c.splitBonusMinutes?`<div class="shift-detail-card-sub">כולל תוספת שעת פיצול: +1:00</div>`:''}
-        ${c.isSplit&&c.provisional?`<div class="shift-detail-card-sub">חישוב זמני לפי שעות ה־DD — שעות הפיצול טרם עודכנו</div>`:''}
-        ${c.isSplit&&c.didNotReturn?`<div class="shift-detail-card-sub">לא חזר לחלק השני — ללא תוספת שעה</div>`:''}
-        ${c.isSplit&&c.splitReturned?`<div class="${c.splitGapOk?'shift-detail-card-sub':'split-detail-warning'}">הפסקת פיצול ${fmtMin(c.splitGapMinutes)}${c.splitGapOk?' ✓':' · פחות מ־3 שעות — לבדוק מול הסדרן'}</div>`:''}
-        ${hourParts.length?`<div class="shift-detail-card-sub">${hourParts.map(escapeHtml).join(' · ')}</div>`:''}
+    <div class="shift-page-hero shift-hero-v2">
+      <div class="shift-hero-head">
+        <div class="shift-hero-title-group">
+          <strong class="shift-hero-title">${heroTitle}</strong>
+          ${isLeave
+            ? `<span class="shift-leave-badge ${c.type}">${c.leavePayPct}%</span>`
+            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}`}
+        </div>
+        ${!isLeave && dayLabel?`<span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>`:''}
       </div>
 
-      <div class="shift-detail-card summary-tile">
-        <div class="shift-detail-card-title">שכר</div>
-        <div class="shift-detail-card-main">${detailMoney(c.pay||0)}</div>
-        <div class="shift-detail-card-sub">${isLeave?'תשלום צפוי ליום':'שכר צפוי למשמרת'}</div>
-        ${payParts.length?`<div class="shift-detail-card-sub">${payParts.map(escapeHtml).join(' · ')}</div>`:''}
-        ${(c.travel||0)>0?`<div class="shift-detail-mini"><span>נסיעות</span><strong>${detailMoney(c.travel)}</strong></div>`:''}
-        ${(c.perDiem||0)>0?`<div class="shift-detail-mini"><span>אש"ל</span><strong>${detailMoney(c.perDiem)}</strong></div>`:''}
-        ${(c.specialPay||0)>0?`<div class="shift-detail-mini"><span>תוספות</span><strong>${detailMoney(c.specialPay)}</strong></div>`:''}
-        ${(c.bonus||0)>0?`<div class="shift-detail-mini"><span>ידני</span><strong>${detailMoney(c.bonus)}</strong></div>`:''}
-      </div>
+      ${isLeave
+        ? `<div class="shift-schedule-box shift-hero-schedule">
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                <span class="shift-leg-label">סוג יום</span>
+                <strong class="shift-leg-loc">${escapeHtml(dayLabel)} · תשלום ${c.leavePayPct}%</strong>
+              </div>
+              <div class="shift-leg-time">
+                <strong class="shift-time-big">${fmtMin(c.grossMinutes)}</strong>
+              </div>
+            </div>
+          </div>`
+        : `<div class="shift-schedule-box shift-hero-schedule">
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                ${routeEndpoints.start
+                  ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.start)}</strong>`
+                  : `<span class="shift-leg-label">התחלה</span>`}
+              </div>
+              <div class="shift-leg-time">
+                <span class="shift-leg-at">בשעה</span>
+                <strong class="shift-time-big">${escapeHtml(sh.start||'—')}</strong>
+              </div>
+            </div>
+            <div class="shift-schedule-row">
+              <div class="shift-leg-place">
+                ${routeEndpoints.end
+                  ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.end)}</strong>`
+                  : `<span class="shift-leg-label">סיום</span>`}
+              </div>
+              <div class="shift-leg-time">
+                <span class="shift-leg-at">בשעה</span>
+                <strong class="shift-time-big">${escapeHtml(sh.end||'—')}</strong>
+              </div>
+            </div>
+          </div>`}
+      ${splitSubline}
+    </div>
+
+    <div class="shift-detail-cards">
+      <details class="shift-detail-accordion">
+        <summary>
+          <span class="shift-acc-title">${isLeave?'פירוט יום':'פירוט שעות'}</span>
+          <span class="shift-acc-end">
+            <strong class="shift-acc-val">${fmtMin(c.grossMinutes)}</strong>
+            <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+          </span>
+        </summary>
+        <div class="shift-breakdown-list">
+          ${hourRows.map(([k,v])=>`<div class="shift-breakdown-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}
+          ${c.isSplit&&c.provisional?`<div class="shift-detail-card-sub">חישוב זמני לפי שעות ה־DD — שעות הפיצול טרם עודכנו</div>`:''}
+          ${c.isSplit&&c.didNotReturn?`<div class="shift-detail-card-sub">לא חזר לחלק השני — ללא תוספת שעה</div>`:''}
+          ${c.isSplit&&c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ הפסקת פיצול קצרה מ־3 שעות — לבדוק מול הסדרן</div>`:''}
+        </div>
+      </details>
+
+      <details class="shift-detail-accordion">
+        <summary>
+          <span class="shift-acc-title">פירוט שכר</span>
+          <span class="shift-acc-end">
+            <strong class="shift-acc-val">${detailMoney(c.pay||0)}</strong>
+            <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+          </span>
+        </summary>
+        <div class="shift-breakdown-list">
+          ${payRows.map(([k,v])=>`<div class="shift-breakdown-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}
+        </div>
+      </details>
+
       ${isLeave?'':`<div class="shift-detail-wide">
         <div class="break-summary"><span>זמן הפסקות בין סיבובים</span><strong>${breakInfo.known?fmtMin(breakInfo.minutes):'לא ידוע'}</strong></div>
         ${operationalMetricsHtml(sh)}
       </div>`}
     </div>
 
-    ${isLeave?'':`<div class="shift-details-section">
-      <div class="shift-head" style="margin-bottom:8px"><h3 style="margin:0">מה קרה במשמרת</h3><span class="filter-count">ציר זמן</span></div>
-      ${shiftTimelineHtml(sh)}
-    </div>`}
+    ${isLeave?'':`<details class="shift-section-accordion">
+      <summary>
+        <h3>מה קרה במשמרת</h3>
+        <span class="shift-acc-end">
+          <span class="filter-count">ציר זמן</span>
+          <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+        </span>
+      </summary>
+      <div class="shift-section-acc-body">
+        ${shiftTimelineHtml(sh)}
+      </div>
+    </details>`}
 
     ${sh.notes?`
       <div class="shift-details-section">
@@ -2654,16 +2746,19 @@ function openShiftDetails(id,{historyMode='push'}={}){
         <div class="report-text">${escapeHtml(sh.notes)}</div>
       </div>`:''}
 
-    <div class="shift-page-main-actions">
-      <button type="button" class="secondary" onclick="editShiftFromDetails('${sh.id}')">${isLeave?'עריכת אחוז / פרטים':'עריכת משמרת'}</button>
-      <button type="button" class="secondary" onclick="exportShiftPdf('${sh.id}')">PDF משמרת</button>
-    </div>
-
-    ${isLeave?'':`<div class="shift-details-section">
-      <div class="shift-head" style="margin-bottom:8px"><h3 style="margin:0">נסיעות / חצאי סיבוב</h3><span class="filter-count">${normalizedTrips(sh).length} נסיעות</span></div>
-      ${tripsHtmlForShift(sh)}
-      <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button></div>
-    </div>`}
+    ${isLeave?'':`<details class="shift-section-accordion">
+      <summary>
+        <h3>נסיעות / חצאי סיבוב</h3>
+        <span class="shift-acc-end">
+          <span class="filter-count">${normalizedTrips(sh).length} נסיעות</span>
+          <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+        </span>
+      </summary>
+      <div class="shift-section-acc-body">
+        ${tripsHtmlForShift(sh)}
+        <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button></div>
+      </div>
+    </details>`}
 
     <div class="shift-details-section">
       <div class="shift-head" style="margin-bottom:8px">
@@ -3591,17 +3686,103 @@ function renderDdPreview(){
   const duration=operationalDurationMinutes(tpl.start,tpl.end);
   const acts=Array.isArray(duty?.activities)?duty.activities:[];
   const trips=acts.filter(a=>a.type==='נסיעה מסחרית'||a.type==='נסיעה ריקה');
-  const first=trips[0], last=trips[trips.length-1];
+  const first=trips[0]||acts.find(a=>a.from), last=trips[trips.length-1]||[...acts].reverse().find(a=>a.to);
   const driving=trips.reduce((sum,a)=>sum+Math.max(0,operationalDurationMinutes(a.start,a.end)),0);
-  const events=acts.filter(a=>a.type!=='נסיעה מסחרית'&&a.type!=='נסיעה ריקה');
-  box.innerHTML=`<div class="dd-preview-hero"><small>${escapeHtml(lineLabel(line))}</small><strong>DD${escapeHtml(number)}</strong><div>${escapeHtml(start)}–${escapeHtml(end)}</div></div>
-    <div class="dd-preview-stats">
-      <div class="dd-preview-stat"><span>שעות עבודה</span><b>${fmtMin(duration)}</b></div>
-      <div class="dd-preview-stat"><span>נהיגה מתוכננת</span><b>${duty?fmtMin(driving):'—'}</b></div>
-      <div class="dd-preview-stat"><span>מתחיל</span><b>${escapeHtml(first?.from||'—')}</b></div>
-      <div class="dd-preview-stat"><span>מסיים</span><b>${escapeHtml(last?.to||'—')}</b></div>
+  const sum=duty?.summary||tpl?.summary||{};
+  const cleanHm=v=>String(v||'').trim().replace(/^0(\d:)/,'$1');
+  const workText=sum.duration?cleanHm(sum.duration):fmtMin(duration);
+  const drivingText=sum.driving?cleanHm(sum.driving):(duty?fmtMin(driving):'—');
+  let breakText='—';
+  if(sum.breakRefresh){
+    breakText=cleanHm(sum.breakRefresh);
+  }else if(trips.length>1){
+    let gapTotal=0;
+    for(let i=0;i<trips.length-1;i++){
+      const g=operationalDurationMinutes(trips[i].end,trips[i+1].start);
+      if(g>0 && g<600) gapTotal+=g;
+    }
+    breakText=fmtMin(gapTotal);
+  }
+  const splitBreakText=sum.splitBreak?cleanHm(sum.splitBreak):'';
+  const statsCls=splitBreakText?'dd-preview-stats dd-preview-stats-4':'dd-preview-stats dd-preview-stats-3';
+
+  const tripCardsHtml=acts.map(a=>{
+    const aStart=operationalToClock(a.start), aEnd=operationalToClock(a.end);
+    const aDur=Math.max(0,operationalDurationMinutes(a.start,a.end));
+    const isTripAct=a.type==='נסיעה מסחרית'||a.type==='נסיעה ריקה';
+    const startLabel=isTripAct?'תחילת נסיעה':'התחלה';
+    const endLabel=isTripAct?'סיום נסיעה':'סיום';
+    const fromLoc=a.from||'';
+    const toLoc=a.to||a.from||'';
+    return `<div class="dd-trip-card">
+      <div class="dd-trip-head">
+        <strong>${escapeHtml(a.type)}</strong>
+        <div class="dd-trip-meta">
+          ${a.rb?`<span class="dd-trip-rb">${escapeHtml(a.rb)}</span>`:''}
+          ${aDur>0?`<span class="dd-trip-dur">${fmtMin(aDur)}</span>`:''}
+        </div>
+      </div>
+      <div class="shift-schedule-box dd-trip-schedule">
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            <span class="shift-leg-label">${startLabel}</span>
+            ${fromLoc?`<strong class="shift-leg-loc">${escapeHtml(fromLoc)}</strong>`:''}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(aStart||'—')}</strong>
+          </div>
+        </div>
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            <span class="shift-leg-label">${endLabel}</span>
+            ${toLoc?`<strong class="shift-leg-loc">${escapeHtml(toLoc)}</strong>`:''}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(aEnd||'—')}</strong>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  box.innerHTML=`
+    <div class="dd-preview-hero dd-preview-hero-v2">
+      <div class="dd-preview-hero-top">
+        <strong>DD${escapeHtml(number)}</strong>
+        <span class="shift-hero-line-badge">קו ${escapeHtml(lineLabel(line))}</span>
+      </div>
+      <div class="shift-schedule-box dd-preview-schedule">
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            <span class="shift-leg-label">מתחיל</span>
+            ${first?.from?`<strong class="shift-leg-loc">${escapeHtml(first.from)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(start||'—')}</strong>
+          </div>
+        </div>
+        <div class="shift-schedule-row">
+          <div class="shift-leg-place">
+            <span class="shift-leg-label">מסיים</span>
+            ${last?.to?`<strong class="shift-leg-loc">${escapeHtml(last.to)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+          </div>
+          <div class="shift-leg-time">
+            <span class="shift-leg-at">בשעה</span>
+            <strong class="shift-time-big">${escapeHtml(end||'—')}</strong>
+          </div>
+        </div>
+      </div>
     </div>
-    ${duty?`<div class="dd-preview-list">${acts.map(a=>`<div class="dd-preview-row"><b>${escapeHtml(a.type)}</b><div>${escapeHtml(operationalToClock(a.start))}–${escapeHtml(operationalToClock(a.end))}${a.from||a.to?` · ${escapeHtml(a.from||'')} → ${escapeHtml(a.to||'')}`:''}</div>${a.rb?`<small>${escapeHtml(a.rb)}</small>`:''}</div>`).join('')}</div>`:`<div class="note" style="margin-top:12px">ליום זה נשמרות כרגע שעות ה־DD בלבד, ללא סיבובים.</div>`}`;
+    <div class="${statsCls}">
+      <div class="dd-preview-stat"><span>שעות עבודה</span><b>${escapeHtml(workText)}</b></div>
+      <div class="dd-preview-stat"><span>נהיגה מתוכננת</span><b>${escapeHtml(drivingText)}</b></div>
+      <div class="dd-preview-stat"><span>זמן הפסקות</span><b>${escapeHtml(breakText)}</b></div>
+      ${splitBreakText?`<div class="dd-preview-stat"><span>הפסקת פיצול</span><b>${escapeHtml(splitBreakText)}</b></div>`:''}
+    </div>
+    ${duty?`<div class="dd-preview-list">${tripCardsHtml}</div>`:`<div class="note" style="margin-top:12px">ליום זה נשמרות כרגע שעות ה־DD בלבד, ללא סיבובים.</div>`}`;
 }
 
 
@@ -4209,6 +4390,9 @@ $('addShift').onclick=()=>{
       localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
       renderShifts(); renderSummary(); renderTodayDashboard();
       if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+      if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===data.id){
+        openShiftDetails(data.id,{historyMode:'pop'});
+      }
       window.dispatchEvent(new CustomEvent('salary-shift-changed',{
         detail:{action:'upsert',shiftId:data.id}
       }));
@@ -4370,6 +4554,9 @@ $('addShift').onclick=()=>{
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
   renderShifts(); renderSummary(); renderTodayDashboard();
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+  if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===data.id){
+    openShiftDetails(data.id,{historyMode:'pop'});
+  }
   window.dispatchEvent(new CustomEvent('salary-shift-changed',{
     detail:{action:'upsert',shiftId:data.id}
   }));
