@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=110">
+  <link rel="stylesheet" href="./css/app.css?v=111">
 </head>
 <body>
 <header>
@@ -292,9 +292,12 @@
         </div>
         <div id="shiftReportTypesChips" class="report-filter-chips"></div>
       </div>
-      <div class="bulk-open-row bulk-open-row-dual">
-        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש</button>
+      <div class="bulk-open-row">
+        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש שלם</button>
+      </div>
+      <div class="bulk-open-row-tools">
         <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
+        <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
       </div>
     </div>
     <div class="shift-list-wrap">
@@ -681,9 +684,10 @@
       <details>
         <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 5v14"/></svg></span><span>טבלאות DD</span></span></summary>
         <div class="settings-accordion-body settings-group-body"><h2>טבלאות DD לפי קו</h2>
-      <p class="note">הקובץ <strong>dd.json</strong> בשרת הוא המקור לטבלאות הקווים. משיכה מהשרת שומרת עותק מקומי במכשיר לעבודה גם בלי אינטרנט. משמרות שכבר נשמרו אינן משתנות.</p>
+      <p class="note">הקובץ <strong>dd.json</strong> בשרת הוא המקור לטבלאות הקווים. בכל משיכה חדשה הגרסה הקודמת נשמרת אוטומטית כעותק קודם (עד 2 גרסאות בלבד), כך שתאריכים ישנים וחדשים מקבלים אוטומטית את הטבלה התואמת לתקופתם. משמרות שכבר נשמרו אינן משתנות לבד.</p>
       <div class="grid">
         <button class="primary" id="updateDdFromServer" type="button">משוך טבלאות מהשרת</button>
+        <button class="secondary" id="openDdSyncFromSettings" type="button">🔄 סנכרן משמרות חודש מול DD</button>
         <button class="secondary" id="downloadDdCopy" type="button">הורד עותק JSON</button>
         <button class="secondary" id="editLocalDd" type="button">ערוך עותק מקומי</button>
       </div>
@@ -980,6 +984,7 @@
           <select id="ddPreset">
             <option value="">בחר DD</option>
           </select>
+          <div id="ddPeriodHint" class="dd-period-hint hidden" aria-live="polite"></div>
           <div class="note" style="margin-top:5px">DD שאורכו מעל 12 שעות מזוהה אוטומטית כפיצול. ב־DD קצר יותר אפשר עדיין לבחור פיצול ידנית.</div>
         </div>
         <div>
@@ -1032,6 +1037,10 @@
       <button type="button" class="modal-close" id="closeDdPreview" aria-label="סגור">×</button>
     </div>
     <div class="modal-body dd-preview-modal-body">
+      <div id="ddPreviewSourceBar" class="dd-preview-source-bar hidden" role="group" aria-label="גרסת טבלת DD">
+        <button type="button" class="dd-preview-src-btn active" data-dd-preview-src="current" id="ddPreviewSrcCurrent">גרסה נוכחית</button>
+        <button type="button" class="dd-preview-src-btn" data-dd-preview-src="prev" id="ddPreviewSrcPrev">גרסה קודמת</button>
+      </div>
       <div class="dd-preview-toolbar">
         <div class="dd-preview-field"><label for="ddPreviewLine">קו</label><select id="ddPreviewLine"></select></div>
         <div class="dd-preview-field"><label for="ddPreviewDay">יום</label><select id="ddPreviewDay"><option value="0">ראשון</option><option value="1">שני</option><option value="2">שלישי</option><option value="3">רביעי</option><option value="4">חמישי</option><option value="5">שישי</option><option value="6">שבת</option></select></div>
@@ -1273,10 +1282,40 @@
     </div>
     <div class="modal-body">
       <p class="note" id="ddUpdateMessage">קיימת רשימת DD חדשה בשרת. האם לעדכן את הרשימה המקומית?</p>
-      <p class="note">העדכון ידרוס את טבלת ה-DD המקומית בלבד. משמרות שכבר נשמרו לא ישתנו.</p>
+      <p class="note">הגרסה הקודמת תישמר אוטומטית עבור תאריכים קודמים (עד 2 גרסאות בלבד). משמרות שכבר נשמרו לא ישתנו אוטומטית — לאחר העדכון תוכל לסנכרן משמרות של חודש מסוים בלחיצה אחת.</p>
       <div class="grid">
         <button class="primary" id="confirmDdUpdate" type="button">עדכן עכשיו</button>
         <button class="secondary" id="laterDdUpdate" type="button">אחר כך</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="ddSyncModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="ddSyncBackdrop"></div>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="ddSyncTitle">
+    <div class="modal-header">
+      <h2 id="ddSyncTitle" style="margin:0">🔄 סנכרון משמרות חודש מול DD</h2>
+      <button type="button" class="modal-close" id="closeDdSync" aria-label="סגור">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="note" style="margin-top:0">מעדכן את שעות העבודה והסיבובים של כל המשמרות בחודש הנבחר למקביל העדכני שלהן בטבלת ה־DD. הערות, דוחות ואישורים נשמרים.</p>
+      <div style="margin-bottom:10px">
+        <label for="ddSyncMonth">חודש לסנכרון</label>
+        <input id="ddSyncMonth" type="month">
+      </div>
+      <div id="ddSyncPeriodBanner" class="dd-sync-banner hidden" aria-live="polite"></div>
+      <label class="pixel-check-row" style="margin-bottom:8px">
+        <input id="ddSyncIncludeRecorded" type="checkbox">
+        <span class="pixel-check-box" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+        </span>
+        <span>כלול גם משמרות שכבר תועדו בהן נסיעות בפועל (RB / רכבת / שעות)</span>
+      </label>
+      <div id="ddSyncSummary" class="note" style="margin-bottom:6px"></div>
+      <div id="ddSyncList" class="dd-sync-list"></div>
+      <div class="bulk-actions" style="margin-top:12px">
+        <button class="primary" id="applyDdSyncBtn" type="button" style="width:100%">עדכן משמרות</button>
       </div>
     </div>
   </div>
@@ -1547,7 +1586,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=110"></script>
+<script src="./js/app.js?v=111"></script>
 
 
 <script type="module" src="./js/push.js"></script>

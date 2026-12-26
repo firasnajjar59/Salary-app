@@ -1,10 +1,11 @@
 const $ = id => document.getElementById(id);
 const KEY_SHIFTS='salaryApp.shifts.v1', KEY_SETTINGS='salaryApp.settings.v1', KEY_PAYSLIPS='salaryApp.payslips.v1';
 const KEY_DD_TABLES='salaryApp.ddTables.v1';
+const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=110;
-const APP_VERSION_LABEL='2.0';
+const APP_VERSION=111;
+const APP_VERSION_LABEL='2.1';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -2256,7 +2257,7 @@ function availableTripPointsForShift(sh){
   linePoints(shiftLine(sh)).forEach(add);
   normalizedTrips(sh).forEach(t=>{ add(t?.startPoint); add(t?.endPoint); });
   try{
-    const tables=getDdTables();
+    const tables=getDdTablesForDate(sh?.date||'', shiftLine(sh)).tables;
     const lineObj=tables?.lines?.[shiftLine(sh)];
     const sched0=lineObj?.schedules?.['0']||{};
     Object.values(sched0).forEach(duty=>{
@@ -5175,12 +5176,137 @@ function normalizeDdTables(data){
   };
 }
 let _ddTablesCache=null;
-function invalidateDdTablesCache(){ _ddTablesCache=null; }
+let _ddTablesPrevCache=undefined;
+function invalidateDdTablesCache(){
+  _ddTablesCache=null;
+  _ddTablesPrevCache=undefined;
+}
+function ddTablesHasDuties(t){
+  if(!t || !t.lines) return false;
+  return Object.values(t.lines).some(lt=>{
+    if(!lt) return false;
+    const dCount=Object.values(lt.days||{}).reduce((n,arr)=>n+(Array.isArray(arr)?arr.length:0),0);
+    const sCount=Object.values(lt.schedules||{}).reduce((n,obj)=>n+(obj&&typeof obj==='object'?Object.keys(obj).length:0),0);
+    return dCount>0 || sCount>0 || (Array.isArray(lt.ddr)&&lt.ddr.length>0);
+  });
+}
+function parseDdPeriod(raw){
+  const s=String(raw||'').trim();
+  if(!s) return null;
+  const matches=[...s.matchAll(/(\d{2})[./](\d{2})[./](\d{4})|(\d{4})-(\d{2})-(\d{2})/g)];
+  if(matches.length<2) return null;
+  const toIso=m=>m[4]?`${m[4]}-${m[5]}-${m[6]}`:`${m[3]}-${m[2]}-${m[1]}`;
+  const start=toIso(matches[0]);
+  const end=toIso(matches[1]);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end<start) return null;
+  return {
+    start,
+    end,
+    raw:s,
+    startHe:formatDateHe(start),
+    endHe:formatDateHe(end),
+    label:`${formatDateHe(start)}–${formatDateHe(end)}`
+  };
+}
+function ddTablesPeriodRange(tables, line=null){
+  if(!tables || !tables.lines) return null;
+  const cacheKey=line||'__all__';
+  if(!tables._periodCache) tables._periodCache={};
+  if(Object.prototype.hasOwnProperty.call(tables._periodCache,cacheKey)) return tables._periodCache[cacheKey];
+
+  const lineKeys=line
+    ? [(tables.lines[line]?line:tables.defaultLine)]
+    : Object.keys(tables.lines);
+  let minStart='', maxEnd='';
+  const feed=raw=>{
+    const p=parseDdPeriod(raw);
+    if(!p) return;
+    if(!minStart || p.start<minStart) minStart=p.start;
+    if(!maxEnd || p.end>maxEnd) maxEnd=p.end;
+  };
+  lineKeys.forEach(k=>{
+    const lt=tables.lines[k];
+    if(!lt) return;
+    Object.values(lt.schedules||{}).forEach(dayObj=>{
+      if(!dayObj || typeof dayObj!=='object') return;
+      Object.values(dayObj).forEach(duty=>{ if(duty?.summary?.period) feed(duty.summary.period); });
+    });
+    Object.values(lt.days||{}).forEach(arr=>{
+      if(!Array.isArray(arr)) return;
+      arr.forEach(item=>{ if(item?.summary?.period) feed(item.summary.period); });
+    });
+  });
+  const res=(minStart && maxEnd)
+    ? {start:minStart,end:maxEnd,startHe:formatDateHe(minStart),endHe:formatDateHe(maxEnd),label:`${formatDateHe(minStart)}–${formatDateHe(maxEnd)}`}
+    : null;
+  tables._periodCache[cacheKey]=res;
+  return res;
+}
+function ddItemPeriod(tpl, duty, tables=null, line=null){
+  return parseDdPeriod(duty?.summary?.period || tpl?.summary?.period || '') || (tables ? ddTablesPeriodRange(tables,line) : null);
+}
 function getDdTables(){
   if(_ddTablesCache) return _ddTablesCache;
   try{ _ddTablesCache=normalizeDdTables(JSON.parse(localStorage.getItem(KEY_DD_TABLES)||'{}')); }
   catch(e){ _ddTablesCache=normalizeDdTables({}); }
   return _ddTablesCache;
+}
+function getPrevDdTables(){
+  if(_ddTablesPrevCache!==undefined) return _ddTablesPrevCache;
+  try{
+    const raw=localStorage.getItem(KEY_DD_TABLES_PREV);
+    if(!raw){ _ddTablesPrevCache=null; return null; }
+    const parsed=normalizeDdTables(JSON.parse(raw));
+    _ddTablesPrevCache=ddTablesHasDuties(parsed)?parsed:null;
+  }catch(e){
+    _ddTablesPrevCache=null;
+  }
+  return _ddTablesPrevCache;
+}
+function savePrevDdTables(tables){
+  if(!tables || !ddTablesHasDuties(tables)){
+    _ddTablesPrevCache=null;
+    try{ localStorage.removeItem(KEY_DD_TABLES_PREV); }catch(_){}
+    return false;
+  }
+  const normalized=normalizeDdTables(tables);
+  try{
+    localStorage.setItem(KEY_DD_TABLES_PREV,JSON.stringify(normalized));
+    _ddTablesPrevCache=normalized;
+    return true;
+  }catch(e){
+    // Quota guard: previous archive is optional and must never block saving shifts or current DD table.
+    try{ localStorage.removeItem(KEY_DD_TABLES_PREV); }catch(_){}
+    _ddTablesPrevCache=null;
+    return false;
+  }
+}
+function clearPrevDdTables(){
+  _ddTablesPrevCache=null;
+  try{ localStorage.removeItem(KEY_DD_TABLES_PREV); }catch(_){}
+  refreshDdStatus();
+  refreshDdPresetOptions();
+}
+window.clearPrevDdTables=clearPrevDdTables;
+
+function getDdTablesForDate(dateStr, line='red'){
+  const cur=getDdTables();
+  const prev=getPrevDdTables();
+  const curP=ddTablesPeriodRange(cur, line) || ddTablesPeriodRange(cur, null);
+  const validDate=/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr||''));
+  if(!validDate){
+    return {tables:cur, source:'current', period:curP, inPeriod:true};
+  }
+  const inCur=!!(curP && dateStr>=curP.start && dateStr<=curP.end);
+  if(inCur || !prev){
+    return {tables:cur, source:'current', period:curP, inPeriod:curP?inCur:true};
+  }
+  const prevP=ddTablesPeriodRange(prev, line) || ddTablesPeriodRange(prev, null);
+  const inPrev=!!(prevP && dateStr>=prevP.start && dateStr<=prevP.end);
+  if(inPrev){
+    return {tables:prev, source:'prev', period:prevP, inPeriod:true};
+  }
+  return {tables:cur, source:'current', period:curP, inPeriod:curP?false:true};
 }
 function getLineDdTables(line='red',tables=null){
   const t=tables||getDdTables();
@@ -5279,45 +5405,63 @@ function dayIndexForDate(dateStr){
   return new Date(Date.UTC(p[0],p[1]-1,p[2])).getUTCDay();
 }
 function isThursday(dateStr){ return dayIndexForDate(dateStr)===4; }
-function resolveDdTemplate(dateStr,type,number,line='red'){
-  const t=getLineDdTables(line), key=ddKey(type,number), normalizedType=String(type||'').toUpperCase();
+function resolveDdContext(dateStr, line='red', opts={}){
+  if(opts && opts.tablesOverride){
+    return {
+      tables:opts.tablesOverride,
+      source:opts.sourceLabel||'override',
+      period:ddTablesPeriodRange(opts.tablesOverride, line),
+      inPeriod:true
+    };
+  }
+  return getDdTablesForDate(dateStr, line);
+}
+function resolveDdTemplate(dateStr,type,number,line='red',opts={}){
+  const ctx=resolveDdContext(dateStr,line,opts);
+  const t=getLineDdTables(line,ctx.tables), key=ddKey(type,number), normalizedType=String(type||'').toUpperCase();
   if(normalizedType==='DDR'){
     const r=t.ddr.find(x=>ddKey(x.type,x.number)===key);
-    return r?{...r,sourceTable:'ddr',line}:null;
+    return r?{...r,sourceTable:'ddr',line,ddSource:ctx.source,ddPeriod:ctx.period,ddSourceVersion:ctx.tables?.sourceVersion||0}:null;
   }
   const day=dayIndexForDate(dateStr);
   const resolvedKey=resolvedDayKeyForDdList(t,day);
   const list=effectiveDdListForDay(t,day);
   const found=list.find(x=>ddKey(x.type,x.number)===key);
-  return found?{...found,sourceTable:`day${resolvedKey??day}`,line}:null;
+  if(!found) return null;
+  const itemPeriod=ddItemPeriod(found,null,ctx.tables,line);
+  return {...found,sourceTable:`day${resolvedKey??day}`,line,ddSource:ctx.source,ddPeriod:itemPeriod,ddSourceVersion:ctx.tables?.sourceVersion||0};
 }
-function resolveDdSchedule(dateStr,type,number,line='red'){
+function resolveDdSchedule(dateStr,type,number,line='red',opts={}){
   if(String(type||'').toUpperCase()!=='DD') return null;
   const day=dayIndexForDate(dateStr);
   if(day===null) return null;
-  const t=getLineDdTables(line);
+  const ctx=resolveDdContext(dateStr,line,opts);
+  const t=getLineDdTables(line,ctx.tables);
   return effectiveDdScheduleForDay(t,day,number);
 }
-function allDdForDate(dateStr,line='red'){
-  const t=getLineDdTables(line), map=new Map(), day=dayIndexForDate(dateStr);
+function allDdForDate(dateStr,line='red',opts={}){
+  const ctx=resolveDdContext(dateStr,line,opts);
+  const t=getLineDdTables(line,ctx.tables), map=new Map(), day=dayIndexForDate(dateStr);
   const resolvedKey=resolvedDayKeyForDdList(t,day);
   const list=effectiveDdListForDay(t,day);
-  list.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:`day${resolvedKey??day}`,line}));
-  t.ddr.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:'ddr',line}));
+  list.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:`day${resolvedKey??day}`,line,ddSource:ctx.source}));
+  t.ddr.forEach(x=>map.set(ddKey(x.type,x.number),{...x,sourceTable:'ddr',line,ddSource:ctx.source}));
   return [...map.values()].sort((a,b)=>ddKey(a.type,a.number).localeCompare(ddKey(b.type,b.number),'he',{numeric:true}));
 }
 function makeId(prefix='id'){return crypto.randomUUID?crypto.randomUUID():`${prefix}-${Date.now()}-${Math.random()}`}
-function ddPlanDayGroup(dateStr,type='DD',line='red'){
+function ddPlanDayGroup(dateStr,type='DD',line='red',opts={}){
   if(String(type||'').toUpperCase()==='DDR') return 'ddr';
   const day=dayIndexForDate(dateStr);
   if(day===null) return 'unknown';
-  const lt=getLineDdTables(line);
+  const ctx=resolveDdContext(dateStr,line,opts);
+  const lt=getLineDdTables(line,ctx.tables);
   const resolvedKey=resolvedDayKeyForDdList(lt,day);
   return `day-${resolvedKey??day}`;
 }
-function ddPlanIdentity(dateStr,type,number,line='red'){
+function ddPlanIdentity(dateStr,type,number,line='red',opts={}){
   if(!type || number===undefined || number===null || String(number)==='') return '';
-  return [String(line||'red'),String(type||'DD').toUpperCase(),String(number),ddPlanDayGroup(dateStr,type,line)].join('|');
+  const ctx=resolveDdContext(dateStr,line,opts);
+  return [String(line||'red'),String(type||'DD').toUpperCase(),String(number),ddPlanDayGroup(dateStr,type,line,opts),ctx.source].join('|');
 }
 function shiftHasRecordedTripData(sh){
   return normalizedTrips(sh).some(t=>
@@ -5337,13 +5481,19 @@ function reportsWithoutOldTripLinks(reports=[]){
   return (Array.isArray(reports)?reports:[]).map(r=>r?.tripId?{...r,tripId:'',updatedAt:new Date().toISOString()}:r);
 }
 
-function snapshotDdPlan(dateStr,type,number,line='red'){
-  const duty=resolveDdSchedule(dateStr,type,number,line);
-  const tpl=resolveDdTemplate(dateStr,type,number,line);
+function snapshotDdPlan(dateStr,type,number,line='red',opts={}){
+  const ctx=resolveDdContext(dateStr,line,opts);
+  const duty=resolveDdSchedule(dateStr,type,number,line,{tablesOverride:ctx.tables,sourceLabel:ctx.source});
+  const tpl=resolveDdTemplate(dateStr,type,number,line,{tablesOverride:ctx.tables,sourceLabel:ctx.source});
+  const period=ddItemPeriod(tpl,duty,ctx.tables,line);
   const snapshot={
     line,type:String(type||'DD').toUpperCase(),number:String(number),copiedAt:new Date().toISOString(),
-    sourceDayGroup:ddPlanDayGroup(dateStr,type,line),
-    sourceStart:duty?.start||tpl?.start||'',sourceEnd:duty?.end||tpl?.end||'',hasSchedule:!!duty
+    sourceDayGroup:ddPlanDayGroup(dateStr,type,line,{tablesOverride:ctx.tables,sourceLabel:ctx.source}),
+    sourceStart:duty?.start||tpl?.start||'',sourceEnd:duty?.end||tpl?.end||'',hasSchedule:!!duty,
+    sourceVersion:Number(ctx.tables?.sourceVersion||0)||0,
+    sourcePeriod:period?.label||'',
+    sourcePeriodStart:period?.start||'',
+    sourcePeriodEnd:period?.end||''
   };
   if(!duty) return {trips:[],plannedEvents:[],ddPlanSnapshot:snapshot};
   const trips=[],plannedEvents=[];
@@ -5358,36 +5508,70 @@ function snapshotDdPlan(dateStr,type,number,line='red'){
   return {trips,plannedEvents,ddPlanSnapshot:snapshot};
 }
 
+let ddPreviewSource='current';
+function ddPreviewTables(){
+  const prev=getPrevDdTables();
+  if(ddPreviewSource==='prev' && prev) return prev;
+  ddPreviewSource='current';
+  return getDdTables();
+}
+function syncDdPreviewSourceBar(){
+  const bar=$('ddPreviewSourceBar');
+  if(!bar) return;
+  const cur=getDdTables();
+  const prev=getPrevDdTables();
+  bar.classList.toggle('hidden',!prev);
+  if(!prev){ ddPreviewSource='current'; return; }
+  const curP=ddTablesPeriodRange(cur,null);
+  const prevP=ddTablesPeriodRange(prev,null);
+  const shortPeriod=p=>p ? `${p.startHe.slice(0,5)}–${p.endHe.slice(0,5)}` : '';
+  if($('ddPreviewSrcCurrent')){
+    $('ddPreviewSrcCurrent').textContent=`נוכחית${curP?` (${shortPeriod(curP)})`:''}`;
+    $('ddPreviewSrcCurrent').classList.toggle('active',ddPreviewSource==='current');
+  }
+  if($('ddPreviewSrcPrev')){
+    $('ddPreviewSrcPrev').textContent=`קודמת${prevP?` (${shortPeriod(prevP)})`:''}`;
+    $('ddPreviewSrcPrev').classList.toggle('active',ddPreviewSource==='prev');
+  }
+}
 function ddPreviewPseudoDate(day){
-  // 2026-09-06 is Sunday; only weekday selection matters for DD resolution.
+  // 2026-09-06 is Sunday; only weekday selection matters when tablesOverride is passed.
   const d=new Date(Date.UTC(2026,8,6+Number(day||0)));
   return d.toISOString().slice(0,10);
 }
 function openDdPreview(){
   const modal=$('ddPreviewModal'); if(!modal) return;
+  ddPreviewSource='current';
+  syncDdPreviewSourceBar();
+  const t=ddPreviewTables();
   const lineEl=$('ddPreviewLine');
-  const lines=availableLines();
+  const lines=availableLines(t);
   lineEl.innerHTML=lines.map(x=>`<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}</option>`).join('');
-  lineEl.value=defaultLineKey();
+  lineEl.value=defaultLineKey(t);
   $('ddPreviewDay').value='0';
   refreshDdPreviewOptions();
   modal.classList.remove('hidden'); modal.setAttribute('aria-hidden','false');
 }
 function closeDdPreview(){const m=$('ddPreviewModal');if(m){m.classList.add('hidden');m.setAttribute('aria-hidden','true')}}
 function refreshDdPreviewOptions(){
-  const line=$('ddPreviewLine')?.value||defaultLineKey(), day=Number($('ddPreviewDay')?.value||0), date=ddPreviewPseudoDate(day);
+  syncDdPreviewSourceBar();
+  const tables=ddPreviewTables();
+  const line=$('ddPreviewLine')?.value||defaultLineKey(tables), day=Number($('ddPreviewDay')?.value||0), date=ddPreviewPseudoDate(day);
   const el=$('ddPreviewSelect'); if(!el) return;
-  const items=allDdForDate(date,line).filter(x=>String(x.type||'').toUpperCase()==='DD');
+  const items=allDdForDate(date,line,{tablesOverride:tables,sourceLabel:ddPreviewSource}).filter(x=>String(x.type||'').toUpperCase()==='DD');
   el.innerHTML=items.length?items.map(x=>`<option value="${escapeHtml(String(x.number))}">DD${escapeHtml(String(x.number))} · ${escapeHtml(x.start)}–${escapeHtml(x.end)}</option>`).join(''):'<option value="">אין DD קבועים ליום זה</option>';
   renderDdPreview();
 }
 function renderDdPreview(){
   const box=$('ddPreviewContent'); if(!box) return;
-  const line=$('ddPreviewLine')?.value||defaultLineKey(), day=Number($('ddPreviewDay')?.value||0), number=$('ddPreviewSelect')?.value||'', date=ddPreviewPseudoDate(day);
+  const tables=ddPreviewTables();
+  const opts={tablesOverride:tables,sourceLabel:ddPreviewSource};
+  const line=$('ddPreviewLine')?.value||defaultLineKey(tables), day=Number($('ddPreviewDay')?.value||0), number=$('ddPreviewSelect')?.value||'', date=ddPreviewPseudoDate(day);
   if(!number){box.innerHTML='<div class="note">ביום הזה אין טבלת DD קבועה. שישי ושבת נשארים להזנה ידנית.</div>';return;}
-  const tpl=resolveDdTemplate(date,'DD',number,line);
-  const duty=resolveDdSchedule(date,'DD',number,line);
+  const tpl=resolveDdTemplate(date,'DD',number,line,opts);
+  const duty=resolveDdSchedule(date,'DD',number,line,opts);
   if(!tpl){box.innerHTML='<div class="note">ה־DD לא נמצא.</div>';return;}
+  const periodInfo=ddItemPeriod(tpl,duty,tables,line);
   const start=operationalToClock(tpl.start), end=operationalToClock(tpl.end);
   const duration=operationalDurationMinutes(tpl.start,tpl.end);
   const acts=Array.isArray(duty?.activities)?duty.activities:[];
@@ -5460,7 +5644,10 @@ function renderDdPreview(){
     <div class="dd-preview-hero dd-preview-hero-v2">
       <div class="dd-preview-hero-top">
         <strong>DD${escapeHtml(number)}</strong>
-        <span class="shift-hero-line-badge">קו ${escapeHtml(lineLabel(line))}</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span class="shift-hero-line-badge">קו ${escapeHtml(lineLabel(line))}</span>
+          ${periodInfo?`<span class="dd-preview-period-pill">תוקף ${escapeHtml(periodInfo.label)}</span>`:''}
+        </div>
       </div>
       <div class="shift-schedule-box dd-preview-schedule">
         <div class="shift-schedule-row">
@@ -5496,14 +5683,16 @@ function renderDdPreview(){
 
 
 function ddPreviewSelectedData(){
-  const line=$('ddPreviewLine')?.value||defaultLineKey();
+  const tables=ddPreviewTables();
+  const opts={tablesOverride:tables,sourceLabel:ddPreviewSource};
+  const line=$('ddPreviewLine')?.value||defaultLineKey(tables);
   const day=Number($('ddPreviewDay')?.value||0);
   const number=$('ddPreviewSelect')?.value||'';
   const date=ddPreviewPseudoDate(day);
   if(!number) return null;
-  const tpl=resolveDdTemplate(date,'DD',number,line);
+  const tpl=resolveDdTemplate(date,'DD',number,line,opts);
   if(!tpl) return null;
-  return {line,day,number,date,tpl,duty:resolveDdSchedule(date,'DD',number,line)};
+  return {line,day,number,date,tpl,duty:resolveDdSchedule(date,'DD',number,line,opts)};
 }
 function exportDdPreviewPdf(){
   const selected=ddPreviewSelectedData();
@@ -5537,6 +5726,30 @@ function exportDdPreviewPdf(){
 }
 window.exportDdPreviewPdf=exportDdPreviewPdf;
 
+function updateShiftDdPeriodHint(){
+  const hint=$('ddPeriodHint');
+  if(!hint) return;
+  const dateStr=$('date')?.value||'';
+  const line=$('shiftLine')?.value||'red';
+  if(!dateStr){
+    hint.className='dd-period-hint hidden';
+    hint.textContent='';
+    return;
+  }
+  const ctx=getDdTablesForDate(dateStr,line);
+  if(ctx.source==='prev' && ctx.period){
+    hint.className='dd-period-hint info';
+    hint.textContent=`משתמש אוטומטית בגרסת DD קודמת (תוקף ${ctx.period.label}) המתאימה לתאריך שנבחר.`;
+  }else if(ctx.period && !ctx.inPeriod){
+    const rel=dateStr<ctx.period.start?'לפני':'אחרי';
+    hint.className='dd-period-hint warn';
+    hint.textContent=`⚠ טבלת ה־DD הזמינה תקפה ל־${ctx.period.label} (התאריך שנבחר ${rel} הטווח). כשיצא עדכון אפשר לסנכרן את החודש בלחיצה אחת.`;
+  }else{
+    hint.className='dd-period-hint hidden';
+    hint.textContent='';
+  }
+}
+
 function refreshDdPresetOptions(){
   const el=$('ddPreset'); if(!el) return;
   const current=el.value, items=allDdForDate($('date')?.value||'', $('shiftLine')?.value||'red');
@@ -5546,6 +5759,7 @@ function refreshDdPresetOptions(){
     return `<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(x.start)}–${escapeHtml(x.end)} · ${src}</option>`;
   }).join('');
   if([...el.options].some(o=>o.value===current)) el.value=current;
+  updateShiftDdPeriodHint();
 }
 function applyDdPreset(key){
   if(!key) return;
@@ -5612,6 +5826,25 @@ async function updateDdFromServer(){
     const {t,sourceVersion}=await fetchDdServerPayload();
     t.updatedAt=new Date().toISOString();
     t.sourceVersion=sourceVersion;
+
+    // Preserve previous DD table (1 rotating archive slot) when version or period changes.
+    let archivedPrev=false;
+    try{
+      const existingRaw=localStorage.getItem(KEY_DD_TABLES);
+      if(existingRaw){
+        const oldTable=normalizeDdTables(JSON.parse(existingRaw));
+        const oldVer=Number(oldTable.sourceVersion||localStorage.getItem(KEY_DD_SERVER_VERSION)||0)||0;
+        const oldPeriod=ddTablesPeriodRange(oldTable,null);
+        const newPeriod=ddTablesPeriodRange(t,null);
+        const differs=(sourceVersion>0 && oldVer>0 && sourceVersion!==oldVer)
+          || (oldPeriod?.start!==newPeriod?.start || oldPeriod?.end!==newPeriod?.end);
+        if(ddTablesHasDuties(oldTable) && differs){
+          oldTable.sourceVersion=oldVer;
+          archivedPrev=savePrevDdTables(oldTable);
+        }
+      }
+    }catch(_){}
+
     _ddTablesCache=t;
     localStorage.setItem(KEY_DD_TABLES,JSON.stringify(t));
     if(sourceVersion>0) localStorage.setItem(KEY_DD_SERVER_VERSION,String(sourceVersion));
@@ -5622,7 +5855,39 @@ async function updateDdFromServer(){
     closeDdUpdatePrompt();
 
     const rows=availableLines(t).map(x=>ddLineSummaryText(x.label,t.lines[x.key]));
-    alert(`טבלאות ה-DD נשמרו במכשיר מהשרת.${sourceVersion?`\nגרסה: ${sourceVersion}`:''}\n\n${rows.join('\n')}\n\nמשמרות קיימות לא השתנו.`);
+    const newRange=ddTablesPeriodRange(t,null);
+    const periodLine=newRange?`\nתוקף: ${newRange.label}`:'';
+    const prevNote=archivedPrev?'\nהגרסה הקודמת נשמרה אוטומטית עבור תאריכים קודמים.':'';
+
+    // Check all months covered by the new table's period (e.g. Nov & Dec for 01.11–31.12), newest first.
+    const candidateMonths=[];
+    if(newRange){
+      let cursor=newRange.start.slice(0,7);
+      const endYm=newRange.end.slice(0,7);
+      let guard=0;
+      while(cursor && cursor<=endYm && guard<12){
+        candidateMonths.push(cursor);
+        cursor=addMonthsToYm(cursor,1);
+        guard++;
+      }
+      candidateMonths.reverse();
+    }
+    const todayYm=localDateIso().slice(0,7);
+    if(!candidateMonths.includes(todayYm)) candidateMonths.push(todayYm);
+
+    let syncOfferYm='', changedCount=0;
+    for(const ym of candidateMonths){
+      const analysis=analyzeMonthlyDdSync(ym, false);
+      const cnt=analysis.items.filter(x=>x.status==='changed').length;
+      if(cnt>0){ syncOfferYm=ym; changedCount=cnt; break; }
+    }
+
+    if(changedCount>0 && syncOfferYm){
+      const openNow=confirm(`טבלאות ה-DD נשמרו במכשיר מהשרת.${sourceVersion?`\nגרסה: ${sourceVersion}`:''}${periodLine}${prevNote}\n\n${rows.join('\n')}\n\nנמצאו ${changedCount} משמרות בחודש ${monthLabelHe(syncOfferYm)} שניתן לסנכרן ל-DD החדש. לפתוח עכשיו את חלון הסנכרון?`);
+      if(openNow) openDdSyncModal(syncOfferYm);
+    }else{
+      alert(`טבלאות ה-DD נשמרו במכשיר מהשרת.${sourceVersion?`\nגרסה: ${sourceVersion}`:''}${periodLine}${prevNote}\n\n${rows.join('\n')}\n\nמשמרות קיימות לא השתנו.`);
+    }
     return true;
   }catch(e){
     alert('לא ניתן למשוך את טבלאות ה-DD מהשרת כרגע. העותק המקומי הקיים נשאר ללא שינוי.');
@@ -5694,11 +5959,243 @@ async function checkDdServerUpdate(){
 function refreshDdStatus(){
   const el=$('ddStatus'); if(!el) return;
   const t=getDdTables();
+  const prev=getPrevDdTables();
   let when='לא עודכן עדיין';
   if(t.updatedAt){ try{when=new Date(t.updatedAt).toLocaleString('he-IL');}catch(e){} }
   const listVersion=Number(localStorage.getItem(KEY_DD_SERVER_VERSION)||t.sourceVersion||0)||0;
+  const curPeriod=ddTablesPeriodRange(t,null);
   const parts=availableLines(t).map(x=>ddLineSummaryText(x.label,t.lines[x.key]));
-  el.innerHTML=`${parts.map(x=>`<div>${escapeHtml(x)}</div>`).join('')}${listVersion?`<div>גרסת שרת: ${listVersion}</div>`:''}<div>עותק מקומי: ${escapeHtml(when)}</div>`;
+  let prevHtml='';
+  if(prev){
+    const prevP=ddTablesPeriodRange(prev,null);
+    const prevVer=Number(prev.sourceVersion||0)||0;
+    prevHtml=`<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)">
+      <strong>גרסה קודמת שמורה:</strong> ${prevVer?`גרסה ${prevVer}`:'עותק קודם'}${prevP?` · תוקף ${escapeHtml(prevP.label)}`:''}
+      <button type="button" class="report-filter-clear" style="margin-inline-start:6px" onclick="clearPrevDdTables()">נקה</button>
+    </div>`;
+  }
+  el.innerHTML=`${parts.map(x=>`<div>${escapeHtml(x)}</div>`).join('')}${listVersion?`<div>גרסה נוכחית: ${listVersion}${curPeriod?` · תוקף ${escapeHtml(curPeriod.label)}`:''}</div>`:(curPeriod?`<div>תוקף נוכחי: ${escapeHtml(curPeriod.label)}</div>`:'')}<div>עותק מקומי: ${escapeHtml(when)}</div>${prevHtml}`;
+}
+
+// 2.0.1 — One-Tap Monthly DD Sync Modal (with period validation & recorded-shift protection)
+function shiftTripsPlanFingerprint(trips){
+  return (Array.isArray(trips)?trips:[])
+    .filter(t=>t && (t.source==='dd' || t.plannedStart))
+    .map(t=>`${t.plannedStart||''}|${t.plannedEnd||''}|${t.startPoint||''}|${t.endPoint||''}|${t.plannedRb||''}`)
+    .join(';;');
+}
+function analyzeMonthlyDdSync(ym, includeRecorded=false){
+  const curTables=getDdTables();
+  const opts={tablesOverride:curTables,sourceLabel:'current'};
+  const monthShifts=shifts
+    .filter(sh=>sh && !isLeaveShift(sh) && String(sh.date||'').startsWith(ym) && sh.ddType && sh.ddNumber!=='' && sh.ddNumber!==null && sh.ddNumber!==undefined)
+    .slice()
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+
+  const items=monthShifts.map(sh=>{
+    const ln=shiftLine(sh);
+    const ddCode=displayDdNumber(sh.ddType,sh.ddNumber);
+    const tpl=resolveDdTemplate(sh.date,sh.ddType,sh.ddNumber,ln,opts);
+    const duty=resolveDdSchedule(sh.date,sh.ddType,sh.ddNumber,ln,opts);
+    const period=ddItemPeriod(tpl,duty,curTables,ln);
+    const outOfPeriod=!!(period && (sh.date<period.start || sh.date>period.end));
+    const recorded=shiftHasRecordedTripData(sh);
+
+    if(!tpl){
+      return {sh,ln,ddCode,status:'missing',outOfPeriod,period,recorded,diffText:'ה־DD לא קיים בטבלה הנוכחית'};
+    }
+    const newStart=operationalToClock(tpl.start);
+    const newEnd=operationalToClock(tpl.end);
+    const newIsSplit=ddLooksLikeSplit(tpl);
+    const plan=snapshotDdPlan(sh.date,sh.ddType,sh.ddNumber,ln,opts);
+
+    const curStart=sh.start||'';
+    const curEnd=sh.dayType==='split'?(sh.splitEnd2||sh.end||''):(sh.end||'');
+    const curIsSplit=sh.dayType==='split';
+    const curFp=shiftTripsPlanFingerprint(normalizedTrips(sh));
+    const newFp=shiftTripsPlanFingerprint(plan.trips);
+
+    const timesChanged=(curStart!==newStart || curEnd!==newEnd || curIsSplit!==newIsSplit);
+    const tripsChanged=(curFp!==newFp);
+    const changed=timesChanged || tripsChanged;
+
+    if(!changed){
+      return {sh,ln,ddCode,status:'upToDate',outOfPeriod,period,recorded,tpl,plan,newStart,newEnd,newIsSplit,diffText:'כבר מעודכנת'};
+    }
+    if(recorded && !includeRecorded){
+      return {sh,ln,ddCode,status:'protected',outOfPeriod,period,recorded,tpl,plan,newStart,newEnd,newIsSplit,diffText:`שעות: ${curStart}–${curEnd} ← ${newStart}–${newEnd} (מדולג כי תועדו נסיעות בפועל)`};
+    }
+    const diffParts=[];
+    if(curStart!==newStart || curEnd!==newEnd) diffParts.push(`שעות ${curStart}–${curEnd} ← ${newStart}–${newEnd}`);
+    if(curIsSplit!==newIsSplit) diffParts.push(newIsSplit?'הפך לפיצול':'הפך למשמרת רגילה');
+    if(tripsChanged) diffParts.push(`סיבובים (${plan.trips.length})`);
+    return {sh,ln,ddCode,status:'changed',outOfPeriod,period,recorded,tpl,plan,newStart,newEnd,newIsSplit,diffText:diffParts.join(' · ')};
+  });
+
+  const tablePeriod=ddTablesPeriodRange(curTables,null);
+  const tableVersion=Number(localStorage.getItem(KEY_DD_SERVER_VERSION)||curTables.sourceVersion||0)||0;
+  return {ym,items,tablePeriod,tableVersion};
+}
+
+function renderDdSyncPreview(){
+  const ym=$('ddSyncMonth')?.value || localDateIso().slice(0,7);
+  const includeRecorded=!!$('ddSyncIncludeRecorded')?.checked;
+  const {items,tablePeriod,tableVersion}=analyzeMonthlyDdSync(ym,includeRecorded);
+  const banner=$('ddSyncPeriodBanner');
+  const summaryEl=$('ddSyncSummary');
+  const listEl=$('ddSyncList');
+  const applyBtn=$('applyDdSyncBtn');
+
+  const changed=items.filter(x=>x.status==='changed');
+  const protectedList=items.filter(x=>x.status==='protected');
+  const missing=items.filter(x=>x.status==='missing');
+  const upToDate=items.filter(x=>x.status==='upToDate');
+  const outItems=items.filter(x=>x.outOfPeriod);
+
+  if(banner){
+    if(outItems.length && tablePeriod){
+      banner.className='dd-sync-banner warn';
+      banner.textContent=`⚠ התראת תוקף: טבלת ה־DD הזמינה${tableVersion?` (גרסה ${tableVersion})`:''} תקפה מ־${tablePeriod.startHe} עד ${tablePeriod.endHe}. ${outItems.length} משמרות בחודש זה הן מחוץ לטווח התוקף.`;
+    }else if(tablePeriod){
+      banner.className='dd-sync-banner info';
+      banner.textContent=`✓ טבלת ה־DD הנוכחית${tableVersion?` (גרסה ${tableVersion})`:''} תקפה ל־${tablePeriod.label}.`;
+    }else{
+      banner.className='dd-sync-banner hidden';
+      banner.textContent='';
+    }
+  }
+
+  if(summaryEl){
+    if(!items.length){
+      summaryEl.textContent=`אין משמרות עם DD/DDR בחודש ${monthLabelHe(ym)}.`;
+    }else{
+      const parts=[
+        `נמצאו ${items.length} משמרות עם DD`,
+        `${changed.length} לעדכון`,
+        upToDate.length?`${upToDate.length} כבר מעודכנות`:'',
+        protectedList.length?`${protectedList.length} מוגנות (מתועדות)`:'',
+        missing.length?`${missing.length} לא נמצאו`:''
+      ].filter(Boolean);
+      summaryEl.textContent=parts.join(' · ');
+    }
+  }
+
+  if(listEl){
+    if(!items.length){
+      listEl.innerHTML='';
+    }else{
+      const tagMap={
+        changed:['changed','יתעדכן'],
+        upToDate:['ok','מעודכן'],
+        protected:['protected','מוגן (מתועד)'],
+        missing:['missing','לא קיים בטבלה']
+      };
+      listEl.innerHTML=items.map(it=>{
+        const [cls,lbl]=tagMap[it.status]||['ok',''];
+        const periodWarn=it.outOfPeriod && it.period
+          ? `<span class="dd-sync-tag warn">מחוץ לתוקף (${escapeHtml(it.period.startHe)}–${escapeHtml(it.period.endHe)})</span>`
+          : '';
+        return `<div class="dd-sync-item">
+          <div class="dd-sync-item-head">
+            <strong>${escapeHtml(formatDateHe(it.sh.date))} · ${escapeHtml(it.ddCode)} (${escapeHtml(lineLabel(it.ln))})</strong>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              ${periodWarn}
+              <span class="dd-sync-tag ${cls}">${lbl}</span>
+            </div>
+          </div>
+          <div class="dd-sync-diff">${escapeHtml(it.diffText)}</div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  if(applyBtn){
+    applyBtn.disabled=changed.length===0;
+    applyBtn.textContent=changed.length
+      ? `עדכן ${changed.length} ${changed.length===1?'משמרת':'משמרות'}`
+      : 'אין משמרות שדורשות עדכון';
+  }
+}
+
+function openDdSyncModal(preferredYm=''){
+  const modal=$('ddSyncModal');
+  if(!modal) return;
+  const ym=preferredYm || $('shiftMonthFilter')?.value || localDateIso().slice(0,7);
+  if($('ddSyncMonth')) $('ddSyncMonth').value=ym;
+  if($('ddSyncIncludeRecorded')) $('ddSyncIncludeRecorded').checked=false;
+  renderDdSyncPreview();
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden','false');
+  document.body.classList.add('modal-open');
+}
+function closeDdSyncModal(){
+  const modal=$('ddSyncModal');
+  if(!modal) return;
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden','true');
+  document.body.classList.remove('modal-open');
+}
+function applyMonthlyDdSync(){
+  const ym=$('ddSyncMonth')?.value || localDateIso().slice(0,7);
+  const includeRecorded=!!$('ddSyncIncludeRecorded')?.checked;
+  const {items,tablePeriod}=analyzeMonthlyDdSync(ym,includeRecorded);
+  const targets=items.filter(x=>x.status==='changed');
+  if(!targets.length){ alert('אין משמרות לעדכון בחודש שנבחר.'); return; }
+
+  const outTargets=targets.filter(x=>x.outOfPeriod);
+  if(outTargets.length){
+    const p=outTargets[0].period || tablePeriod;
+    const sample=outTargets[0].sh;
+    const beforeAfter=p && sample.date<p.start ? 'לפני תאריך ההתחלה' : 'אחרי תאריך הסיום';
+    const msg=`⚠️ התראת תאריך תוקף DD\n\nה־DD הזמין בשרת תקף מתאריך ${p?p.startHe:'—'} עד ${p?p.endHe:'—'}, אך ${outTargets.length} ${outTargets.length===1?'משמרת היא':'משמרות הן'} ${beforeAfter} (למשל ${formatDateHe(sample.date)}).\n\nהאם אתה בטוח שברצונך לעדכן בכל זאת?`;
+    if(!confirm(msg)) return;
+  }
+
+  const recordedTargets=targets.filter(x=>x.recorded);
+  if(recordedTargets.length){
+    if(!confirm(`⚠️ שים לב: ${recordedTargets.length} משמרות כוללות כבר נסיעות מתועדות בפועל (RB / רכבת / שעות). העדכון יחליף את רשימת הסיבובים שלהן (דוחות ואישורים יישמרו).\n\nלהמשיך?`)) return;
+  }
+
+  const changedIds=[];
+  targets.forEach(it=>{
+    const sh=it.sh;
+    sh.start=it.newStart;
+    sh.end=it.newEnd;
+    if(it.newIsSplit){
+      sh.dayType='split';
+      sh.splitEnd1='';
+      sh.splitStart2='';
+      sh.splitEnd2='';
+      sh.splitDidNotReturn=false;
+    }else if(sh.dayType==='split'){
+      sh.dayType='auto';
+      sh.splitEnd1='';
+      sh.splitStart2='';
+      sh.splitEnd2='';
+      sh.splitDidNotReturn=false;
+    }
+    sh.trips=it.plan.trips;
+    sh.plannedEvents=it.plan.plannedEvents;
+    sh.ddPlanSnapshot=it.plan.ddPlanSnapshot;
+    if(Array.isArray(sh.reports) && sh.reports.length){
+      sh.reports=reportsWithoutOldTripLinks(sh.reports);
+    }
+    sh.icsSeq=Number(sh.icsSeq||0)+1;
+    changedIds.push(sh.id);
+  });
+
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  changedIds.forEach(shiftId=>{
+    window.dispatchEvent(new CustomEvent('salary-shift-changed',{
+      detail:{action:'upsert',shiftId}
+    }));
+  });
+  closeDdSyncModal();
+  renderShifts();
+  renderSummary();
+  renderTodayDashboard();
+  if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+  alert(`עודכנו בהצלחה ${changedIds.length} ${changedIds.length===1?'משמרת':'משמרות'} בחודש ${monthLabelHe(ym)}.`);
 }
 function openDdEditor(){
   populateLineSelects();
@@ -6002,6 +6499,27 @@ $('ddPreviewBackdrop')?.addEventListener('click',closeDdPreview);
 $('ddPreviewLine')?.addEventListener('change',refreshDdPreviewOptions);
 $('ddPreviewDay')?.addEventListener('change',refreshDdPreviewOptions);
 $('ddPreviewSelect')?.addEventListener('change',renderDdPreview);
+document.querySelectorAll('[data-dd-preview-src]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    ddPreviewSource=btn.dataset.ddPreviewSrc==='prev'?'prev':'current';
+    const t=ddPreviewTables();
+    const lineEl=$('ddPreviewLine');
+    if(lineEl){
+      const curLine=lineEl.value;
+      const lines=availableLines(t);
+      lineEl.innerHTML=lines.map(x=>`<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}</option>`).join('');
+      lineEl.value=lines.some(x=>x.key===curLine)?curLine:defaultLineKey(t);
+    }
+    refreshDdPreviewOptions();
+  });
+});
+$('openDdSyncBtn')?.addEventListener('click',()=>openDdSyncModal($('shiftMonthFilter')?.value||''));
+$('openDdSyncFromSettings')?.addEventListener('click',()=>openDdSyncModal($('shiftMonthFilter')?.value||''));
+$('closeDdSync')?.addEventListener('click',closeDdSyncModal);
+$('ddSyncBackdrop')?.addEventListener('click',closeDdSyncModal);
+$('ddSyncMonth')?.addEventListener('change',renderDdSyncPreview);
+$('ddSyncIncludeRecorded')?.addEventListener('change',renderDdSyncPreview);
+$('applyDdSyncBtn')?.addEventListener('click',applyMonthlyDdSync);
 $('exportDdPreviewPdfBtn')?.addEventListener('click',exportDdPreviewPdf);
 $('editLocalDd').onclick=openDdEditor;
 $('closeDdEditor').onclick=closeDdEditor;
@@ -6532,6 +7050,7 @@ $('shiftModalBackdrop').onclick=closeShiftModal;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!$('ddUpdateModal').classList.contains('hidden')) closeDdUpdatePrompt();
+    if($('ddSyncModal') && !$('ddSyncModal').classList.contains('hidden')) closeDdSyncModal();
     else if(!$('ddEditorModal').classList.contains('hidden')) closeDdEditor();
     else if($('bulkEditModal') && !$('bulkEditModal').classList.contains('hidden')) closeBulkEditModal();
     else if(!$('monthlyEntryModal').classList.contains('hidden')) closeMonthlyEntry();
@@ -7097,7 +7616,9 @@ function applyBackupPayload(payload){
   if(payload.data.ddTables!==undefined){
     const normalizedDd=normalizeDdTables(payload.data.ddTables);
     _ddTablesCache=normalizedDd;
+    _ddTablesPrevCache=null;
     localStorage.setItem(KEY_DD_TABLES,JSON.stringify(normalizedDd));
+    try{ localStorage.removeItem(KEY_DD_TABLES_PREV); }catch(_){}
   }
   if(Array.isArray(payload.data.personalEvents)){
     localStorage.setItem(PERSONAL_EVENTS_KEY,JSON.stringify(payload.data.personalEvents));
@@ -7239,7 +7760,7 @@ $('clearBtn').onclick=()=>{
       KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
       PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
       APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
-      KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
+      KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
     ].forEach(k=>localStorage.removeItem(k));
     clearAppUnlockSession();
     location.reload();

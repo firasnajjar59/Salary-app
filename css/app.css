@@ -5280,6 +5280,160 @@ html[data-theme=dark] .wa-copy-btn{
   color:#86efac;
 }
 
+/* 2.0.1 — Dual-Period DD Store & Monthly DD Sync Modal */
+.bulk-open-row-tools{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin-top:8px;
+}
+.bulk-open-row-tools button{
+  width:100%;
+  white-space:nowrap;
+  font-size:var(--fs-label);
+}
+.dd-period-hint{
+  margin-top:6px;
+  padding:7px 10px;
+  border-radius:11px;
+  font-size:var(--fs-label);
+  font-weight:750;
+  line-height:1.4;
+}
+.dd-period-hint.hidden{display:none!important}
+.dd-period-hint.info{
+  background:var(--accent-soft);
+  color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--app-accent) 24%,transparent);
+}
+.dd-period-hint.warn{
+  background:#fef3c7;
+  color:#92400e;
+  border:1px solid #fde68a;
+}
+.dd-preview-source-bar{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+  padding:4px;
+  border-radius:14px;
+  background:color-mix(in srgb,var(--surface) 60%,var(--card));
+  border:1px solid var(--line);
+  margin-bottom:10px;
+}
+.dd-preview-source-bar.hidden{display:none!important}
+.dd-preview-src-btn{
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  font-size:var(--fs-label);
+  font-weight:800;
+  padding:6px 8px;
+  border-radius:10px;
+  cursor:pointer;
+  line-height:1.25;
+}
+.dd-preview-src-btn.active{
+  background:var(--app-accent);
+  color:#fff;
+}
+.dd-preview-period-pill{
+  font-size:11px;
+  font-weight:750;
+  padding:3px 9px;
+  border-radius:999px;
+  background:color-mix(in srgb,var(--surface) 75%,var(--card));
+  color:var(--muted);
+  border:1px solid var(--line);
+}
+.dd-sync-banner{
+  padding:10px 12px;
+  border-radius:14px;
+  font-size:var(--fs-label);
+  font-weight:750;
+  line-height:1.45;
+  margin-bottom:10px;
+}
+.dd-sync-banner.hidden{display:none!important}
+.dd-sync-banner.info{
+  background:var(--accent-soft);
+  color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--app-accent) 25%,transparent);
+}
+.dd-sync-banner.warn{
+  background:#fef3c7;
+  color:#92400e;
+  border:1px solid #fde68a;
+}
+.dd-sync-list{
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  max-height:42vh;
+  overflow:auto;
+  margin-top:8px;
+}
+.dd-sync-item{
+  padding:9px 11px;
+  border-radius:13px;
+  background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent);
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  font-size:var(--fs-label);
+}
+.dd-sync-item-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.dd-sync-item-head strong{
+  font-size:var(--fs-value);
+  color:var(--text);
+}
+.dd-sync-tag{
+  font-size:10.5px;
+  font-weight:850;
+  padding:2px 8px;
+  border-radius:999px;
+}
+.dd-sync-tag.changed{background:#dbeafe;color:#1d4ed8}
+.dd-sync-tag.ok{background:#e8f7ef;color:#166534}
+.dd-sync-tag.warn{background:#fef3c7;color:#92400e}
+.dd-sync-tag.protected{background:#f3e8ff;color:#6b21a8}
+.dd-sync-tag.missing{background:#fee2e2;color:#991b1b}
+.dd-sync-diff{
+  color:var(--muted);
+  font-weight:700;
+}
+
+html[data-theme=dark] .dd-period-hint.warn,
+html[data-theme=dark] .dd-sync-banner.warn,
+html[data-theme=dark] .dd-sync-tag.warn{
+  background:#473514;
+  border-color:#6b4e1e;
+  color:#fde68a;
+}
+html[data-theme=dark] .dd-preview-source-bar{
+  background:#232129;
+  border-color:#3b3844;
+}
+html[data-theme=dark] .dd-sync-item{
+  background:#1f1d24;
+  border-color:#393642;
+}
+html[data-theme=dark] .dd-sync-tag.changed{background:#1e3a5f;color:#93c5fd}
+html[data-theme=dark] .dd-sync-tag.ok{background:#173d27;color:#86efac}
+html[data-theme=dark] .dd-sync-tag.protected{background:#3b1d5a;color:#d8b4fe}
+html[data-theme=dark] .dd-sync-tag.missing{background:#4c1d24;color:#fca5a5}
+#ddSyncModal button:disabled{opacity:.5;cursor:not-allowed}
+
+
 
 
 
