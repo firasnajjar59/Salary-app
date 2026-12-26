@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=108g">
+  <link rel="stylesheet" href="./css/app.css?v=108h">
 </head>
 <body>
 <header>
@@ -201,21 +201,51 @@
           <label>סינון משמרות</label>
           <select id="shiftSpecialFilter">
             <option value="all">כל המשמרות</option>
-            <option value="sick">יום מחלה</option>
-            <option value="vacation">יום חופש</option>
+            <option value="specialExtras">תוספות מיוחדות</option>
+            <option value="location">מיקום התחלה / סיום</option>
             <option value="hasReport">דוח נהג</option>
             <option value="hasApproval">אישור / שינוי</option>
             <option value="hasWarning">חריגות זמנים</option>
             <option value="friday">שישי</option>
             <option value="saturday">שבת</option>
-            <option value="half">חצי סיבוב</option>
-            <option value="full">סיבוב מלא</option>
-            <option value="nightAny">קווי לילה</option>
-            <option value="to2">קו לילה עד 02:00</option>
-            <option value="to3">קו לילה עד 03:00</option>
-            <option value="over3">קו לילה מעל 03:00</option>
-            <option value="none">ללא תוספת מיוחדת</option>
+            <option value="sick">יום מחלה</option>
+            <option value="vacation">יום חופש</option>
           </select>
+        </div>
+      </div>
+      <div id="shiftSpecialExtrasFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <span>תוספות מיוחדות להצגה <small id="shiftSpecialExtrasCount">(כל התוספות)</small></span>
+          <button type="button" id="clearSpecialExtrasFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div id="shiftSpecialExtrasChips" class="report-filter-chips"></div>
+      </div>
+      <div id="shiftLocationFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <span>סינון לפי מיקום <small id="shiftLocationFilterCount">(הכול)</small></span>
+          <button type="button" id="clearLocationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div class="loc-filter-stack">
+          <div class="loc-filter-card" data-loc-box="start">
+            <div class="loc-filter-card-head">
+              <strong>מיקום התחלה</strong>
+              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום התחלה">
+                <button type="button" class="loc-mode-btn active" data-loc-side="start" data-loc-mode="include">בדיוק המסומן</button>
+                <button type="button" class="loc-mode-btn" data-loc-side="start" data-loc-mode="exclude">לא המסומן</button>
+              </div>
+            </div>
+            <div id="shiftStartLocChips" class="report-filter-chips"></div>
+          </div>
+          <div class="loc-filter-card" data-loc-box="end">
+            <div class="loc-filter-card-head">
+              <strong>מיקום סיום</strong>
+              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום סיום">
+                <button type="button" class="loc-mode-btn active" data-loc-side="end" data-loc-mode="include">בדיוק המסומן</button>
+                <button type="button" class="loc-mode-btn" data-loc-side="end" data-loc-mode="exclude">לא המסומן</button>
+              </div>
+            </div>
+            <div id="shiftEndLocChips" class="report-filter-chips"></div>
+          </div>
         </div>
       </div>
       <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
@@ -1298,7 +1328,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=108g"></script>
+<script src="./js/app.js?v=108h"></script>
 
 
 <script type="module" src="./js/push.js"></script>

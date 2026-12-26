@@ -2350,6 +2350,155 @@ function renderShiftReportTypeFilter(){
   });
 }
 
+const SPECIAL_EXTRA_FILTER_OPTIONS=[
+  {key:'half',label:'חצי סיבוב'},
+  {key:'full',label:'סיבוב מלא'},
+  {key:'to2',label:'קו לילה עד 02:00'},
+  {key:'to3',label:'קו לילה עד 03:00'},
+  {key:'over3',label:'קו לילה מעל 03:00'},
+  {key:'bonus',label:'תוספת ידנית'},
+  {key:'none',label:'ללא תוספת מיוחדת'}
+];
+const selectedSpecialExtraFilters=new Set();
+
+function renderShiftSpecialExtrasFilter(){
+  const box=$('shiftSpecialExtrasFilterBox');
+  const chipsEl=$('shiftSpecialExtrasChips');
+  const countEl=$('shiftSpecialExtrasCount');
+  const clearBtn=$('clearSpecialExtrasFilter');
+  if(!box || !chipsEl) return;
+
+  const isMode=$('shiftSpecialFilter')?.value==='specialExtras';
+  box.classList.toggle('hidden',!isMode);
+  if(!isMode) return;
+
+  if(countEl){
+    countEl.textContent=selectedSpecialExtraFilters.size
+      ? `(${selectedSpecialExtraFilters.size} נבחרו)`
+      : '(כל התוספות)';
+  }
+  if(clearBtn){
+    clearBtn.classList.toggle('hidden',selectedSpecialExtraFilters.size===0);
+  }
+
+  chipsEl.innerHTML=SPECIAL_EXTRA_FILTER_OPTIONS.map(opt=>{
+    const active=selectedSpecialExtraFilters.has(opt.key);
+    return `<button type="button" class="report-filter-chip${active?' selected':''}" data-extra-filter-key="${escapeHtml(opt.key)}" aria-pressed="${active?'true':'false'}">${active?'<span class="chip-check" aria-hidden="true">✓</span>':''}<span>${escapeHtml(opt.label)}</span></button>`;
+  }).join('');
+
+  chipsEl.querySelectorAll('[data-extra-filter-key]').forEach(btn=>{
+    btn.onclick=()=>{
+      const key=btn.dataset.extraFilterKey;
+      if(!key) return;
+      if(selectedSpecialExtraFilters.has(key)) selectedSpecialExtraFilters.delete(key);
+      else selectedSpecialExtraFilters.add(key);
+      renderShifts();
+    };
+  });
+}
+
+const selectedStartLocFilters=new Set();
+const selectedEndLocFilters=new Set();
+let startLocFilterMode='include';
+let endLocFilterMode='include';
+
+function normalizeLocationKey(value){
+  return String(value||'').trim().replace(/\s+/g,' ');
+}
+
+function availableShiftFilterLocations(){
+  const map=new Map();
+  const add=raw=>{
+    const label=normalizeLocationKey(raw);
+    if(!label) return;
+    const key=label.toLowerCase();
+    if(!map.has(key)) map.set(key,{key,label});
+  };
+  const month=$('shiftMonthFilter')?.value||'';
+  const monthShifts=month?shifts.filter(s=>s.date&&s.date.startsWith(month)):shifts;
+  monthShifts.forEach(sh=>{
+    if(isLeaveShift(sh)) return;
+    const r=shiftRouteEndpoints(sh);
+    add(r.start);
+    add(r.end);
+  });
+  shifts.forEach(sh=>{
+    if(isLeaveShift(sh)) return;
+    const r=shiftRouteEndpoints(sh);
+    add(r.start);
+    add(r.end);
+  });
+  Object.values(getSettings().lines||{}).forEach(ln=>{
+    (Array.isArray(ln?.points)?ln.points:[]).forEach(add);
+  });
+  return [...map.values()].sort((a,b)=>a.label.localeCompare(b.label,'he'));
+}
+
+function renderShiftLocationFilter(){
+  const box=$('shiftLocationFilterBox');
+  const startEl=$('shiftStartLocChips');
+  const endEl=$('shiftEndLocChips');
+  const countEl=$('shiftLocationFilterCount');
+  const clearBtn=$('clearLocationFilter');
+  if(!box || !startEl || !endEl) return;
+
+  const isMode=$('shiftSpecialFilter')?.value==='location';
+  box.classList.toggle('hidden',!isMode);
+  if(!isMode) return;
+
+  const locs=availableShiftFilterLocations();
+  const validKeys=new Set(locs.map(x=>x.key));
+  [...selectedStartLocFilters].forEach(k=>{ if(!validKeys.has(k)) selectedStartLocFilters.delete(k); });
+  [...selectedEndLocFilters].forEach(k=>{ if(!validKeys.has(k)) selectedEndLocFilters.delete(k); });
+
+  const totalSel=selectedStartLocFilters.size+selectedEndLocFilters.size;
+  if(countEl){
+    countEl.textContent=totalSel ? `(${totalSel} נבחרו)` : '(הכול)';
+  }
+  if(clearBtn){
+    clearBtn.classList.toggle('hidden',totalSel===0);
+  }
+
+  box.querySelectorAll('[data-loc-side]').forEach(btn=>{
+    const side=btn.dataset.locSide;
+    const mode=btn.dataset.locMode;
+    const current=side==='start'?startLocFilterMode:endLocFilterMode;
+    btn.classList.toggle('active',mode===current);
+    btn.setAttribute('aria-pressed',mode===current?'true':'false');
+    btn.onclick=()=>{
+      if(side==='start') startLocFilterMode=mode;
+      else endLocFilterMode=mode;
+      renderShifts();
+    };
+  });
+
+  const renderSide=(el,set,mode,side)=>{
+    if(!locs.length){
+      el.innerHTML=`<span class="note" style="margin:0">אין עדיין מיקומי התחלה/סיום במשמרות.</span>`;
+      return;
+    }
+    const isExcl=mode==='exclude';
+    el.innerHTML=locs.map(loc=>{
+      const active=set.has(loc.key);
+      const cls=`report-filter-chip${active?' selected':''}${active&&isExcl?' exclude-mode':''}`;
+      const icon=active?(isExcl?'✕':'✓'):'';
+      return `<button type="button" class="${cls}" data-loc-chip-side="${side}" data-loc-chip-key="${escapeHtml(loc.key)}" aria-pressed="${active?'true':'false'}">${icon?`<span class="chip-check" aria-hidden="true">${icon}</span>`:''}<span>${escapeHtml(loc.label)}</span></button>`;
+    }).join('');
+    el.querySelectorAll('[data-loc-chip-key]').forEach(btn=>{
+      btn.onclick=()=>{
+        const key=btn.dataset.locChipKey;
+        if(!key) return;
+        if(set.has(key)) set.delete(key);
+        else set.add(key);
+        renderShifts();
+      };
+    });
+  };
+
+  renderSide(startEl,selectedStartLocFilters,startLocFilterMode,'start');
+  renderSide(endEl,selectedEndLocFilters,endLocFilterMode,'end');
+}
+
 function shiftMatchesSpecialFilter(sh, filter){
   if(!filter || filter==='all') return true;
   if(filter==='sick') return sh.dayType==='sick';
@@ -2374,6 +2523,48 @@ function shiftMatchesSpecialFilter(sh, filter){
     if(sh.nightLine2) night='to2';
     else if(sh.nightLine3) night='to3';
     else night='none';
+  }
+  const hasBonus=Number(sh.bonus||0)>0;
+
+  if(filter==='specialExtras'){
+    if(selectedSpecialExtraFilters.size===0){
+      return extra!=='none' || night!=='none' || hasBonus;
+    }
+    for(const key of selectedSpecialExtraFilters){
+      if(key==='half' && extra==='half') return true;
+      if(key==='full' && extra==='full') return true;
+      if(key==='to2' && night==='to2') return true;
+      if(key==='to3' && night==='to3') return true;
+      if(key==='over3' && night==='over3') return true;
+      if(key==='bonus' && hasBonus) return true;
+      if(key==='none' && extra==='none' && night==='none' && !hasBonus) return true;
+    }
+    return false;
+  }
+
+  if(filter==='location'){
+    const hasStart=selectedStartLocFilters.size>0;
+    const hasEnd=selectedEndLocFilters.size>0;
+    if(!hasStart && !hasEnd) return true;
+    if(isLeaveShift(sh)) return false;
+    const route=shiftRouteEndpoints(sh);
+    const startKey=normalizeLocationKey(route.start).toLowerCase();
+    const endKey=normalizeLocationKey(route.end).toLowerCase();
+    if(hasStart){
+      if(startLocFilterMode==='include'){
+        if(!startKey || !selectedStartLocFilters.has(startKey)) return false;
+      }else{
+        if(startKey && selectedStartLocFilters.has(startKey)) return false;
+      }
+    }
+    if(hasEnd){
+      if(endLocFilterMode==='include'){
+        if(!endKey || !selectedEndLocFilters.has(endKey)) return false;
+      }else{
+        if(endKey && selectedEndLocFilters.has(endKey)) return false;
+      }
+    }
+    return true;
   }
 
   const dayType = determineDayType(sh.date, sh.dayType);
@@ -2477,6 +2668,8 @@ function toggleShiftSortOrder(){
 function renderShifts(){
   updateShiftSortUi();
   renderShiftReportTypeFilter();
+  renderShiftSpecialExtrasFilter();
+  renderShiftLocationFilter();
   const dir=shiftSortOrder==='asc'?1:-1;
   const filtered=getFilteredShifts().slice().sort((a,b)=>{
     const byDate=String(a.date||'').localeCompare(String(b.date||''));
@@ -6372,6 +6565,17 @@ $('shiftSpecialFilter').addEventListener('change',renderShifts);
 $('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();
+  renderShifts();
+});
+$('clearSpecialExtrasFilter')?.addEventListener('click',()=>{
+  selectedSpecialExtraFilters.clear();
+  renderShifts();
+});
+$('clearLocationFilter')?.addEventListener('click',()=>{
+  selectedStartLocFilters.clear();
+  selectedEndLocFilters.clear();
+  startLocFilterMode='include';
+  endLocFilterMode='include';
   renderShifts();
 });
 $('payslipMonth').value=currentMonth;

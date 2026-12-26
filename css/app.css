@@ -3967,6 +3967,82 @@ html[data-theme=dark] .shift-validation-banner{
   color:#fecaca!important;
 }
 
+/* 1.8.8 — Advanced Special Extras & Start/End Location Filter Cards */
+.loc-filter-stack{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.loc-filter-card{
+  padding:10px 11px;
+  border-radius:14px;
+  background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent);
+}
+.loc-filter-card-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:9px;
+}
+.loc-filter-card-head strong{
+  font-size:var(--fs-value);
+  font-weight:850;
+  color:var(--text);
+}
+.loc-mode-toggle{
+  display:inline-flex;
+  align-items:center;
+  padding:2px;
+  border-radius:999px;
+  background:color-mix(in srgb,var(--surface) 65%,var(--card));
+  border:1px solid color-mix(in srgb,var(--line) 75%,transparent);
+  gap:2px;
+}
+.loc-mode-btn{
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  font-size:var(--fs-label);
+  font-weight:750;
+  padding:4px 9px;
+  border-radius:999px;
+  min-height:28px;
+  cursor:pointer;
+  transition:background .12s ease,color .12s ease;
+}
+.loc-mode-btn.active[data-loc-mode="include"]{
+  background:var(--app-accent);
+  color:#fff;
+}
+.loc-mode-btn.active[data-loc-mode="exclude"]{
+  background:#dc2626;
+  color:#fff;
+}
+.report-filter-chip.selected.exclude-mode{
+  background:#dc2626;
+  border-color:#dc2626;
+  color:#fff;
+}
+html[data-theme=dark] .loc-filter-card{
+  background:#242328;
+  border-color:#3d3a46;
+}
+html[data-theme=dark] .loc-mode-toggle{
+  background:#2d2b33;
+  border-color:#49454f;
+}
+html[data-theme=dark] .report-filter-chip.selected.exclude-mode{
+  background:#b91c1c;
+  border-color:#b91c1c;
+  color:#fff;
+}
+
+
 
 
 
