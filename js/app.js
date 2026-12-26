@@ -5052,7 +5052,382 @@ populateLineSelects();
 refreshDdStatus();
 refreshDdPresetOptions();
 
+function selectedShiftsChrono(){
+  return shifts
+    .filter(sh=>selectedShiftIds.has(sh.id))
+    .slice()
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')) || String(a.start||'').localeCompare(String(b.start||'')));
+}
+
+function finishBulkShiftMutation(changedIds=[]){
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  changedIds.forEach(shiftId=>{
+    window.dispatchEvent(new CustomEvent('salary-shift-changed',{detail:{action:'update',shiftId}}));
+  });
+  selectedShiftIds.clear();
+  closeBulkEditModal();
+  renderShifts();
+  renderSummary();
+  renderTodayDashboard();
+  if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+}
+
+function bulkEditDdOptionsHtml(date, line, currentKey=''){
+  const items=allDdForDate(date,line);
+  const seen=new Set();
+  let html=`<option value="">ללא DD (ידני)</option>`;
+  items.forEach(item=>{
+    const key=ddKey(item.type,item.number);
+    seen.add(key);
+    html+=`<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(item.start)}–${escapeHtml(item.end)}</option>`;
+  });
+  if(currentKey && !seen.has(currentKey)){
+    html+=`<option value="${escapeHtml(currentKey)}">${escapeHtml(currentKey)} (נוכחי)</option>`;
+  }
+  return html;
+}
+
+function setBulkEditTab(tabName){
+  const activeTab=tabName==='applyAll'?'applyAll':'perShift';
+  document.querySelectorAll('[data-bulk-tab]').forEach(btn=>{
+    const isAct=btn.dataset.bulkTab===activeTab;
+    btn.classList.toggle('active',isAct);
+    btn.setAttribute('aria-selected',isAct?'true':'false');
+  });
+  $('bulkEditPanePerShift')?.classList.toggle('hidden',activeTab!=='perShift');
+  $('bulkEditPaneApplyAll')?.classList.toggle('hidden',activeTab!=='applyAll');
+}
+
+function renderBulkEditPerShift(){
+  const list=$('bulkEditList');
+  if(!list) return;
+  const items=selectedShiftsChrono();
+  const lines=availableLines();
+  const lineOptsHtml=lines.map(x=>`<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}</option>`).join('');
+
+  list.innerHTML=items.map((sh,idx)=>{
+    const isLeave=isLeaveShift(sh);
+    const curLine=shiftLine(sh);
+    const curDd=(!isLeave && sh.ddType && sh.ddNumber!=='')?ddKey(sh.ddType,sh.ddNumber):'';
+    const tag=isLeave
+      ? `${leaveTypeLabel(sh.dayType)} · ${Number(sh.leavePayPct??(sh.dayType==='vacation'?100:0))}%`
+      : (curDd ? `${curDd} · ${lineLabel(curLine)}` : `משמרת ${idx+1}`);
+
+    if(isLeave){
+      const pct=sh.leavePayPct!==undefined && sh.leavePayPct!==null && sh.leavePayPct!=='' ? Number(sh.leavePayPct) : (sh.dayType==='vacation'?100:0);
+      return `<div class="bulk-edit-card" data-be-id="${escapeHtml(sh.id)}" data-be-leave="1">
+        <div class="bulk-edit-card-head">
+          <span class="bulk-edit-card-tag">${escapeHtml(tag)}</span>
+          <span class="small muted">${escapeHtml(dayNameHe(sh.date))}</span>
+        </div>
+        <div class="bulk-edit-row-2">
+          <div class="bulk-edit-field">
+            <label>תאריך</label>
+            <input type="date" class="be-date" value="${escapeHtml(sh.date||'')}">
+          </div>
+          <div class="bulk-edit-field">
+            <label>סוג יום</label>
+            <select class="be-leave-type">
+              <option value="sick" ${sh.dayType==='sick'?'selected':''}>יום מחלה</option>
+              <option value="vacation" ${sh.dayType==='vacation'?'selected':''}>יום חופש</option>
+            </select>
+          </div>
+        </div>
+        <div class="bulk-edit-field">
+          <label>אחוז תשלום %</label>
+          <input type="number" class="be-leave-pct" min="0" max="200" step="1" value="${escapeHtml(String(pct))}">
+        </div>
+      </div>`;
+    }
+
+    return `<div class="bulk-edit-card" data-be-id="${escapeHtml(sh.id)}" data-be-orig-dd="${escapeHtml(curDd)}" data-be-orig-line="${escapeHtml(curLine)}" data-be-orig-date="${escapeHtml(sh.date||'')}">
+      <div class="bulk-edit-card-head">
+        <span class="bulk-edit-card-tag">${escapeHtml(tag)}</span>
+        <span class="small muted be-dow">${escapeHtml(dayNameHe(sh.date))}</span>
+      </div>
+      <div class="bulk-edit-field">
+        <label>תאריך</label>
+        <input type="date" class="be-date" value="${escapeHtml(sh.date||'')}">
+      </div>
+      <div class="bulk-edit-row-line-dd">
+        <div class="bulk-edit-field">
+          <label>קו</label>
+          <select class="be-line">${lineOptsHtml}</select>
+        </div>
+        <div class="bulk-edit-field">
+          <label>DD / DDR</label>
+          <select class="be-dd">${bulkEditDdOptionsHtml(sh.date,curLine,curDd)}</select>
+        </div>
+      </div>
+      <div class="bulk-edit-row-2">
+        <div class="bulk-edit-field">
+          <label>התחלה</label>
+          <input type="time" class="be-start" value="${escapeHtml(sh.start||'')}">
+        </div>
+        <div class="bulk-edit-field">
+          <label>סיום</label>
+          <input type="time" class="be-end" value="${escapeHtml(sh.end||'')}">
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('.bulk-edit-card').forEach(card=>{
+    if(card.dataset.beLeave==='1') return;
+    const lineSel=card.querySelector('.be-line');
+    const ddSel=card.querySelector('.be-dd');
+    const dateInp=card.querySelector('.be-date');
+    const startInp=card.querySelector('.be-start');
+    const endInp=card.querySelector('.be-end');
+    const dowEl=card.querySelector('.be-dow');
+    const origLine=card.dataset.beOrigLine||defaultLineKey();
+    const origDd=card.dataset.beOrigDd||'';
+    if(lineSel) lineSel.value=lines.some(x=>x.key===origLine)?origLine:(lines[0]?.key||'red');
+    if(ddSel) ddSel.value=origDd;
+
+    const refreshDdList=()=>{
+      const dt=dateInp?.value||card.dataset.beOrigDate||'';
+      const ln=lineSel?.value||defaultLineKey();
+      const prev=ddSel?.value||'';
+      if(dowEl && dt) dowEl.textContent=dayNameHe(dt);
+      if(ddSel){
+        ddSel.innerHTML=bulkEditDdOptionsHtml(dt,ln,'');
+        ddSel.value=[...ddSel.options].some(o=>o.value===prev)?prev:'';
+      }
+    };
+    dateInp?.addEventListener('change',refreshDdList);
+    lineSel?.addEventListener('change',refreshDdList);
+    ddSel?.addEventListener('change',()=>{
+      const key=ddSel.value||'';
+      if(!key) return;
+      const m=/^(DDR|DD)(.+)$/i.exec(key);
+      if(!m) return;
+      const dt=dateInp?.value||card.dataset.beOrigDate||'';
+      const ln=lineSel?.value||defaultLineKey();
+      const tpl=resolveDdTemplate(dt,m[1].toUpperCase(),m[2],ln);
+      if(tpl){
+        if(startInp) startInp.value=operationalToClock(tpl.start);
+        if(endInp) endInp.value=operationalToClock(tpl.end);
+      }
+    });
+  });
+  setTimeout(enhanceDateInputs,0);
+}
+
+function openBulkEditModal(){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const n=items.length;
+  if($('bulkEditTitle')) $('bulkEditTitle').textContent=`עריכת ${n} ${n===1?'משמרת מסומנת':'משמרות מסומנות'}`;
+  if($('bulkApplyExtrasBtn')) $('bulkApplyExtrasBtn').textContent=`החל על ${n} ${n===1?'משמרת':'משמרות'}`;
+  if($('bulkDuplicateBtn')) $('bulkDuplicateBtn').textContent=`שכפל ${n} ${n===1?'משמרת':'משמרות'}`;
+  if($('bulkAllExtraLoop')) $('bulkAllExtraLoop').value='__keep__';
+  if($('bulkAllNightLine')) $('bulkAllNightLine').value='__keep__';
+  if($('bulkAllBonus')) $('bulkAllBonus').value='';
+  if($('bulkAllNote')) $('bulkAllNote').value='';
+  if($('bulkAllReplaceNote')) $('bulkAllReplaceNote').checked=false;
+  if($('bulkDuplicateDays')) $('bulkDuplicateDays').value='7';
+  renderBulkEditPerShift();
+  setBulkEditTab('perShift');
+  $('bulkEditModal').classList.remove('hidden');
+  $('bulkEditModal').setAttribute('aria-hidden','false');
+  document.body.classList.add('modal-open');
+}
+
+function closeBulkEditModal(){
+  $('bulkEditModal')?.classList.add('hidden');
+  $('bulkEditModal')?.setAttribute('aria-hidden','true');
+  document.body.classList.remove('modal-open');
+}
+
+function saveBulkEditPerShift(){
+  const cards=[...document.querySelectorAll('#bulkEditList .bulk-edit-card')];
+  if(!cards.length) return;
+  const updates=[];
+  for(const card of cards){
+    const id=card.dataset.beId;
+    const sh=shifts.find(x=>x.id===id);
+    if(!sh) continue;
+    const date=card.querySelector('.be-date')?.value||'';
+    if(!date){ alert('יש למלא תאריך בכל המשמרות.'); return; }
+    if(card.dataset.beLeave==='1'){
+      const dayType=card.querySelector('.be-leave-type')?.value==='vacation'?'vacation':'sick';
+      const rawPct=Number(card.querySelector('.be-leave-pct')?.value);
+      const leavePayPct=Number.isFinite(rawPct)?Math.max(0,Math.min(200,rawPct)):(dayType==='vacation'?100:0);
+      updates.push({sh,patch:{date,dayType,leavePayPct}});
+      continue;
+    }
+    const line=card.querySelector('.be-line')?.value||defaultLineKey();
+    const ddKeyVal=card.querySelector('.be-dd')?.value||'';
+    const start=card.querySelector('.be-start')?.value||'';
+    const end=card.querySelector('.be-end')?.value||'';
+    if(!start || !end){ alert(`יש להזין שעות התחלה וסיום עבור ${formatDateHe(date)}.`); return; }
+
+    let ddType='', ddNumber='';
+    if(ddKeyVal){
+      const m=/^(DDR|DD)(.+)$/i.exec(ddKeyVal);
+      if(m){ ddType=m[1].toUpperCase(); ddNumber=m[2]; }
+    }
+    const ddChanged=(ddKeyVal!==(card.dataset.beOrigDd||'')) || (line!==(card.dataset.beOrigLine||'')) || (date!==(card.dataset.beOrigDate||''));
+    const patch={date,line,start,end,ddType,ddNumber};
+    if(ddChanged && ddType && ddNumber!==''){
+      const tpl=resolveDdTemplate(date,ddType,ddNumber,line);
+      const plan=snapshotDdPlan(date,ddType,ddNumber,line);
+      if(tpl && ddLooksLikeSplit(tpl)) patch.dayType='split';
+      else if(sh.dayType==='split' && tpl && !ddLooksLikeSplit(tpl)) patch.dayType='auto';
+      patch.trips=plan.trips;
+      patch.plannedEvents=plan.plannedEvents;
+      patch.ddPlanSnapshot=plan.ddPlanSnapshot;
+    }
+    updates.push({sh,patch});
+  }
+  const changedIds=[];
+  updates.forEach(({sh,patch})=>{
+    Object.assign(sh,patch);
+    changedIds.push(sh.id);
+  });
+  finishBulkShiftMutation(changedIds);
+}
+
+function applyBulkExtrasToSelected(){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const extraLoop=$('bulkAllExtraLoop')?.value||'__keep__';
+  const nightLine=$('bulkAllNightLine')?.value||'__keep__';
+  const bonusRaw=($('bulkAllBonus')?.value??'').trim();
+  const noteRaw=($('bulkAllNote')?.value??'').trim();
+  const replaceNote=!!$('bulkAllReplaceNote')?.checked;
+
+  if(extraLoop==='__keep__' && nightLine==='__keep__' && bonusRaw==='' && noteRaw===''){
+    alert('בחר לפחות שדה אחד להחלה על המשמרות המסומנות.');
+    return;
+  }
+  const changedIds=[];
+  items.forEach(sh=>{
+    const leave=isLeaveShift(sh);
+    if(!leave && extraLoop!=='__keep__') sh.extraLoopType=extraLoop;
+    if(!leave && nightLine!=='__keep__') sh.nightLineType=nightLine;
+    if(bonusRaw!=='') sh.bonus=String(Number(bonusRaw)||0);
+    if(noteRaw!==''){
+      sh.notes=replaceNote || !String(sh.notes||'').trim()
+        ? noteRaw
+        : `${String(sh.notes).trim()} · ${noteRaw}`;
+    }
+    changedIds.push(sh.id);
+  });
+  finishBulkShiftMutation(changedIds);
+}
+
+function convertSelectedToLeave(leaveType){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const label=leaveType==='vacation'?'יום חופש (100%)':'יום מחלה (0% / 50% / 50% / 100%)';
+  if(!confirm(`להפוך ${items.length} ${items.length===1?'משמרת מסומנת':'משמרות מסומנות'} ל־${label}?`)) return;
+
+  const selectedSet=new Set(items.map(s=>s.id));
+  const otherSickDates=new Set(
+    shifts.filter(s=>s && !selectedSet.has(s.id) && s.dayType==='sick' && s.date).map(s=>s.date)
+  );
+  const convertedSickDates=new Set();
+  const changedIds=[];
+
+  items.forEach(sh=>{
+    let pct=100;
+    if(leaveType==='sick'){
+      let prior=0;
+      let cursor=addDaysIso(sh.date,-1);
+      while(cursor && (otherSickDates.has(cursor) || convertedSickDates.has(cursor)) && prior<30){
+        prior++;
+        cursor=addDaysIso(cursor,-1);
+      }
+      pct=prior===0?0:(prior<=2?50:100);
+      convertedSickDates.add(sh.date);
+    }
+    sh.dayType=leaveType;
+    sh.leavePayPct=pct;
+    sh.start='';
+    sh.end='';
+    sh.ddType='';
+    sh.ddNumber='';
+    sh.extraLoopType='none';
+    sh.nightLineType='none';
+    sh.splitEnd1='';
+    sh.splitStart2='';
+    sh.splitEnd2='';
+    sh.splitDidNotReturn=false;
+    sh.trips=[];
+    sh.plannedEvents=[];
+    sh.ddPlanSnapshot=null;
+    changedIds.push(sh.id);
+  });
+  finishBulkShiftMutation(changedIds);
+}
+
+function duplicateSelectedShifts(){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const delta=Number($('bulkDuplicateDays')?.value||7);
+  let added=0, skipped=0;
+  const createdIds=[];
+
+  items.forEach(sh=>{
+    const newDate=addDaysIso(sh.date,delta);
+    if(!newDate) return;
+    const isLeave=isLeaveShift(sh);
+    const existsSame=shifts.some(x=>
+      x.date===newDate &&
+      (isLeave ? x.dayType===sh.dayType : (x.ddType===sh.ddType && String(x.ddNumber||'')===String(sh.ddNumber||'') && x.start===sh.start && x.end===sh.end))
+    );
+    if(existsSame){ skipped++; return; }
+
+    const copy={
+      ...sh,
+      id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+      date:newDate,
+      reports:[],
+      approvals:[]
+    };
+    if(!isLeave && sh.ddType && sh.ddNumber!==''){
+      const ln=shiftLine(sh);
+      const tpl=resolveDdTemplate(newDate,sh.ddType,sh.ddNumber,ln);
+      const plan=snapshotDdPlan(newDate,sh.ddType,sh.ddNumber,ln);
+      if(tpl){
+        copy.start=operationalToClock(tpl.start);
+        copy.end=operationalToClock(tpl.end);
+      }
+      copy.trips=plan.trips;
+      copy.plannedEvents=plan.plannedEvents;
+      copy.ddPlanSnapshot=plan.ddPlanSnapshot;
+    }else if(!isLeave){
+      copy.trips=normalizedTrips(sh).map(t=>({
+        ...t,
+        id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+        startTime:'',endTime:'',active:false,timingStatus:'planned'
+      }));
+    }
+    shifts.push(copy);
+    createdIds.push(copy.id);
+    added++;
+  });
+
+  finishBulkShiftMutation(createdIds);
+  const msg=[`שוכפלו ${added} משמרות קדימה (+${delta} ימים).`];
+  if(skipped) msg.push(`${skipped} משמרות שכבר קיימות באותו תאריך דולגו.`);
+  alert(msg.join('\n'));
+}
+
 $('bulkDeleteBtn').onclick=deleteSelectedShifts;
+$('bulkEditBtn')?.addEventListener('click',openBulkEditModal);
+$('closeBulkEdit')?.addEventListener('click',closeBulkEditModal);
+$('bulkEditBackdrop')?.addEventListener('click',closeBulkEditModal);
+document.querySelectorAll('[data-bulk-tab]').forEach(btn=>{
+  btn.addEventListener('click',()=>setBulkEditTab(btn.dataset.bulkTab));
+});
+$('saveBulkEditPerShiftBtn')?.addEventListener('click',saveBulkEditPerShift);
+$('bulkApplyExtrasBtn')?.addEventListener('click',applyBulkExtrasToSelected);
+$('bulkConvertSickBtn')?.addEventListener('click',()=>convertSelectedToLeave('sick'));
+$('bulkConvertVacationBtn')?.addEventListener('click',()=>convertSelectedToLeave('vacation'));
+$('bulkDuplicateBtn')?.addEventListener('click',duplicateSelectedShifts);
 $('openMonthlyEntry').onclick=openMonthlyEntry;
 $('closeMonthlyEntry').onclick=closeMonthlyEntry;
 $('monthlyEntryBackdrop').onclick=closeMonthlyEntry;
@@ -5105,6 +5480,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!$('ddUpdateModal').classList.contains('hidden')) closeDdUpdatePrompt();
     else if(!$('ddEditorModal').classList.contains('hidden')) closeDdEditor();
+    else if($('bulkEditModal') && !$('bulkEditModal').classList.contains('hidden')) closeBulkEditModal();
     else if(!$('monthlyEntryModal').classList.contains('hidden')) closeMonthlyEntry();
     else if(!$('shiftDetailsModal').classList.contains('hidden')) closeShiftDetails();
     else if(!$('shiftModal').classList.contains('hidden')) closeShiftModal();
