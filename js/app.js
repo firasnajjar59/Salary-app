@@ -2158,6 +2158,31 @@ function shiftAbsoluteRange(sh){
   return {startAbs,endAbs,durationMin:Math.max(0,endAbs-startAbs)};
 }
 
+function nextDayRestInfo(sh, allList=shifts){
+  if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return null;
+  const curRange=shiftAbsoluteRange(sh);
+  if(!curRange) return null;
+  const nextDate=addDaysIso(sh.date,1);
+  if(!nextDate) return null;
+  const nextDayShifts=(Array.isArray(allList)?allList:[])
+    .filter(x=>x && x.id!==sh.id && x.date===nextDate && !isLeaveShift(x))
+    .map(x=>({sh:x,range:shiftAbsoluteRange(x)}))
+    .filter(x=>x.range)
+    .sort((a,b)=>a.range.startAbs-b.range.startAbs);
+  if(!nextDayShifts.length) return null;
+  const next=nextDayShifts[0];
+  const restMin=next.range.startAbs-curRange.endAbs;
+  let status='ok';
+  if(restMin<480) status='warn';
+  else if(restMin<540) status='tight';
+  const extendMin=Math.max(0,restMin-480);
+  const label=restMin<0 ? 'חפיפה למחר' : `מנוחה ${fmtMin(restMin)}`;
+  const title=restMin<0
+    ? `חפיפה עם המשמרת של מחר (${next.sh.start||''})`
+    : `זמן מנוחה עד המשמרת של מחר (${next.sh.start||''}): ${fmtMin(restMin)}${extendMin>0?` · מרווח להארכה: ${fmtMin(extendMin)}`:' · אין מרווח להארכה'}`;
+  return {restMin,status,extendMin,label,title,nextShift:next.sh};
+}
+
 function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
   if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return [];
   const warnings=[];
@@ -2744,6 +2769,7 @@ function renderShifts(){
     const hasDd=!isLeave && (sh.ddType && sh.ddNumber!=='');
     const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
     const lineName=lineLabel(shiftLine(sh));
+    const nextRest=isLeave?null:nextDayRestInfo(sh);
     const regHours=Number(getSettings().regularDailyHours||8);
     return `<article class="shift shift-card" data-shift-id="${escapeHtml(sh.id)}">
       <div class="shift-card-top">
@@ -2758,7 +2784,7 @@ function renderShifts(){
           <button type="button" class="shift-date-link" onclick="openShiftDetails('${sh.id}')">${sh.date.slice(8,10)}/${sh.date.slice(5,7)} · ${escapeHtml(dayNameHe(sh.date))}</button>
           ${isLeave
             ? `<span class="shift-leave-badge ${c.type}">${escapeHtml(label)} · ${c.leavePayPct}%</span>`
-            : (hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:'')}
+            : `${hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
         </div>
       </div>
 
@@ -3234,6 +3260,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
     ? `<div class="shift-split-meta" style="margin-top:0">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`
     : '';
   const complianceWarnings=validateShiftCompliance(sh);
+  const nextRest=isLeave?null:nextDayRestInfo(sh);
   const complianceWarningsHtml=complianceWarnings.length
     ? `<div class="shift-warnings-box" role="alert">${complianceWarnings.map(w=>`<div class="shift-warning-item">⚠ ${escapeHtml(w.detail)}</div>`).join('')}</div>`
     : '';
@@ -3245,7 +3272,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
           <strong class="shift-hero-title">${heroTitle}</strong>
           ${isLeave
             ? `<span class="shift-leave-badge ${c.type}">${c.leavePayPct}%</span>`
-            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}`}
+            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
         </div>
         ${!isLeave && dayLabel?`<span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>`:''}
       </div>

@@ -4057,6 +4057,50 @@ html[data-theme=dark] .report-filter-chip.selected.exclude-mode{
   font-size:var(--fs-label);
 }
 
+/* 1.9.1 — Next-Day Rest Badge next to DD badge */
+.shift-rest-badge{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 9px;
+  border-radius:999px;
+  font-size:var(--fs-label);
+  font-weight:800;
+  line-height:1.2;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.shift-rest-badge.ok{
+  background:#e8f7ef;
+  color:#166534;
+  border:1px solid #bbf7d0;
+}
+.shift-rest-badge.tight{
+  background:#fef3c7;
+  color:#92400e;
+  border:1px solid #fde68a;
+}
+.shift-rest-badge.warn{
+  background:#fee2e2;
+  color:#991b1b;
+  border:1px solid #fecaca;
+}
+html[data-theme=dark] .shift-rest-badge.ok{
+  background:#173d27;
+  color:#86efac;
+  border-color:#265f3d;
+}
+html[data-theme=dark] .shift-rest-badge.tight{
+  background:#473514;
+  color:#fde68a;
+  border-color:#6b4e1e;
+}
+html[data-theme=dark] .shift-rest-badge.warn{
+  background:#4c1d24;
+  color:#fca5a5;
+  border-color:#7f1d1d;
+}
+
+
 
 
 
