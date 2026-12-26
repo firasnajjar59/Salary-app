@@ -1,6 +1,7 @@
 :root{
       --bg:#f5f7fb;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;
       --accent:#111827;--ok:#047857;--danger:#b91c1c;
+      --fs-heading:16px;--fs-value:13.5px;--fs-number:15px;--fs-label:11.5px;
     }
     *{box-sizing:border-box}
     body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
@@ -3268,6 +3269,338 @@ html[data-theme=dark] .trip-now-chip{
   border-color:#535880;
   color:#e5e7ff;
 }
+
+/* 1.8.4 — Consistent Card Hierarchy, Centered CSS Chevrons, Softer Timeline & Typography Scale */
+
+/* 1) Hero cards: white outer card + soft tinted inner schedule box (matches all other cards) */
+.shift-page-hero.shift-hero-v2,
+.dd-preview-hero.dd-preview-hero-v2{
+  background:var(--card);
+  border:1px solid var(--line);
+  box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+.shift-hero-schedule,
+.dd-preview-schedule{
+  background:color-mix(in srgb,var(--surface) 48%,var(--card));
+  border:1px solid color-mix(in srgb,var(--line) 65%,transparent);
+}
+.shift-hero-day-badge{
+  background:color-mix(in srgb,var(--surface) 58%,var(--card));
+  border:1px solid color-mix(in srgb,var(--line) 68%,transparent);
+}
+html[data-theme=dark] .shift-page-hero.shift-hero-v2,
+html[data-theme=dark] .dd-preview-hero.dd-preview-hero-v2{
+  background:var(--card);
+  border-color:var(--line);
+}
+html[data-theme=dark] .shift-hero-schedule,
+html[data-theme=dark] .dd-preview-schedule{
+  background:#2b2932;
+  border-color:#3d3a46;
+}
+
+/* 2) Pure-CSS optically centered accordion chevrons (no off-center unicode glyphs) */
+.shift-acc-chevron{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:26px;
+  height:26px;
+  border-radius:999px;
+  background:color-mix(in srgb,var(--surface) 60%,var(--card));
+  color:var(--muted);
+  font-size:0;
+  line-height:0;
+  flex:0 0 auto;
+  transform:none!important;
+}
+.shift-acc-chevron::before{
+  content:"";
+  display:block;
+  width:7px;
+  height:7px;
+  border-right:1.9px solid currentColor;
+  border-bottom:1.9px solid currentColor;
+  border-radius:1px;
+  transform:translateY(-1.5px) rotate(45deg);
+  transition:transform .2s ease;
+}
+.shift-detail-accordion[open] > summary .shift-acc-chevron::before,
+.shift-section-accordion[open] > summary .shift-acc-chevron::before,
+.dd-trip-card[open] > summary .shift-acc-chevron::before{
+  transform:translateY(1.5px) rotate(225deg);
+}
+.dd-trip-card .shift-acc-chevron{
+  width:24px;
+  height:24px;
+}
+.dd-trip-card .shift-acc-chevron::before{
+  width:6px;
+  height:6px;
+}
+.settings-accordion summary::after,
+.settings-accordion > summary::after{
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:8px;
+  margin-right:auto;
+  border-right:2px solid var(--muted);
+  border-bottom:2px solid var(--muted);
+  border-radius:1px;
+  font-size:0;
+  line-height:0;
+  flex:0 0 auto;
+  transform:translateY(-2px) rotate(45deg);
+  transition:transform .18s ease;
+}
+.settings-accordion details[open] > summary::after,
+.settings-accordion[open] > summary::after{
+  transform:translateY(2px) rotate(225deg);
+}
+.shift-detail-accordion > summary:focus:not(:focus-visible),
+.shift-section-accordion > summary:focus:not(:focus-visible),
+.dd-trip-card > summary:focus:not(:focus-visible),
+.settings-accordion summary:focus:not(:focus-visible){
+  outline:none;
+}
+
+/* 3) Clean breaks & driving section header */
+.shift-detail-wide-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:10px;
+}
+.shift-detail-wide-head h3{
+  margin:0;
+  font-size:var(--fs-heading);
+  font-weight:850;
+  color:var(--text);
+}
+.shift-detail-wide .ops-metrics{
+  margin-top:0;
+}
+
+/* 4) Soften timeline inner start/end box (subtle darker tint, never stark white) */
+.tl-route-box{
+  background:rgba(15,23,42,.038);
+  border:1px solid rgba(15,23,42,.068);
+}
+.tl-route-row + .tl-route-row{
+  border-top-color:rgba(15,23,42,.075);
+}
+html[data-theme=dark] .tl-route-box{
+  background:rgba(255,255,255,.045);
+  border-color:rgba(255,255,255,.08);
+}
+html[data-theme=dark] .tl-route-row + .tl-route-row{
+  border-top-color:rgba(255,255,255,.08);
+}
+
+/* 5) Unified, user-tunable typography scale across the app */
+header h1,
+.shift-page-heading h2,
+.shift-hero-title,
+.dd-preview-hero-top strong{
+  font-size:calc(var(--fs-heading) + 2px);
+}
+.card h2,
+.card h3,
+.shift-acc-title,
+.shift-section-accordion > summary h3,
+.shift-details-section h3,
+.shift-detail-card-title,
+.dd-trip-head strong,
+.timeline-title,
+.shift-card-date-main,
+div.settings-accordion > details > summary,
+.settings-accordion summary{
+  font-size:var(--fs-heading);
+}
+.shift-leg-loc,
+.dd-trip-schedule .shift-leg-loc,
+.tl-route-loc,
+.shift-breakdown-row,
+.report-text,
+.trip-card,
+.shift-detail-card-sub{
+  font-size:var(--fs-value);
+}
+.shift-time-big,
+.shift-acc-val,
+.ops-metric strong,
+.dd-preview-stat b,
+.dd-preview-stats.dd-preview-stats-3 .dd-preview-stat b,
+.stat strong,
+.shift-value-box strong{
+  font-size:calc(var(--fs-number) + 1px);
+}
+.dd-trip-schedule .shift-time-big,
+.tl-route-time,
+.timeline-time,
+.shift-breakdown-row strong,
+.shift-card-pay{
+  font-size:var(--fs-number);
+}
+.shift-leg-label,
+.shift-leg-at,
+.tl-route-lbl,
+.tl-type-sub,
+.tl-sub-meta,
+.tl-badge,
+.ops-metric span,
+.dd-preview-stat span,
+.dd-preview-stats.dd-preview-stats-3 .dd-preview-stat span,
+.shift-hero-line-badge,
+.shift-hero-day-badge,
+.dd-trip-rb,
+.dd-trip-dur,
+.filter-count,
+.shift-breakdown-row span,
+.note,
+.small,
+.shift-page-date-sub{
+  font-size:var(--fs-label);
+}
+
+/* 6) Settings Font Sizes card */
+.font-preview-card{
+  padding:12px 13px;
+  border-radius:16px;
+  background:color-mix(in srgb,var(--surface) 45%,var(--card));
+  border:1px solid color-mix(in srgb,var(--line) 75%,transparent);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:14px;
+}
+.font-preview-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.font-preview-title{
+  font-size:var(--fs-heading);
+  font-weight:850;
+  color:var(--text);
+}
+.font-preview-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:8px 10px;
+  border-radius:12px;
+  background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 65%,transparent);
+}
+.font-preview-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.font-preview-lbl{
+  font-size:var(--fs-label);
+  font-weight:700;
+  color:var(--muted);
+}
+.font-preview-num{
+  font-size:var(--fs-number);
+  font-weight:850;
+  color:var(--text);
+  font-variant-numeric:tabular-nums;
+}
+.font-control-list{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.font-control-row{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.font-control-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.font-control-name{
+  font-size:13.5px;
+  font-weight:750;
+  color:var(--text);
+}
+.font-control-val{
+  font-size:12px;
+  font-weight:800;
+  color:var(--accent);
+  background:var(--accent-soft);
+  padding:2px 8px;
+  border-radius:999px;
+  font-variant-numeric:tabular-nums;
+  direction:ltr;
+}
+.font-control-slider{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.font-control-slider input[type="range"]{
+  flex:1;
+  min-width:0;
+  accent-color:var(--app-accent);
+  height:6px;
+  margin:0;
+  padding:0;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.font-step-btn{
+  appearance:none;
+  -webkit-appearance:none;
+  width:34px;
+  height:34px;
+  min-height:34px;
+  padding:0;
+  border-radius:10px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb,var(--surface) 55%,var(--card));
+  color:var(--text);
+  font-size:17px;
+  font-weight:800;
+  line-height:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  flex:0 0 auto;
+}
+.font-step-btn:active{transform:scale(.95)}
+html[data-theme=dark] .font-preview-card{
+  background:#232129;
+  border-color:#383540;
+}
+html[data-theme=dark] .font-preview-row{
+  background:#2b2932;
+  border-color:#3d3a46;
+}
+html[data-theme=dark] .font-control-val{
+  background:#3a3d57;
+  color:#e5e7ff;
+}
+html[data-theme=dark] .font-step-btn{
+  background:#2d2b35;
+  border-color:#49454f;
+  color:#f3eff8;
+}
+
 
 
 

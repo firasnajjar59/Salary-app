@@ -435,6 +435,58 @@ function setAppAccentColor(color){const p=getAppThemePrefs();p.color=color;local
 if(window.matchMedia){const mq=matchMedia('(prefers-color-scheme: dark)');const f=()=>{if(getAppThemePrefs().mode==='system')applyAppTheme()};mq.addEventListener?mq.addEventListener('change',f):mq.addListener(f)}
 document.addEventListener('DOMContentLoaded',applyAppTheme);applyAppTheme();
 
+const APP_FONT_KEY='salaryApp.fonts.v1';
+const DEFAULT_APP_FONTS={heading:16,value:13.5,number:15,label:11.5};
+const APP_FONT_LIMITS={heading:[13,22],value:[11,18],number:[12,22],label:[9.5,15]};
+function clampFontSize(key,val){
+  const [min,max]=APP_FONT_LIMITS[key]||[10,24];
+  const n=Number(val);
+  if(!Number.isFinite(n)) return DEFAULT_APP_FONTS[key];
+  const clamped=Math.min(max,Math.max(min,n));
+  return Math.round(clamped*2)/2;
+}
+function getAppFontPrefs(){
+  let raw={};
+  try{ raw=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}')||{}; }catch(_){ raw={}; }
+  return {
+    heading:clampFontSize('heading',raw.heading??DEFAULT_APP_FONTS.heading),
+    value:clampFontSize('value',raw.value??DEFAULT_APP_FONTS.value),
+    number:clampFontSize('number',raw.number??DEFAULT_APP_FONTS.number),
+    label:clampFontSize('label',raw.label??DEFAULT_APP_FONTS.label)
+  };
+}
+function applyAppFonts(){
+  const p=getAppFontPrefs();
+  const root=document.documentElement.style;
+  root.setProperty('--fs-heading',`${p.heading}px`);
+  root.setProperty('--fs-value',`${p.value}px`);
+  root.setProperty('--fs-number',`${p.number}px`);
+  root.setProperty('--fs-label',`${p.label}px`);
+  Object.keys(p).forEach(k=>{
+    const inp=document.querySelector(`[data-font-range="${k}"]`);
+    if(inp) inp.value=String(p[k]);
+    const out=document.querySelector(`[data-font-val="${k}"]`);
+    if(out) out.textContent=`${p[k]}px`;
+  });
+}
+function setAppFontSize(key,val){
+  if(!(key in DEFAULT_APP_FONTS)) return;
+  const p=getAppFontPrefs();
+  p[key]=clampFontSize(key,val);
+  localStorage.setItem(APP_FONT_KEY,JSON.stringify(p));
+  applyAppFonts();
+}
+function stepAppFontSize(key,delta){
+  if(!(key in DEFAULT_APP_FONTS)) return;
+  const p=getAppFontPrefs();
+  setAppFontSize(key,p[key]+Number(delta||0));
+}
+function resetAppFontSizes(){
+  localStorage.removeItem(APP_FONT_KEY);
+  applyAppFonts();
+}
+document.addEventListener('DOMContentLoaded',applyAppFonts);applyAppFonts();
+
 const VERSION_URL='./version.json';
 const GOOGLE_CLIENT_ID='671607022405-ctegk4jl7koo9elm30odvsb1binp49cb.apps.googleusercontent.com';
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.appdata';
@@ -2857,7 +2909,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
           <span class="shift-acc-title">${isLeave?'פירוט יום':'פירוט שעות'}</span>
           <span class="shift-acc-end">
             <strong class="shift-acc-val">${fmtMin(c.grossMinutes)}</strong>
-            <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
           </span>
         </summary>
         <div class="shift-breakdown-list">
@@ -2873,7 +2925,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
           <span class="shift-acc-title">פירוט שכר</span>
           <span class="shift-acc-end">
             <strong class="shift-acc-val">${detailMoney(c.pay||0)}</strong>
-            <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
           </span>
         </summary>
         <div class="shift-breakdown-list">
@@ -2882,7 +2934,9 @@ function openShiftDetails(id,{historyMode='push'}={}){
       </details>
 
       ${isLeave?'':`<div class="shift-detail-wide">
-        <div class="break-summary"><span>זמן הפסקות בין סיבובים</span><strong>${breakInfo.known?fmtMin(breakInfo.minutes):'לא ידוע'}</strong></div>
+        <div class="shift-detail-wide-head">
+          <h3>זמני נהיגה והפסקות</h3>
+        </div>
         ${operationalMetricsHtml(sh)}
       </div>`}
     </div>
@@ -2892,7 +2946,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
         <h3>מה קרה במשמרת</h3>
         <span class="shift-acc-end">
           <span class="filter-count">ציר זמן</span>
-          <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
         </span>
       </summary>
       <div class="shift-section-acc-body">
@@ -2911,7 +2965,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
         <h3>נסיעות / חצאי סיבוב</h3>
         <span class="shift-acc-end">
           <span class="filter-count">${normalizedTrips(sh).length} נסיעות</span>
-          <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
         </span>
       </summary>
       <div class="shift-section-acc-body">
@@ -3874,13 +3928,13 @@ function renderDdPreview(){
     const endLabel=isTripAct?'סיום נסיעה':'סיום';
     const fromLoc=a.from||'';
     const toLoc=a.to||a.from||'';
-    return `<details class="dd-trip-card" open>
+    return `<details class="dd-trip-card">
       <summary class="dd-trip-head">
         <strong>${escapeHtml(a.type)}</strong>
         <div class="dd-trip-meta">
           ${a.rb?`<span class="dd-trip-rb">${escapeHtml(a.rb)}</span>`:''}
           ${aDur>0?`<span class="dd-trip-dur">${fmtMin(aDur)}</span>`:''}
-          <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
         </div>
       </summary>
       <div class="dd-trip-body">
@@ -4851,7 +4905,7 @@ $('monthFilter').onchange=renderSummary;
 
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
-  let personalEventsData=[], calendarPrefsData={}, themeData={};
+  let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
   try{ shiftsData=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]'); }catch(e){ shiftsData=[]; }
   try{ settingsData=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}'); }catch(e){ settingsData={}; }
   try{ payslipsData=JSON.parse(localStorage.getItem(KEY_PAYSLIPS)||'{}'); }catch(e){ payslipsData={}; }
@@ -4859,6 +4913,7 @@ function buildBackupPayload(){
   try{ personalEventsData=JSON.parse(localStorage.getItem(PERSONAL_EVENTS_KEY)||'[]'); }catch(e){ personalEventsData=[]; }
   try{ calendarPrefsData=JSON.parse(localStorage.getItem(CALENDAR_PREFS_KEY)||'{}'); }catch(e){ calendarPrefsData={}; }
   try{ themeData=JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'); }catch(e){ themeData={}; }
+  try{ fontsData=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}'); }catch(e){ fontsData={}; }
 
   return {
     app: 'salary-work-hours',
@@ -4871,7 +4926,8 @@ function buildBackupPayload(){
       ddTables: ddTablesData,
       personalEvents: Array.isArray(personalEventsData)?personalEventsData:[],
       calendarPrefs: calendarPrefsData && typeof calendarPrefsData==='object'?calendarPrefsData:{},
-      theme: themeData && typeof themeData==='object'?themeData:{}
+      theme: themeData && typeof themeData==='object'?themeData:{},
+      fonts: fontsData && typeof fontsData==='object'?fontsData:{}
     }
   };
 }
@@ -5048,6 +5104,10 @@ function applyBackupPayload(payload){
   if(payload.data.theme && typeof payload.data.theme==='object' && !Array.isArray(payload.data.theme)){
     localStorage.setItem(APP_THEME_KEY,JSON.stringify(payload.data.theme));
   }
+  if(payload.data.fonts && typeof payload.data.fonts==='object' && !Array.isArray(payload.data.fonts)){
+    localStorage.setItem(APP_FONT_KEY,JSON.stringify(payload.data.fonts));
+    applyAppFonts();
+  }
 }
 
 async function restoreFromDrive(){
@@ -5164,7 +5224,7 @@ $('clearBtn').onclick=()=>{
   if(confirm('למחוק את כל המשמרות, התלושים, האירועים האישיים וההגדרות?')){
     [
       KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
-      PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY,
+      PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
       KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
     ].forEach(k=>localStorage.removeItem(k));
     clearAppUnlockSession();

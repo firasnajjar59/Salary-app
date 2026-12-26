@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=108c">
+  <link rel="stylesheet" href="./css/app.css?v=108d">
 </head>
 <body>
 <header>
@@ -339,6 +339,91 @@
 <button type="button" class="pixel-color purple" data-app-color="purple" onclick="setAppAccentColor('purple')" aria-label="סגול"></button>
 <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button></div>
 <div class="small muted">פלטת צבעים בסגנון Pixel / Material You.</div></div>
+</details>
+</div>
+
+<div class="card settings-accordion font-settings-card" id="fontSettingsCard">
+<details>
+<summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M4 18l4.5-12h1L14 18M5.8 14h6.4M16.5 18v-6.5a2.2 2.2 0 0 1 4.2-.8M16.5 15.2c0-1.4 1.1-2.2 2.5-2.2h1.5v5h-1.8a2.2 2.2 0 0 1-2.2-2.2z"/></svg></span><span>גדלי טקסט</span></span></summary>
+<div class="settings-accordion-body">
+  <h2>גדלי טקסט</h2>
+  <div class="small muted" style="margin-bottom:10px">התאם בנפרד את גודל הכותרות, הנתונים, השעות והתוויות באפליקציה.</div>
+
+  <div class="font-preview-card" aria-label="תצוגה מקדימה">
+    <div class="font-preview-head">
+      <strong class="font-preview-title">משמרת DD67</strong>
+      <span class="shift-hero-line-badge">קו אדום</span>
+    </div>
+    <div class="font-preview-row">
+      <div class="shift-leg-place">
+        <span class="shift-leg-label">מתחיל</span>
+        <strong class="shift-leg-loc">דיפו · גבעת המבתר</strong>
+      </div>
+      <div class="shift-leg-time">
+        <span class="shift-leg-at">בשעה</span>
+        <strong class="shift-time-big">08:12</strong>
+      </div>
+    </div>
+    <div class="font-preview-foot">
+      <span class="font-preview-lbl">סיכום משמרת</span>
+      <strong class="font-preview-num">8:24 · ₪ 1,056</strong>
+    </div>
+  </div>
+
+  <div class="font-control-list">
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">כותרות</span>
+        <span class="font-control-val" data-font-val="heading">16px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('heading',-1)" aria-label="הקטן כותרות">−</button>
+        <input type="range" min="13" max="22" step="1" value="16" data-font-range="heading" oninput="setAppFontSize('heading',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('heading',1)" aria-label="הגדל כותרות">+</button>
+      </div>
+    </div>
+
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">נתונים נשלפים (מיקומים ופירוט)</span>
+        <span class="font-control-val" data-font-val="value">13.5px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('value',-0.5)" aria-label="הקטן נתונים">−</button>
+        <input type="range" min="11" max="18" step="0.5" value="13.5" data-font-range="value" oninput="setAppFontSize('value',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('value',0.5)" aria-label="הגדל נתונים">+</button>
+      </div>
+    </div>
+
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">שעות ומספרים</span>
+        <span class="font-control-val" data-font-val="number">15px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('number',-1)" aria-label="הקטן מספרים">−</button>
+        <input type="range" min="12" max="22" step="1" value="15" data-font-range="number" oninput="setAppFontSize('number',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('number',1)" aria-label="הגדל מספרים">+</button>
+      </div>
+    </div>
+
+    <div class="font-control-row">
+      <div class="font-control-top">
+        <span class="font-control-name">תוויות וכותרות משנה</span>
+        <span class="font-control-val" data-font-val="label">11.5px</span>
+      </div>
+      <div class="font-control-slider">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('label',-0.5)" aria-label="הקטן תוויות">−</button>
+        <input type="range" min="9.5" max="15" step="0.5" value="11.5" data-font-range="label" oninput="setAppFontSize('label',this.value)">
+        <button type="button" class="font-step-btn" onclick="stepAppFontSize('label',0.5)" aria-label="הגדל תוויות">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:12px">
+    <button type="button" class="secondary" id="resetFontSizesBtn" onclick="resetAppFontSizes()">איפוס לברירת מחדל</button>
+  </div>
+</div>
 </details>
 </div>
 
@@ -1199,7 +1284,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=108c"></script>
+<script src="./js/app.js?v=108d"></script>
 
 
 <script type="module" src="./js/push.js"></script>
