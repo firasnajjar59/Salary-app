@@ -3362,32 +3362,63 @@ function renderSummary(){
   const filtered=month?shifts.filter(s=>s.date.startsWith(month)):shifts;
   const travelInfo=monthlyTravelForShifts(filtered);
   let totals={
-    grossMinutes:0,nightMin:0,weekendMin:0,pay:0,
-    regPay:0,saturdayMin:0,saturdayPay:0,sickCount:0,sickPay:0,vacationCount:0,vacationPay:0,
-    ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus:0,specialPay:0,
+    grossMinutes:0,workedMinutes:0,nightMin:0,weekendMin:0,pay:0,
+    regWorkMin:0,ot1Min:0,ot2Min:0,
+    fridayMin:0,fridayCount:0,holidayMin:0,holidayCount:0,
+    saturdayMin:0,saturdayCount:0,saturdayPay:0,
+    splitCount:0,splitBonusMin:0,
+    sickCount:0,sickMin:0,sickPay:0,vacationCount:0,vacationMin:0,vacationPay:0,
+    workShiftCount:0,
+    regPay:0,ot1Pay:0,ot2Pay:0,nightExtra:0,travel:0,perDiem:0,bonus:0,specialPay:0,
     halfLoopCount:0,halfLoopPay:0,fullLoopCount:0,fullLoopPay:0,
     nightTo2Count:0,nightTo2Pay:0,nightTo3Count:0,nightTo3Pay:0,
-    nightOver3Count:0,nightOver3Pay:0
+    nightOver3Count:0,nightOver3Pay:0,
+    tripsTotal:0,tripsCommercial:0,tripsEmpty:0,
+    reportsTotal:0,shiftsWithReports:0,reportByType:{},
+    approvalsTotal:0,shiftsWithApprovals:0
   };
   filtered.forEach(sh=>{
     const c=calcShift(sh);
-    totals.grossMinutes+=c.grossMinutes; totals.nightMin+=c.nightMin; totals.pay+=c.pay;
+    totals.grossMinutes+=c.grossMinutes;
+    totals.workedMinutes+=(c.workedMinutes||0);
+    totals.nightMin+=c.nightMin;
+    totals.pay+=c.pay;
     if(c.type==='friday' || c.type==='saturday' || c.type==='holiday') totals.weekendMin+=c.grossMinutes;
 
     // Saturday / sick / vacation are already paid accurately by calcShift().
     // Separate them here only for clearer display; do not alter the payroll math.
     if(c.type==='saturday'){
+      totals.saturdayCount++;
       totals.saturdayMin += c.grossMinutes;
       totals.saturdayPay += c.regPay;
+      totals.workShiftCount++;
     }else if(c.type==='sick'){
       totals.sickCount++;
+      totals.sickMin += c.grossMinutes;
       totals.sickPay += c.regPay;
     }else if(c.type==='vacation'){
       totals.vacationCount++;
+      totals.vacationMin += c.grossMinutes;
       totals.vacationPay += c.regPay;
     }else{
       totals.regPay += c.regPay;
+      totals.regWorkMin += (c.regMin||0);
+      totals.workShiftCount++;
+      if(c.type==='friday'){
+        totals.fridayCount++;
+        totals.fridayMin += c.grossMinutes;
+      }else if(c.type==='holiday'){
+        totals.holidayCount++;
+        totals.holidayMin += c.grossMinutes;
+      }
     }
+    totals.ot1Min += (c.ot1Min||0);
+    totals.ot2Min += (c.ot2Min||0);
+    if(c.isSplit){
+      totals.splitCount++;
+      totals.splitBonusMin += (c.splitBonusMinutes||0);
+    }
+
     ['ot1Pay','ot2Pay','nightExtra','perDiem','bonus','specialPay'].forEach(k=>totals[k]+=c[k]);
     // Travel is monthly: daily rate × unique work days, capped once per month.
     totals.pay-=c.travel||0;
@@ -3412,6 +3443,26 @@ function renderSummary(){
       totals.nightOver3Count++;
       totals.nightOver3Pay += c.nightLinePay;
     }
+
+    const shTrips=normalizedTrips(sh);
+    if(shTrips.length){
+      totals.tripsTotal+=shTrips.length;
+      shTrips.forEach(t=>{ if(isEmptyTrip(t)) totals.tripsEmpty++; else totals.tripsCommercial++; });
+    }
+    const shReports=normalizedReports(sh);
+    if(shReports.length){
+      totals.reportsTotal+=shReports.length;
+      totals.shiftsWithReports++;
+      shReports.forEach(r=>{
+        const rt=String(r.type||'כללי').trim()||'כללי';
+        totals.reportByType[rt]=(totals.reportByType[rt]||0)+1;
+      });
+    }
+    const shApprovals=normalizedApprovals(sh);
+    if(shApprovals.length){
+      totals.approvalsTotal+=shApprovals.length;
+      totals.shiftsWithApprovals++;
+    }
   });
   totals.travel=travelInfo.paid;
   totals.pay+=travelInfo.paid;
@@ -3424,6 +3475,62 @@ function renderSummary(){
 
   const netDetails=estimateNetDetails(totals.pay);
   $('net').textContent=currency(netDetails.net);
+
+  const richBody=$('monthlyRichSummaryBody');
+  if(richBody){
+    const avgShiftMin=totals.workShiftCount>0?Math.round((totals.grossMinutes-totals.sickMin-totals.vacationMin)/totals.workShiftCount):0;
+    const hourItems=[
+      ['שעות רגילות (100%)', fmtMin(totals.regWorkMin)],
+      ['שעות נוספות 125%', fmtMin(totals.ot1Min)],
+      ['שעות נוספות 150%', fmtMin(totals.ot2Min)],
+      ['שעות לילה', fmtMin(totals.nightMin)],
+      totals.saturdayMin||totals.saturdayCount ? ['שבתות (225%)', `${fmtMin(totals.saturdayMin)} · ${totals.saturdayCount} משמ׳`] : null,
+      totals.fridayMin||totals.fridayCount ? ['שישי', `${fmtMin(totals.fridayMin)} · ${totals.fridayCount} משמ׳`] : null,
+      totals.holidayMin||totals.holidayCount ? ['חגים', `${fmtMin(totals.holidayMin)} · ${totals.holidayCount} משמ׳`] : null,
+      totals.splitCount ? ['משמרות פיצול', `${totals.splitCount}${totals.splitBonusMin?` · +${fmtMin(totals.splitBonusMin)}`:''}`] : null,
+      totals.sickCount ? ['ימי מחלה', `${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'}${totals.sickMin?` (${fmtMin(totals.sickMin)})`:''}`] : null,
+      totals.vacationCount ? ['ימי חופש', `${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'}${totals.vacationMin?` (${fmtMin(totals.vacationMin)})`:''}`] : null,
+      ['ימי עבודה בפועל', `${travelInfo.workDays}${avgShiftMin?` · ממוצע ${fmtMin(avgShiftMin)}`:''}`]
+    ].filter(Boolean);
+
+    const nightLinesTotal=totals.nightTo2Count+totals.nightTo3Count+totals.nightOver3Count;
+    const extrasItems=[
+      ['חצאי סיבובים נוספים', `${totals.halfLoopCount}${totals.halfLoopPay?` (${currency(totals.halfLoopPay)})`:''}`],
+      ['סיבובים מלאים נוספים', `${totals.fullLoopCount}${totals.fullLoopPay?` (${currency(totals.fullLoopPay)})`:''}`],
+      totals.nightTo2Count ? ['קווי לילה עד 02:00', `${totals.nightTo2Count}${totals.nightTo2Pay?` (${currency(totals.nightTo2Pay)})`:''}`] : null,
+      totals.nightTo3Count ? ['קווי לילה עד 03:00', `${totals.nightTo3Count}${totals.nightTo3Pay?` (${currency(totals.nightTo3Pay)})`:''}`] : null,
+      totals.nightOver3Count ? ['קווי לילה מעל 03:00', `${totals.nightOver3Count}${totals.nightOver3Pay?` (${currency(totals.nightOver3Pay)})`:''}`] : null,
+      !nightLinesTotal ? ['קווי לילה', '0'] : null,
+      totals.bonus>0 ? ['תוספות ידניות', currency(totals.bonus)] : null
+    ].filter(Boolean);
+
+    const reportTypePills=Object.entries(totals.reportByType)
+      .sort((a,b)=>b[1]-a[1])
+      .map(([name,cnt])=>`<span class="summary-rich-pill">${escapeHtml(name)} ×${cnt}</span>`)
+      .join('');
+
+    const opsItems=[
+      ['נסיעות / סיבובים מתועדים', totals.tripsTotal ? `${totals.tripsTotal} (${totals.tripsCommercial} מסחריות${totals.tripsEmpty?` · ${totals.tripsEmpty} ריקות`:''})` : '0'],
+      ['דוחות נהג בחודש', totals.reportsTotal ? `${totals.reportsTotal} (${totals.shiftsWithReports} משמ׳)` : '0'],
+      ['אישורים ושינויים', totals.approvalsTotal ? `${totals.approvalsTotal} (${totals.shiftsWithApprovals} משמ׳)` : '0']
+    ];
+
+    const renderGroup=(title,rows,extraHtml='')=>`
+      <div class="summary-rich-group">
+        <div class="summary-rich-group-title">${title}</div>
+        <div class="summary-rich-rows">
+          ${rows.map(([k,v])=>`<div class="summary-rich-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(String(v))}</strong></div>`).join('')}
+        </div>
+        ${extraHtml}
+      </div>
+    `;
+
+    richBody.innerHTML=filtered.length
+      ? `${renderGroup('פירוט שעות וימים',hourItems)}
+         ${renderGroup('תוספות וסיבובים נוספים',extrasItems)}
+         ${renderGroup('תיעוד, נסיעות ודוחות',opsItems,reportTypePills?`<div class="summary-rich-pills">${reportTypePills}</div>`:'')}`
+      : `<div class="note" style="margin:6px 0 0">אין משמרות בחודש שנבחר.</div>`;
+  }
 
   const specialItems = [
     ['חצי סיבוב', totals.halfLoopCount, totals.halfLoopPay],

@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=108d">
+  <link rel="stylesheet" href="./css/app.css?v=108e">
 </head>
 <body>
 <header>
@@ -254,6 +254,16 @@
         <div class="stat"><strong id="gross" class="money">₪0</strong><span>ברוטו מחושב</span></div>
         <div class="stat"><strong id="net" class="money">₪0</strong><span>נטו משוער</span></div>
       </div>
+      <details class="summary-rich-accordion" id="monthlyRichSummaryCard">
+        <summary>
+          <span class="summary-rich-title">פירוט חודשי מלא</span>
+          <span class="shift-acc-end">
+            <span class="filter-count" id="monthlyRichBadge">שעות ותיעוד</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="summary-rich-body" id="monthlyRichSummaryBody"></div>
+      </details>
       <p class="note">הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</p>
     </div>
     <div class="card payroll-card">
@@ -875,18 +885,20 @@
 <div id="ddPreviewModal" class="modal hidden" aria-hidden="true">
   <div class="modal-backdrop" id="ddPreviewBackdrop"></div>
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="ddPreviewTitle">
-    <div class="modal-header">
-      <h2 id="ddPreviewTitle" style="margin:0">הצגת DD</h2>
+    <div class="modal-header dd-preview-modal-head">
+      <div class="dd-preview-modal-title-wrap">
+        <h2 id="ddPreviewTitle" style="margin:0">הצגת DD</h2>
+        <span class="dd-preview-modal-sub">תצוגה בלבד · ללא שינוי משמרת</span>
+      </div>
       <button type="button" class="modal-close" id="closeDdPreview" aria-label="סגור">×</button>
     </div>
-    <div class="modal-body">
-      <p class="note">תצוגה בלבד — בחירה כאן לא מוסיפה ולא משנה משמרת.</p>
-      <div class="grid">
-        <div><label>קו</label><select id="ddPreviewLine"></select></div>
-        <div><label>יום</label><select id="ddPreviewDay"><option value="0">ראשון</option><option value="1">שני</option><option value="2">שלישי</option><option value="3">רביעי</option><option value="4">חמישי</option><option value="5">שישי</option><option value="6">שבת</option></select></div>
-        <div><label>DD</label><select id="ddPreviewSelect"></select></div>
+    <div class="modal-body dd-preview-modal-body">
+      <div class="dd-preview-toolbar">
+        <div class="dd-preview-field"><label for="ddPreviewLine">קו</label><select id="ddPreviewLine"></select></div>
+        <div class="dd-preview-field"><label for="ddPreviewDay">יום</label><select id="ddPreviewDay"><option value="0">ראשון</option><option value="1">שני</option><option value="2">שלישי</option><option value="3">רביעי</option><option value="4">חמישי</option><option value="5">שישי</option><option value="6">שבת</option></select></div>
+        <div class="dd-preview-field"><label for="ddPreviewSelect">DD</label><select id="ddPreviewSelect"></select></div>
       </div>
-      <div id="ddPreviewContent" style="margin-top:14px"></div>
+      <div id="ddPreviewContent" style="margin-top:10px"></div>
       <div style="height:12px"></div>
       <button type="button" class="secondary" id="exportDdPreviewPdfBtn" style="width:100%">ייצוא ה-DD המסומן ל-PDF</button>
     </div>
@@ -1284,7 +1296,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=108d"></script>
+<script src="./js/app.js?v=108e"></script>
 
 
 <script type="module" src="./js/push.js"></script>
