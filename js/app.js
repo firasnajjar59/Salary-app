@@ -2401,41 +2401,55 @@ const selectedStartLocFilters=new Set();
 const selectedEndLocFilters=new Set();
 let startLocFilterMode='include';
 let endLocFilterMode='include';
+let selectedLocLineFilter='all';
 
 function normalizeLocationKey(value){
   return String(value||'').trim().replace(/\s+/g,' ');
 }
 
 function availableShiftFilterLocations(){
-  const map=new Map();
-  const add=raw=>{
+  const month=$('shiftMonthFilter')?.value||'';
+  const monthWorkShifts=(month?shifts.filter(s=>s.date&&s.date.startsWith(month)):shifts).filter(sh=>!isLeaveShift(sh));
+
+  const linesMap=new Map();
+  monthWorkShifts.forEach(sh=>{
+    const ln=shiftLine(sh);
+    if(ln && !linesMap.has(ln)) linesMap.set(ln,lineLabel(ln));
+  });
+  const lines=[...linesMap.entries()].map(([key,label])=>({key,label}));
+  if(lines.length<=1 || !linesMap.has(selectedLocLineFilter)){
+    selectedLocLineFilter='all';
+  }
+
+  const scoped=selectedLocLineFilter==='all'
+    ? monthWorkShifts
+    : monthWorkShifts.filter(sh=>shiftLine(sh)===selectedLocLineFilter);
+
+  const startMap=new Map();
+  const endMap=new Map();
+  const addTo=(map,raw)=>{
     const label=normalizeLocationKey(raw);
     if(!label) return;
     const key=label.toLowerCase();
     if(!map.has(key)) map.set(key,{key,label});
   };
-  const month=$('shiftMonthFilter')?.value||'';
-  const monthShifts=month?shifts.filter(s=>s.date&&s.date.startsWith(month)):shifts;
-  monthShifts.forEach(sh=>{
-    if(isLeaveShift(sh)) return;
+  scoped.forEach(sh=>{
     const r=shiftRouteEndpoints(sh);
-    add(r.start);
-    add(r.end);
+    addTo(startMap,r.start);
+    addTo(endMap,r.end);
   });
-  shifts.forEach(sh=>{
-    if(isLeaveShift(sh)) return;
-    const r=shiftRouteEndpoints(sh);
-    add(r.start);
-    add(r.end);
-  });
-  Object.values(getSettings().lines||{}).forEach(ln=>{
-    (Array.isArray(ln?.points)?ln.points:[]).forEach(add);
-  });
-  return [...map.values()].sort((a,b)=>a.label.localeCompare(b.label,'he'));
+
+  const sortHe=arr=>arr.sort((a,b)=>a.label.localeCompare(b.label,'he'));
+  return {
+    lines,
+    startLocs:sortHe([...startMap.values()]),
+    endLocs:sortHe([...endMap.values()])
+  };
 }
 
 function renderShiftLocationFilter(){
   const box=$('shiftLocationFilterBox');
+  const lineBar=$('shiftLocLineBar');
   const startEl=$('shiftStartLocChips');
   const endEl=$('shiftEndLocChips');
   const countEl=$('shiftLocationFilterCount');
@@ -2446,12 +2460,34 @@ function renderShiftLocationFilter(){
   box.classList.toggle('hidden',!isMode);
   if(!isMode) return;
 
-  const locs=availableShiftFilterLocations();
-  const validKeys=new Set(locs.map(x=>x.key));
-  [...selectedStartLocFilters].forEach(k=>{ if(!validKeys.has(k)) selectedStartLocFilters.delete(k); });
-  [...selectedEndLocFilters].forEach(k=>{ if(!validKeys.has(k)) selectedEndLocFilters.delete(k); });
+  const {lines,startLocs,endLocs}=availableShiftFilterLocations();
+  const validStart=new Set(startLocs.map(x=>x.key));
+  const validEnd=new Set(endLocs.map(x=>x.key));
+  [...selectedStartLocFilters].forEach(k=>{ if(!validStart.has(k)) selectedStartLocFilters.delete(k); });
+  [...selectedEndLocFilters].forEach(k=>{ if(!validEnd.has(k)) selectedEndLocFilters.delete(k); });
 
-  const totalSel=selectedStartLocFilters.size+selectedEndLocFilters.size;
+  if(lineBar){
+    const showLines=lines.length>1;
+    lineBar.classList.toggle('hidden',!showLines);
+    if(showLines){
+      const allActive=selectedLocLineFilter==='all';
+      lineBar.innerHTML=`<button type="button" class="report-filter-chip${allActive?' selected':''}" data-loc-line="all">${allActive?'<span class="chip-check" aria-hidden="true">✓</span>':''}<span>כל הקווים</span></button>`+
+        lines.map(ln=>{
+          const act=selectedLocLineFilter===ln.key;
+          return `<button type="button" class="report-filter-chip${act?' selected':''}" data-loc-line="${escapeHtml(ln.key)}">${act?'<span class="chip-check" aria-hidden="true">✓</span>':''}<span>קו ${escapeHtml(ln.label)}</span></button>`;
+        }).join('');
+      lineBar.querySelectorAll('[data-loc-line]').forEach(btn=>{
+        btn.onclick=()=>{
+          selectedLocLineFilter=btn.dataset.locLine||'all';
+          renderShifts();
+        };
+      });
+    }else{
+      lineBar.innerHTML='';
+    }
+  }
+
+  const totalSel=selectedStartLocFilters.size+selectedEndLocFilters.size+(selectedLocLineFilter!=='all'?1:0);
   if(countEl){
     countEl.textContent=totalSel ? `(${totalSel} נבחרו)` : '(הכול)';
   }
@@ -2472,9 +2508,9 @@ function renderShiftLocationFilter(){
     };
   });
 
-  const renderSide=(el,set,mode,side)=>{
+  const renderSide=(el,locs,set,mode,side)=>{
     if(!locs.length){
-      el.innerHTML=`<span class="note" style="margin:0">אין עדיין מיקומי התחלה/סיום במשמרות.</span>`;
+      el.innerHTML=`<span class="note" style="margin:0">אין מיקומי ${side==='start'?'התחלה':'סיום'} בחודש שנבחר.</span>`;
       return;
     }
     const isExcl=mode==='exclude';
@@ -2495,8 +2531,8 @@ function renderShiftLocationFilter(){
     });
   };
 
-  renderSide(startEl,selectedStartLocFilters,startLocFilterMode,'start');
-  renderSide(endEl,selectedEndLocFilters,endLocFilterMode,'end');
+  renderSide(startEl,startLocs,selectedStartLocFilters,startLocFilterMode,'start');
+  renderSide(endEl,endLocs,selectedEndLocFilters,endLocFilterMode,'end');
 }
 
 function shiftMatchesSpecialFilter(sh, filter){
@@ -2543,10 +2579,12 @@ function shiftMatchesSpecialFilter(sh, filter){
   }
 
   if(filter==='location'){
+    const hasLine=selectedLocLineFilter!=='all';
     const hasStart=selectedStartLocFilters.size>0;
     const hasEnd=selectedEndLocFilters.size>0;
-    if(!hasStart && !hasEnd) return true;
+    if(!hasLine && !hasStart && !hasEnd) return true;
     if(isLeaveShift(sh)) return false;
+    if(hasLine && shiftLine(sh)!==selectedLocLineFilter) return false;
     const route=shiftRouteEndpoints(sh);
     const startKey=normalizeLocationKey(route.start).toLowerCase();
     const endKey=normalizeLocationKey(route.end).toLowerCase();
@@ -6576,6 +6614,7 @@ $('clearLocationFilter')?.addEventListener('click',()=>{
   selectedEndLocFilters.clear();
   startLocFilterMode='include';
   endLocFilterMode='include';
+  selectedLocLineFilter='all';
   renderShifts();
 });
 $('payslipMonth').value=currentMonth;
