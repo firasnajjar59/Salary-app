@@ -3893,6 +3893,81 @@ html[data-theme=dark] .live-trip-card.is-active{
   border-color:#2e7d53!important;
 }
 
+/* 1.8.7 — Shift Time Compliance Validator Badges & Banners */
+.pill.pill-warning{
+  background:#fee2e2;
+  color:#991b1b;
+  border:1px solid #fecaca;
+  font-weight:800;
+}
+.shift-warnings-box{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:10px 12px;
+  border-radius:14px;
+  background:#fef2f2;
+  border:1px solid #fecaca;
+  color:#991b1b;
+}
+.shift-warning-item{
+  font-size:var(--fs-label);
+  font-weight:750;
+  line-height:1.4;
+}
+.shift-validation-banner{
+  margin-top:12px;
+  padding:10px 12px;
+  border-radius:14px;
+  background:#fef2f2;
+  border:1px solid #fecaca;
+  color:#991b1b;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.shift-validation-banner.hidden{
+  display:none!important;
+}
+.shift-validation-banner strong{
+  font-size:var(--fs-value);
+  font-weight:850;
+}
+.shift-validation-banner .shift-warning-item{
+  font-size:var(--fs-label);
+  font-weight:700;
+}
+.today-warnings-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:8px;
+}
+.today-warning-chip{
+  display:inline-flex;
+  align-items:center;
+  padding:4px 9px;
+  border-radius:999px;
+  font-size:var(--fs-label);
+  font-weight:800;
+  background:#fee2e2;
+  color:#991b1b;
+  border:1px solid #fecaca;
+}
+html[data-theme=dark] .pill.pill-warning,
+html[data-theme=dark] .today-warning-chip{
+  background:#4c1d24!important;
+  color:#fecaca!important;
+  border-color:#7f1d1d!important;
+}
+html[data-theme=dark] .shift-warnings-box,
+html[data-theme=dark] .shift-validation-banner{
+  background:#3b1a20!important;
+  border-color:#7f1d1d!important;
+  color:#fecaca!important;
+}
+
+
 
 
 
