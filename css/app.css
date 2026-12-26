@@ -3819,6 +3819,81 @@ html[data-theme=dark] .summary-rich-pill{
   font-size:calc(var(--fs-number) + 1px);
 }
 
+/* 1.8.6 — Unified Structured Trip Cards (Live Shift & Shift Details) */
+.live-trip-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:10px;
+}
+.live-trip-card{
+  border-radius:16px;
+  padding:11px 12px;
+  background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent);
+  box-shadow:0 1px 4px rgba(0,0,0,.03);
+}
+.live-trip-card.is-commercial{
+  background:color-mix(in srgb,var(--app-accent) 5%,var(--card));
+  border-color:color-mix(in srgb,var(--app-accent) 20%,var(--line));
+}
+.live-trip-card.is-commercial .timeline-title{
+  color:var(--app-accent-text);
+}
+.live-trip-card.is-empty{
+  background:color-mix(in srgb,#d97706 7%,var(--card));
+  border-color:color-mix(in srgb,#d97706 24%,var(--line));
+}
+.live-trip-card.is-empty .timeline-title{
+  color:#92400e;
+}
+.live-trip-card.is-active{
+  border-color:color-mix(in srgb,#15803d 42%,var(--line));
+  box-shadow:0 0 0 1px color-mix(in srgb,#15803d 20%,transparent);
+}
+.live-trip-tap{
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.live-trip-tap:active{
+  opacity:.92;
+}
+.live-trip-actions{
+  margin-top:9px;
+  padding-top:8px;
+  border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);
+}
+.live-trip-actions button{
+  min-height:36px;
+  padding:6px 12px;
+  font-size:var(--fs-label);
+}
+.live-trip-quick-action{
+  margin-top:9px;
+}
+.live-trip-quick-action button{
+  width:100%;
+  min-height:40px;
+}
+html[data-theme=dark] .live-trip-card.is-commercial{
+  background:#25283a!important;
+  border-color:#3b4163!important;
+}
+html[data-theme=dark] .live-trip-card.is-commercial .timeline-title{
+  color:#c7d2fe;
+}
+html[data-theme=dark] .live-trip-card.is-empty{
+  background:#342a1e!important;
+  border-color:#57442a!important;
+}
+html[data-theme=dark] .live-trip-card.is-empty .timeline-title{
+  color:#fde68a;
+}
+html[data-theme=dark] .live-trip-card.is-active{
+  border-color:#2e7d53!important;
+}
+
+
 
 
 

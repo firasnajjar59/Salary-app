@@ -1287,20 +1287,77 @@ function deleteTrip(shiftId,tripId){
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
   renderTodayDashboard();renderShifts();openShiftDetails(shiftId);
 }
+function tripStructuredCardContent(sh,t,idx){
+  const empty=isEmptyTrip(t);
+  const active=!!(t.active&&!t.endTime);
+  const rbVal=t.rb||t.plannedRb||'';
+  const showStart=t.startTime||t.plannedStart||'—';
+  const showEnd=active?'פעיל':(t.endTime||t.plannedEnd||'—');
+  const timingLabel=tripTimingText(t,sh);
+  let statusCls='';
+  if(active) statusCls='status-active';
+  else if(!empty && t.endTime){
+    const x=tripTimingAgainstPlannedEnd(t,sh)||tripTimingFromDuration(t.startTime,t.endTime,shiftLine(sh));
+    if(x.status==='late') statusCls='status-late';
+    else if(x.status==='early') statusCls='status-early';
+    else statusCls='status-on_time';
+  }
+  const badges=[];
+  if(rbVal) badges.push(`<span class="tl-badge rb">${escapeHtml(rbVal)}</span>`);
+  if(t.trainNumber) badges.push(`<span class="tl-badge">רכבת ${escapeHtml(t.trainNumber)}</span>`);
+  if(timingLabel && !(empty && !active)) badges.push(`<span class="tl-badge ${statusCls}">${escapeHtml(timingLabel)}</span>`);
+
+  const subParts=[];
+  if(t.plannedStart && t.startTime){
+    subParts.push(`<span>תכנון: <span class="tl-time-range" dir="ltr">${escapeHtml(t.plannedStart)}–${escapeHtml(t.plannedEnd||'—')}</span></span>`);
+    subParts.push(`<span>בפועל: <span class="tl-time-range" dir="ltr">${escapeHtml(t.startTime)}–${active?'עכשיו':escapeHtml(t.endTime||'—')}</span></span>`);
+  }else if(!t.startTime && t.plannedStart){
+    const pDur=durationBetweenHm(t.plannedStart,t.plannedEnd);
+    subParts.push(`<span>מתוכנן · טרם התחיל${pDur?` · ${fmtMin(pDur)}`:''}</span>`);
+  }else if(t.startTime && t.endTime){
+    const aDur=durationBetweenHm(t.startTime,t.endTime);
+    if(aDur) subParts.push(`<span>משך בפועל: ${fmtMin(aDur)}</span>`);
+  }
+
+  const bodyHtml=`
+    <div class="tl-card-head">
+      <div class="tl-title-wrap">
+        <div class="timeline-title">${empty?'נסיעה ריקה':'סיבוב'} ${idx+1}</div>
+        <span class="tl-type-sub">${empty?'ריק / דיפו':'מסחרית'}</span>
+      </div>
+      ${badges.length?`<div class="tl-badges">${badges.join('')}</div>`:''}
+    </div>
+    <div class="tl-route-box">
+      <div class="tl-route-row">
+        <div class="tl-route-place">
+          <span class="tl-route-lbl">תחילת נסיעה</span>
+          <strong class="tl-route-loc">${escapeHtml(t.startPoint||'—')}</strong>
+        </div>
+        <span class="tl-route-time">${escapeHtml(showStart)}</span>
+      </div>
+      <div class="tl-route-row">
+        <div class="tl-route-place">
+          <span class="tl-route-lbl">סיום נסיעה</span>
+          <strong class="tl-route-loc">${escapeHtml(t.endPoint||'—')}</strong>
+        </div>
+        <span class="tl-route-time">${escapeHtml(showEnd)}</span>
+      </div>
+    </div>
+    ${subParts.length?`<div class="tl-sub-meta">${subParts.join('')}</div>`:''}
+  `;
+  return {empty,active,bodyHtml};
+}
 function tripsHtmlForShift(sh){
   const a=normalizedTrips(sh).slice().sort((x,y)=>timelineSortMinute(x.plannedStart||x.startTime,sh.start)-timelineSortMinute(y.plannedStart||y.startTime,sh.start));
   if(!a.length)return `<p class="note" style="margin:8px 0 0">אין סיבובים מתוכננים או מתועדים למשמרת הזו.</p>`;
-  return `<div class="trip-list">${a.map((t,i)=>{
-    const active=!!(t.active&&!t.endTime), planned=!!t.plannedStart;
-    const actual=active?tripElapsedMinutes(sh,t):(t.startTime&&t.endTime?durationBetweenHm(t.startTime,t.endTime):0);
-    const plannedDuration=planned?durationBetweenHm(t.plannedStart,t.plannedEnd):lineOperationalConfig(shiftLine(sh)).plannedTripMinutes;
-    const route=[t.startPoint,t.endPoint].filter(Boolean).join(' ← ');
-    return `<div class="trip-card">
-      <div class="trip-card-title">${isEmptyTrip(t)?'נסיעה ריקה':'סיבוב'} ${i+1} · ${escapeHtml(route||t.startPoint||'נקודת התחלה לא הוזנה')} ${active?'<span class="trip-active-badge">● בנסיעה</span>':''}</div>
-      ${planned?`<div class="trip-card-meta">תכנון: ${escapeHtml(t.plannedStart)}–${escapeHtml(t.plannedEnd)}${t.plannedRb?` · ${escapeHtml(t.plannedRb)}`:''}</div>`:''}
-      <div class="trip-card-meta">בפועל: ${escapeHtml(t.startTime||'טרם התחיל')}–${active?'עכשיו':escapeHtml(t.endTime||'—')}${t.rb?` · ${escapeHtml(t.rb)}`:''}${t.trainNumber?` · רכבת ${escapeHtml(t.trainNumber)}`:''}</div>
-      <div class="trip-card-meta">מתוכנן ${fmtMin(plannedDuration)}${(active||actual)?` · ${active?'זמן שחלף':'בפועל'} ${actual?fmtMin(actual):'—'}`:''} · ${escapeHtml(tripTimingText(t,sh))}</div>
-      <div class="trip-actions">
+  return `<div class="live-trip-list">${a.map((t,i)=>{
+    const {empty,active,bodyHtml}=tripStructuredCardContent(sh,t,i);
+    const planned=!!t.plannedStart;
+    return `<div class="live-trip-card ${empty?'is-empty':'is-commercial'}${active?' is-active':''}">
+      <div class="live-trip-tap" onclick="openTripModal('${sh.id}','${t.id}')" role="button" tabindex="0">
+        ${bodyHtml}
+      </div>
+      <div class="trip-actions live-trip-actions">
         ${planned&&!t.startTime&&!t.endTime?`<button class="primary" onclick="startPlannedTripNow('${sh.id}','${t.id}')">▶ התחל סיבוב</button>`:''}
         ${active?`<button class="primary" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב</button>`:''}
         <button class="secondary" onclick="openTripModal('${sh.id}','${t.id}')">ערוך</button>
@@ -2655,64 +2712,8 @@ function shiftTimelineHtml(sh){
   }
 
   normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start)).forEach((t,i)=>{
-    const empty=isEmptyTrip(t);
-    const active=!!(t.active&&!t.endTime);
     const time=t.startTime||t.plannedStart;
-    const rbVal=t.rb||t.plannedRb||'';
-    const showStart=t.startTime||t.plannedStart||'—';
-    const showEnd=active?'פעיל':(t.endTime||t.plannedEnd||'—');
-    const timingLabel=tripTimingText(t,sh);
-    let statusCls='';
-    if(active) statusCls='status-active';
-    else if(!empty && t.endTime){
-      const x=tripTimingAgainstPlannedEnd(t,sh)||tripTimingFromDuration(t.startTime,t.endTime,shiftLine(sh));
-      if(x.status==='late') statusCls='status-late';
-      else if(x.status==='early') statusCls='status-early';
-      else statusCls='status-on_time';
-    }
-    const badges=[];
-    if(rbVal) badges.push(`<span class="tl-badge rb">${escapeHtml(rbVal)}</span>`);
-    if(t.trainNumber) badges.push(`<span class="tl-badge">רכבת ${escapeHtml(t.trainNumber)}</span>`);
-    if(timingLabel && !(empty && !active)) badges.push(`<span class="tl-badge ${statusCls}">${escapeHtml(timingLabel)}</span>`);
-
-    const subParts=[];
-    if(t.plannedStart && t.startTime){
-      subParts.push(`<span>תכנון: <span class="tl-time-range" dir="ltr">${escapeHtml(t.plannedStart)}–${escapeHtml(t.plannedEnd||'—')}</span></span>`);
-      subParts.push(`<span>בפועל: <span class="tl-time-range" dir="ltr">${escapeHtml(t.startTime)}–${active?'עכשיו':escapeHtml(t.endTime||'—')}</span></span>`);
-    }else if(!t.startTime && t.plannedStart){
-      const pDur=durationBetweenHm(t.plannedStart,t.plannedEnd);
-      subParts.push(`<span>מתוכנן · טרם התחיל${pDur?` · ${fmtMin(pDur)}`:''}</span>`);
-    }else if(t.startTime && t.endTime){
-      const aDur=durationBetweenHm(t.startTime,t.endTime);
-      if(aDur) subParts.push(`<span>משך בפועל: ${fmtMin(aDur)}</span>`);
-    }
-
-    const bodyHtml=`
-      <div class="tl-card-head">
-        <div class="tl-title-wrap">
-          <div class="timeline-title">${empty?'נסיעה ריקה':'סיבוב'} ${i+1}</div>
-          <span class="tl-type-sub">${empty?'ריק / דיפו':'מסחרית'}</span>
-        </div>
-        ${badges.length?`<div class="tl-badges">${badges.join('')}</div>`:''}
-      </div>
-      <div class="tl-route-box">
-        <div class="tl-route-row">
-          <div class="tl-route-place">
-            <span class="tl-route-lbl">תחילת נסיעה</span>
-            <strong class="tl-route-loc">${escapeHtml(t.startPoint||'—')}</strong>
-          </div>
-          <span class="tl-route-time">${escapeHtml(showStart)}</span>
-        </div>
-        <div class="tl-route-row">
-          <div class="tl-route-place">
-            <span class="tl-route-lbl">סיום נסיעה</span>
-            <strong class="tl-route-loc">${escapeHtml(t.endPoint||'—')}</strong>
-          </div>
-          <span class="tl-route-time">${escapeHtml(showEnd)}</span>
-        </div>
-      </div>
-      ${subParts.length?`<div class="tl-sub-meta">${subParts.join('')}</div>`:''}
-    `;
+    const {empty,bodyHtml}=tripStructuredCardContent(sh,t,i);
     push(time,`${empty?'נסיעה ריקה':'סיבוב'} ${i+1}`,'',empty?'empty':'commercial',`openTripModal('${sh.id}','${t.id}')`,bodyHtml);
   });
   normalizedPlannedEvents(sh).forEach(e=>{
@@ -6004,13 +6005,19 @@ function renderTodayDashboard(){
         <div class="today-info-card">
           <div class="today-reports-header">
             <strong>נסיעות / חצאי סיבוב</strong>
-            <button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button>
+            <button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>הוסף סיבוב</span></button>
           </div>
           ${normalizedTrips(sh).length
-            ? `<div class="today-report-preview">${normalizedTrips(sh).slice().sort((a,b)=>String(a.startTime||'').localeCompare(String(b.startTime||''))).map((t,i)=>{
-                const active=!!(t.active&&!t.endTime);
-                const actual=active?tripElapsedMinutes(sh,t):durationBetweenHm(t.startTime,t.endTime);
-                return `<div class="today-trip-pill" style="display:block"><button type="button" class="today-trip-link" style="width:100%;border:0;background:transparent;text-align:right;padding:0" onclick="openTripModal('${sh.id}','${t.id}')"><strong>חצי סיבוב ${i+1} · ${escapeHtml(t.startPoint||'')} ${active?'· פעיל':''}</strong>${t.rb?` · ${escapeHtml(t.rb)}`:''}${t.trainNumber?` · רכבת ${escapeHtml(t.trainNumber)}`:''}<small>${escapeHtml(t.startTime||'—')}–${active?'עכשיו':escapeHtml(t.endTime||'—')} · ${active?'זמן שחלף':'בפועל'} ${actual?fmtMin(actual):'—'} · ${escapeHtml(tripTimingText(t,sh))}</small></button>${active?`<button type="button" class="primary" style="width:100%;margin-top:7px" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב עכשיו</button>`:''}</div>`;
+            ? `<div class="live-trip-list">${normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start)).map((t,i)=>{
+                const {empty,active,bodyHtml}=tripStructuredCardContent(sh,t,i);
+                const canStartPlanned=!!(t.plannedStart && !t.startTime && !t.endTime);
+                return `<div class="live-trip-card ${empty?'is-empty':'is-commercial'}${active?' is-active':''}">
+                  <div class="live-trip-tap" onclick="openTripModal('${sh.id}','${t.id}')" role="button" tabindex="0">
+                    ${bodyHtml}
+                  </div>
+                  ${active?`<div class="live-trip-quick-action"><button type="button" class="primary" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב עכשיו</button></div>`:''}
+                  ${canStartPlanned?`<div class="live-trip-quick-action"><button type="button" class="secondary" onclick="startPlannedTripNow('${sh.id}','${t.id}')">▶ התחל סיבוב עכשיו</button></div>`:''}
+                </div>`;
               }).join('')}</div>`
             : `<div class="today-status">אין עדיין חצאי סיבוב מתועדים.</div>`}
         </div>
