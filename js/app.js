@@ -3714,37 +3714,40 @@ function renderDdPreview(){
     const endLabel=isTripAct?'סיום נסיעה':'סיום';
     const fromLoc=a.from||'';
     const toLoc=a.to||a.from||'';
-    return `<div class="dd-trip-card">
-      <div class="dd-trip-head">
+    return `<details class="dd-trip-card" open>
+      <summary class="dd-trip-head">
         <strong>${escapeHtml(a.type)}</strong>
         <div class="dd-trip-meta">
           ${a.rb?`<span class="dd-trip-rb">${escapeHtml(a.rb)}</span>`:''}
           ${aDur>0?`<span class="dd-trip-dur">${fmtMin(aDur)}</span>`:''}
+          <span class="shift-acc-chevron" aria-hidden="true">⌄</span>
+        </div>
+      </summary>
+      <div class="dd-trip-body">
+        <div class="shift-schedule-box dd-trip-schedule">
+          <div class="shift-schedule-row">
+            <div class="shift-leg-place">
+              <span class="shift-leg-label">${startLabel}</span>
+              ${fromLoc?`<strong class="shift-leg-loc">${escapeHtml(fromLoc)}</strong>`:''}
+            </div>
+            <div class="shift-leg-time">
+              <span class="shift-leg-at">בשעה</span>
+              <strong class="shift-time-big">${escapeHtml(aStart||'—')}</strong>
+            </div>
+          </div>
+          <div class="shift-schedule-row">
+            <div class="shift-leg-place">
+              <span class="shift-leg-label">${endLabel}</span>
+              ${toLoc?`<strong class="shift-leg-loc">${escapeHtml(toLoc)}</strong>`:''}
+            </div>
+            <div class="shift-leg-time">
+              <span class="shift-leg-at">בשעה</span>
+              <strong class="shift-time-big">${escapeHtml(aEnd||'—')}</strong>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="shift-schedule-box dd-trip-schedule">
-        <div class="shift-schedule-row">
-          <div class="shift-leg-place">
-            <span class="shift-leg-label">${startLabel}</span>
-            ${fromLoc?`<strong class="shift-leg-loc">${escapeHtml(fromLoc)}</strong>`:''}
-          </div>
-          <div class="shift-leg-time">
-            <span class="shift-leg-at">בשעה</span>
-            <strong class="shift-time-big">${escapeHtml(aStart||'—')}</strong>
-          </div>
-        </div>
-        <div class="shift-schedule-row">
-          <div class="shift-leg-place">
-            <span class="shift-leg-label">${endLabel}</span>
-            ${toLoc?`<strong class="shift-leg-loc">${escapeHtml(toLoc)}</strong>`:''}
-          </div>
-          <div class="shift-leg-time">
-            <span class="shift-leg-at">בשעה</span>
-            <strong class="shift-time-big">${escapeHtml(aEnd||'—')}</strong>
-          </div>
-        </div>
-      </div>
-    </div>`;
+    </details>`;
   }).join('');
 
   box.innerHTML=`
