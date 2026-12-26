@@ -865,12 +865,11 @@ function tripTypeOf(t){ return t?.tripType==='empty'?'empty':'commercial'; }
 function isEmptyTrip(t){ return tripTypeOf(t)==='empty'; }
 function updateTripTypeUi(){
   const empty=$('tripType')?.value==='empty';
-  $('tripPlannedEndWrap')?.classList.toggle('hidden',empty);
   $('tripTimingControls')?.classList.toggle('hidden',empty);
   $('tripTimingNote')?.classList.toggle('hidden',empty);
   if($('tripTypeHint')){
     $('tripTypeHint').textContent=empty
-      ? 'ריק / חזרה לדיפו: נשמרות רק שעות ההתחלה והסיום, ללא חישוב הקדמה או איחור.'
+      ? 'ריק / חזרה לדיפו: נשמרות שעות מתוכננות ובפועל, ללא חישוב הקדמה או איחור.'
       : 'נסיעה מסחרית: מחושב בזמן / איחור / הקדמה לפי אורך הסיבוב והטולרנס של הקו.';
   }
   updateTripDurationUi();
@@ -916,43 +915,56 @@ function inferTripTiming(t,sh=null){
 function tripLabel(t){
   return [isEmptyTrip(t)?'ריק': '',t.startPoint,t.rb,t.trainNumber?`רכבת ${t.trainNumber}`:'',t.startTime&&t.endTime?`${t.startTime}–${t.endTime}`:''].filter(Boolean).join(' · ')||'חצי סיבוב';
 }
-function updateTripDurationUi({syncEnd=false}={}){
+function updateTripDurationUi({syncEnd=false,syncPlannedEnd=false}={}){
   const start=$('tripStartTime')?.value||'';
+  const plannedStart=$('tripPlannedStartTime')?.value||'';
   const empty=$('tripType')?.value==='empty';
   const status=$('tripTimingStatus')?.value||'on_time';
   let variance=Math.max(0,Number($('tripTimingMinutes')?.value||0));
   if(status==='on_time') variance=0;
 
-  const sh=shifts.find(x=>x.id===tripShiftId), editing=sh&&editingTripId?tripById(sh,editingTripId):null;
+  const sh=shifts.find(x=>x.id===tripShiftId);
   const cfg=lineOperationalConfig(shiftLine(sh));
-  const plannedEnd=empty?'':(editing?.plannedEnd||hmAddMinutes(start,cfg.plannedTripMinutes));
-  if($('tripPlannedEndTime') && !editing?.plannedEnd) $('tripPlannedEndTime').value=plannedEnd;
+
+  if(syncPlannedEnd && plannedStart && !empty && $('tripPlannedEndTime') && !$('tripPlannedEndTime').value){
+    $('tripPlannedEndTime').value=hmAddMinutes(plannedStart,cfg.plannedTripMinutes);
+  }
 
   if($('tripTimingMinutes')){
     $('tripTimingMinutes').disabled=status==='on_time';
     if(status==='on_time') $('tripTimingMinutes').value='0';
   }
 
+  const plannedEndVal=$('tripPlannedEndTime')?.value||'';
   if(syncEnd && start && !empty){
-    const actualMinutes=cfg.plannedTripMinutes + (status==='late'?variance:status==='early'?-variance:0);
-    $('tripEndTime').value=hmAddMinutes(start,Math.max(0,actualMinutes));
+    const baseEnd=plannedEndVal || hmAddMinutes(start,cfg.plannedTripMinutes);
+    const delta=status==='late'?variance:status==='early'?-variance:0;
+    $('tripEndTime').value=plannedEndVal
+      ? hmAddMinutes(baseEnd,delta)
+      : hmAddMinutes(start,Math.max(0,cfg.plannedTripMinutes+delta));
   }
 
+  const plannedDur=durationBetweenHm(plannedStart,plannedEndVal);
   const actualDuration=durationBetweenHm(start,$('tripEndTime')?.value||'');
   const summary=$('tripDurationSummary');
   if(summary){
     summary.innerHTML=empty
-      ? `<div class="trip-duration-box"><span>משך ריק בפועל</span><strong>${actualDuration?fmtMin(actualDuration):'—'}</strong></div>`
-      : `<div class="trip-duration-box"><span>זמן מתוכנן</span><strong>${fmtMin(cfg.plannedTripMinutes)}</strong></div>
+      ? `<div class="trip-duration-box"><span>משך מתוכנן</span><strong>${plannedDur?fmtMin(plannedDur):'—'}</strong></div>
+         <div class="trip-duration-box"><span>משך ריק בפועל</span><strong>${actualDuration?fmtMin(actualDuration):'—'}</strong></div>`
+      : `<div class="trip-duration-box"><span>זמן מתוכנן</span><strong>${plannedDur?fmtMin(plannedDur):fmtMin(cfg.plannedTripMinutes)}</strong></div>
          <div class="trip-duration-box"><span>זמן נהיגה בפועל</span><strong>${actualDuration?fmtMin(actualDuration):'—'}</strong></div>`;
   }
 }
 function syncTimingFromActualEnd(){
   if($('tripType')?.value==='empty'){ updateTripDurationUi(); return; }
+  const sh=shifts.find(x=>x.id===tripShiftId);
   const start=$('tripStartTime')?.value||'';
   const end=$('tripEndTime')?.value||'';
+  const plannedStart=$('tripPlannedStartTime')?.value||'';
+  const plannedEnd=$('tripPlannedEndTime')?.value||'';
   if(!end){ updateTripDurationUi(); return; }
-  const x=tripTimingFromDuration(start,end,shiftLine(shifts.find(x=>x.id===tripShiftId)));
+  const x=(plannedEnd ? tripTimingAgainstPlannedEnd({plannedStart,plannedEnd,endTime:end},sh,end) : null)
+    || tripTimingFromDuration(start,end,shiftLine(sh));
   if(x.status==='late'){
     $('tripTimingStatus').value='late';
     $('tripTimingMinutes').value=String(x.minutes);
@@ -1021,7 +1033,6 @@ function finishActiveTripNow(shiftId,tripId){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
 }
 window.finishActiveTripNow=finishActiveTripNow;
-
 function currentVisibleAppView(){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) return 'shiftDetails';
   if(!$('todayDashboard')?.classList.contains('hidden')) return 'today';
@@ -1046,36 +1057,53 @@ function returnAfterTripAction(shiftId,view){
     showAppTab('mainDashboard',{remember:true,historyMode:'pop'});
   }
 }
+function syncTripCustomPointUi(selectId,customId){
+  const sel=$(selectId), inp=$(customId);
+  if(!sel || !inp) return;
+  const isCustom=sel.value==='__custom__';
+  inp.classList.toggle('hidden',!isCustom);
+  if(!isCustom) inp.value='';
+}
+function readTripPointValue(selectId,customId){
+  const sel=$(selectId), inp=$(customId);
+  if(!sel) return '';
+  if(sel.value==='__custom__') return (inp?.value||'').trim();
+  return sel.value||'';
+}
 function openTripModal(shiftId,tripId=''){
   const sh=shifts.find(x=>x.id===shiftId);if(!sh)return;
   tripReturnView=currentVisibleAppView();
   tripShiftId=shiftId;editingTripId=tripId||null;
   const t=editingTripId?tripById(sh,editingTripId):null;
-  const start=t?.startTime||(t?.plannedStart?'':localTimeHm());
   const inferred=inferTripTiming(t,sh);
 
-  $('tripModalTitle').textContent=t?'עריכת חצי סיבוב':'הוספת סיבוב';
-  $('tripShiftInfo').textContent=`משמרת ${formatDateHe(sh.date)} · ${sh.start}–${sh.end}`;
-  populateTripStartPoints(sh,t?.startPoint||'',!t);
-  if(t) $('tripStartPoint').value=t?.startPoint||'';
+  $('tripModalTitle').textContent=t?'עריכת סיבוב':'הוספת סיבוב';
+  $('tripShiftInfo').textContent=`משמרת ${formatDateHe(sh.date)} · ${sh.start||'—'}–${sh.end||'—'}`;
+
+  populateTripPointSelect('tripStartPoint','tripStartPointCustom',sh,t?.startPoint||'',!t);
+  populateTripPointSelect('tripEndPoint','tripEndPointCustom',sh,t?.endPoint||'',false);
+
   const smartPoint=!t?suggestedNextTripPoint(sh):'';
   if($('tripSmartHint')){
-    $('tripSmartHint').textContent=smartPoint?`הנקודה הבאה הוצעה אוטומטית: ${smartPoint}. אפשר לשנות או להשאיר ריק.`:'';
+    $('tripSmartHint').textContent=smartPoint?`נקודת ההתחלה הוצעה אוטומטית: ${smartPoint}. אפשר לשנות או להשאיר ריק.`:'';
     $('tripSmartHint').classList.toggle('hidden',!smartPoint);
   }
+
   $('tripType').value=tripTypeOf(t);
-  $('tripRb').value=t?.rb||'';
+  $('tripRb').value=t?.rb||t?.plannedRb||'';
   $('tripTrainNumber').value=t?.trainNumber||'';
-  $('tripStartTime').value=start;
-  $('tripPlannedStartWrap')?.classList.toggle('hidden',!t?.plannedStart);
   if($('tripPlannedStartTime')) $('tripPlannedStartTime').value=t?.plannedStart||'';
   if($('tripPlannedEndTime')) $('tripPlannedEndTime').value=t?.plannedEnd||'';
+  $('tripStartTime').value=t?.startTime||'';
+  $('tripEndTime').value=t?.endTime||'';
   $('tripTimingStatus').value=inferred.status;
   $('tripTimingMinutes').value=String(inferred.minutes||0);
-  $('tripEndTime').value=t?.endTime||'';
-  $('tripPostDriveFields')?.classList.toggle('hidden',!t);
-  $('tripQuickHint')?.classList.toggle('hidden',!!t);
-  $('saveTripBtn').textContent=t?'שמור שינויים':'התחל סיבוב';
+
+  $('tripPlannedStartWrap')?.classList.remove('hidden');
+  $('tripPostDriveFields')?.classList.remove('hidden');
+  $('tripQuickHint')?.classList.add('hidden');
+  $('saveTripBtn').textContent=t?'שמור שינויים':'הוסף סיבוב';
+  $('saveAndStartTripBtn')?.classList.toggle('hidden',!!t);
   updateTripTypeUi();
 
   $('tripModal').classList.remove('hidden');
@@ -1088,55 +1116,105 @@ function closeTripModal(){
   document.body.classList.remove('modal-open');
   tripShiftId=null;editingTripId=null;
 }
-function saveTrip(){
+function saveTrip({startNow=false}={}){
   const sh=shifts.find(x=>x.id===tripShiftId);if(!sh)return;
   const tripType=$('tripType')?.value==='empty'?'empty':'commercial';
-  const startPoint=$('tripStartPoint').value;
+  const startPoint=readTripPointValue('tripStartPoint','tripStartPointCustom');
+  const endPoint=readTripPointValue('tripEndPoint','tripEndPointCustom');
   const rb=$('tripRb').value.trim();
   const trainNumber=$('tripTrainNumber').value.trim();
-  const startTime=$('tripStartTime').value;
-  const endTime=$('tripEndTime').value||'';
+  let startTime=$('tripStartTime').value||'';
+  let endTime=$('tripEndTime').value||'';
   const plannedStart=$('tripPlannedStartTime')?.value||'';
   const plannedEnd=$('tripPlannedEndTime')?.value||'';
 
+  if(startNow){
+    if(!startTime) startTime=localTimeHm();
+    endTime='';
+  }
+
+  if(!startTime && !plannedStart){
+    alert('יש להזין לפחות שעת התחלה מתוכננת או שעת התחלה בפועל.');
+    return;
+  }
+
   const a=normalizedTrips(sh).map(t=>({...t}));
-  const editingExisting=editingTripId?a.find(t=>t.id===editingTripId):null;
-  if(!startTime && !editingExisting?.plannedStart){alert('יש להזין שעת התחלה.');return}
-  if(editingTripId){
-    const i=a.findIndex(t=>t.id===editingTripId);if(i<0)return;
-    if(a[i].plannedStart && !startTime && !endTime){
-      a[i]={...a[i],tripType,startPoint,rb,trainNumber,plannedStart:plannedStart||a[i].plannedStart,plannedEnd:plannedEnd||a[i].plannedEnd,updatedAt:new Date().toISOString()};
-      sh.trips=a; localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
-      const sid=sh.id,returnView=tripReturnView; closeTripModal(); returnAfterTripAction(sid,returnView); tripReturnView=''; return;
-    }
-    let timingStatus=tripType==='empty'?'not_applicable':'on_time',varianceMinutes=0,active=!endTime;
-    if(endTime){
-      if(tripType!=='empty'){
-        const timing=tripTimingAgainstPlannedEnd(a[i],sh,endTime)||tripTimingFromDuration(startTime,endTime,shiftLine(sh));
-        timingStatus=timing.status==='active'?'on_time':timing.status;
-        varianceMinutes=timing.minutes||0;
-      }
-      active=false;
-    }else{
-      const other=activeTripRecord();
-      if(other && !(other.shift.id===sh.id && other.trip.id===editingTripId)){
-        alert('כבר קיים סיבוב פעיל. יש לסיים אותו לפני השארת סיבוב אחר פעיל.');
-        return;
-      }
-    }
-    a[i]={...a[i],tripType,startPoint,rb,trainNumber,startTime,endTime,active,timingStatus,varianceMinutes,plannedStart:plannedStart||a[i].plannedStart||'',plannedEnd:plannedEnd||a[i].plannedEnd||'',plannedMinutes:tripType==='empty'?null:lineOperationalConfig(shiftLine(sh)).plannedTripMinutes,updatedAt:new Date().toISOString()};
+  const cfg=lineOperationalConfig(shiftLine(sh));
+  const plannedMinutes=tripType==='empty'?null:cfg.plannedTripMinutes;
+
+  const isPlannedOnly=!startTime && !endTime && !!plannedStart;
+  let active=false;
+  let timingStatus='on_time';
+  let varianceMinutes=0;
+
+  if(isPlannedOnly){
+    active=false;
+    timingStatus='planned';
+    varianceMinutes=0;
+  }else if(startTime && !endTime){
+    active=true;
+    timingStatus='active';
+    varianceMinutes=0;
   }else{
-    const current=activeTripRecord();
-    if(current){
-      alert(`כבר קיים סיבוב פעיל שהתחיל ב־${current.trip.startTime}. יש לסיים אותו לפני התחלת סיבוב חדש.`);
+    active=false;
+    if(tripType==='empty'){
+      timingStatus='not_applicable';
+      varianceMinutes=0;
+    }else{
+      const timing=(plannedEnd?tripTimingAgainstPlannedEnd({plannedStart,plannedEnd,endTime},sh,endTime):null)
+        || tripTimingFromDuration(startTime,endTime,shiftLine(sh));
+      timingStatus=timing.status==='active'?'on_time':timing.status;
+      varianceMinutes=timing.minutes||0;
+    }
+  }
+
+  if(active){
+    const other=activeTripRecord();
+    if(other && !(editingTripId && other.shift.id===sh.id && other.trip.id===editingTripId)){
+      alert(`כבר קיים סיבוב פעיל שהתחיל ב־${other.trip.startTime}. כדי להוסיף סיבוב מתוכנן נוסף, השאר את "התחלה בפועל" ריק ומלא רק "זמנים מתוכננים".`);
       return;
     }
+  }
+
+  if(editingTripId){
+    const i=a.findIndex(t=>t.id===editingTripId);if(i<0)return;
+    a[i]={
+      ...a[i],
+      tripType,
+      startPoint,
+      endPoint,
+      rb,
+      plannedRb:a[i].plannedRb || (isPlannedOnly ? rb : ''),
+      trainNumber,
+      startTime,
+      endTime,
+      plannedStart,
+      plannedEnd,
+      active,
+      timingStatus,
+      varianceMinutes,
+      plannedMinutes,
+      updatedAt:new Date().toISOString()
+    };
+  }else{
     a.push({
       id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,
       createdAt:new Date().toISOString(),
-      tripType,startPoint,rb,trainNumber,startTime,endTime:'',
-      active:true,timingStatus:tripType==='empty'?'not_applicable':'on_time',varianceMinutes:0,
-      plannedMinutes:tripType==='empty'?null:lineOperationalConfig(shiftLine(sh)).plannedTripMinutes
+      source:'manual',
+      tripType,
+      startPoint,
+      endPoint,
+      rb,
+      plannedRb:isPlannedOnly ? rb : '',
+      trainNumber,
+      startTime,
+      endTime,
+      plannedStart,
+      plannedEnd,
+      active,
+      timingStatus,
+      varianceMinutes,
+      plannedMinutes
     });
   }
 
@@ -1371,21 +1449,50 @@ function renderLineOperationalSettings(){
   host.querySelectorAll('[data-line-op-key]').forEach(bindLineOperationalCard);
 }
 function suggestedNextTripPoint(sh){
+  const trips=normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start));
+  const last=trips[trips.length-1];
+  if(last && String(last.endPoint||'').trim()) return String(last.endPoint).trim();
   const points=linePoints(shiftLine(sh)); if(points.length<2) return '';
-  const trips=normalizedTrips(sh).filter(t=>String(t.startPoint||'').trim());
-  if(!trips.length) return '';
-  const current=String(trips[trips.length-1].startPoint||'').trim();
+  const withStart=trips.filter(t=>String(t.startPoint||'').trim());
+  if(!withStart.length) return '';
+  const current=String(withStart[withStart.length-1].startPoint||'').trim();
   const i=points.indexOf(current); if(i<0) return '';
   return points[(i+1)%points.length]||'';
 }
-function populateTripStartPoints(sh,selected='',suggest=false){
-  const el=$('tripStartPoint'); if(!el) return;
-  const points=linePoints(shiftLine(sh));
-  const chosen=selected||((suggest)?suggestedNextTripPoint(sh):'');
-  const values=[...points]; if(chosen&&!values.includes(chosen)) values.push(chosen);
+function availableTripPointsForShift(sh){
+  const seen=new Set();
+  const list=[];
+  const add=v=>{
+    const s=String(v||'').trim();
+    if(!s || seen.has(s)) return;
+    seen.add(s);
+    list.push(s);
+  };
+  linePoints(shiftLine(sh)).forEach(add);
+  normalizedTrips(sh).forEach(t=>{ add(t?.startPoint); add(t?.endPoint); });
+  try{
+    const tables=getDdTables();
+    const lineObj=tables?.lines?.[shiftLine(sh)];
+    const sched0=lineObj?.schedules?.['0']||{};
+    Object.values(sched0).forEach(duty=>{
+      (duty?.activities||[]).forEach(a=>{ add(a?.from); add(a?.to); });
+    });
+  }catch(e){}
+  return list;
+}
+function populateTripPointSelect(selectId,customId,sh,selected='',suggest=false){
+  const el=$(selectId); if(!el) return;
+  const values=availableTripPointsForShift(sh);
+  const chosen=String(selected||((suggest)?suggestedNextTripPoint(sh):'')).trim();
+  if(chosen && !values.includes(chosen)) values.push(chosen);
   el.innerHTML=`<option value="">לא חובה — אפשר לבחור אחר כך</option>`+
-    values.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
+    values.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('')+
+    `<option value="__custom__">אחר (הקלדה חופשית)</option>`;
   el.value=chosen||'';
+  syncTripCustomPointUi(selectId,customId);
+}
+function populateTripStartPoints(sh,selected='',suggest=false){
+  populateTripPointSelect('tripStartPoint','tripStartPointCustom',sh,selected,suggest);
 }
 function saveSettings(){
   const current=readStoredSettings();
@@ -2474,9 +2581,9 @@ function quickActionsHtml(sh){
 }
 function shiftTimelineHtml(sh){
   const c=calcShift(sh), items=[];
-  const push=(time,title,meta='',kind='event',onclick='')=>{
+  const push=(time,title,meta='',kind='event',onclick='',bodyHtml='')=>{
     if(!time) return;
-    items.push({time,title,meta,kind,onclick,sort:timelineSortMinute(time,sh.start)});
+    items.push({time,title,meta,kind,onclick,bodyHtml,sort:timelineSortMinute(time,sh.start)});
   };
 
   if(sh.dayType==='split' && !c.provisional){
@@ -2496,11 +2603,65 @@ function shiftTimelineHtml(sh){
   }
 
   normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start)).forEach((t,i)=>{
-    const active=!!(t.active&&!t.endTime), time=t.startTime||t.plannedStart;
-    const plan=t.plannedStart?`מתוכנן ${t.plannedStart}–${t.plannedEnd}`:'';
-    const actual=t.startTime?(active?`התחיל בפועל ${t.startTime}`:`בפועל ${t.startTime}–${t.endTime||'—'}`):'טרם התחיל';
-    const meta=[isEmptyTrip(t)?'ריק / חזרה לדיפו':'נסיעה מסחרית',[t.startPoint,t.endPoint].filter(Boolean).join(' ← '),plan,actual,t.rb||t.plannedRb||'',t.trainNumber?`רכבת ${t.trainNumber}`:'',tripTimingText(t,sh)].filter(Boolean).join(' · ');
-    push(time,`${isEmptyTrip(t)?'נסיעה ריקה':'סיבוב'} ${i+1}${active?' · פעיל':''}`,meta,isEmptyTrip(t)?'empty':'commercial',`openTripModal('${sh.id}','${t.id}')`);
+    const empty=isEmptyTrip(t);
+    const active=!!(t.active&&!t.endTime);
+    const time=t.startTime||t.plannedStart;
+    const rbVal=t.rb||t.plannedRb||'';
+    const showStart=t.startTime||t.plannedStart||'—';
+    const showEnd=active?'פעיל':(t.endTime||t.plannedEnd||'—');
+    const timingLabel=tripTimingText(t,sh);
+    let statusCls='';
+    if(active) statusCls='status-active';
+    else if(!empty && t.endTime){
+      const x=tripTimingAgainstPlannedEnd(t,sh)||tripTimingFromDuration(t.startTime,t.endTime,shiftLine(sh));
+      if(x.status==='late') statusCls='status-late';
+      else if(x.status==='early') statusCls='status-early';
+      else statusCls='status-on_time';
+    }
+    const badges=[];
+    if(rbVal) badges.push(`<span class="tl-badge rb">${escapeHtml(rbVal)}</span>`);
+    if(t.trainNumber) badges.push(`<span class="tl-badge">רכבת ${escapeHtml(t.trainNumber)}</span>`);
+    if(timingLabel && !(empty && !active)) badges.push(`<span class="tl-badge ${statusCls}">${escapeHtml(timingLabel)}</span>`);
+
+    const subParts=[];
+    if(t.plannedStart && t.startTime){
+      subParts.push(`<span>תכנון: <span class="tl-time-range" dir="ltr">${escapeHtml(t.plannedStart)}–${escapeHtml(t.plannedEnd||'—')}</span></span>`);
+      subParts.push(`<span>בפועל: <span class="tl-time-range" dir="ltr">${escapeHtml(t.startTime)}–${active?'עכשיו':escapeHtml(t.endTime||'—')}</span></span>`);
+    }else if(!t.startTime && t.plannedStart){
+      const pDur=durationBetweenHm(t.plannedStart,t.plannedEnd);
+      subParts.push(`<span>מתוכנן · טרם התחיל${pDur?` · ${fmtMin(pDur)}`:''}</span>`);
+    }else if(t.startTime && t.endTime){
+      const aDur=durationBetweenHm(t.startTime,t.endTime);
+      if(aDur) subParts.push(`<span>משך בפועל: ${fmtMin(aDur)}</span>`);
+    }
+
+    const bodyHtml=`
+      <div class="tl-card-head">
+        <div class="tl-title-wrap">
+          <div class="timeline-title">${empty?'נסיעה ריקה':'סיבוב'} ${i+1}</div>
+          <span class="tl-type-sub">${empty?'ריק / דיפו':'מסחרית'}</span>
+        </div>
+        ${badges.length?`<div class="tl-badges">${badges.join('')}</div>`:''}
+      </div>
+      <div class="tl-route-box">
+        <div class="tl-route-row">
+          <div class="tl-route-place">
+            <span class="tl-route-lbl">תחילת נסיעה</span>
+            <strong class="tl-route-loc">${escapeHtml(t.startPoint||'—')}</strong>
+          </div>
+          <span class="tl-route-time">${escapeHtml(showStart)}</span>
+        </div>
+        <div class="tl-route-row">
+          <div class="tl-route-place">
+            <span class="tl-route-lbl">סיום נסיעה</span>
+            <strong class="tl-route-loc">${escapeHtml(t.endPoint||'—')}</strong>
+          </div>
+          <span class="tl-route-time">${escapeHtml(showEnd)}</span>
+        </div>
+      </div>
+      ${subParts.length?`<div class="tl-sub-meta">${subParts.join('')}</div>`:''}
+    `;
+    push(time,`${empty?'נסיעה ריקה':'סיבוב'} ${i+1}`,'',empty?'empty':'commercial',`openTripModal('${sh.id}','${t.id}')`,bodyHtml);
   });
   normalizedPlannedEvents(sh).forEach(e=>{
     const x=effectivePlannedEvent(sh,e);
@@ -2528,8 +2689,7 @@ function shiftTimelineHtml(sh){
     <span class="timeline-dot"></span>
     <div class="timeline-time">${escapeHtml(x.time)}</div>
     <div class="timeline-card ${x.onclick?'clickable':''}" ${x.onclick?`onclick="${x.onclick}" role="button" tabindex="0"`:''}>
-      <div class="timeline-title">${escapeHtml(x.title)}</div>
-      ${x.meta?`<div class="timeline-meta">${escapeHtml(x.meta)}</div>`:''}
+      ${x.bodyHtml || `<div class="timeline-title">${escapeHtml(x.title)}</div>${x.meta?`<div class="timeline-meta">${escapeHtml(x.meta)}</div>`:''}`}
     </div>
   </div>`).join('')}</div>`;
 }
@@ -2756,7 +2916,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       </summary>
       <div class="shift-section-acc-body">
         ${tripsHtmlForShift(sh)}
-        <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>התחל סיבוב</span></button></div>
+        <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>הוסף סיבוב</span></button></div>
       </div>
     </details>`}
 
@@ -4657,8 +4817,15 @@ $('approvalModalBackdrop')?.addEventListener('click',closeApprovalModal);
 $('saveApprovalBtn')?.addEventListener('click',saveShiftApproval);
 $('closeTripModal')?.addEventListener('click',closeTripModal);
 $('tripModalBackdrop')?.addEventListener('click',closeTripModal);
-$('saveTripBtn')?.addEventListener('click',saveTrip);
-$('tripStartTime')?.addEventListener('change',()=>updateTripDurationUi({syncEnd:true}));
+$('saveTripBtn')?.addEventListener('click',()=>saveTrip({startNow:false}));
+$('saveAndStartTripBtn')?.addEventListener('click',()=>saveTrip({startNow:true}));
+$('tripStartPoint')?.addEventListener('change',()=>syncTripCustomPointUi('tripStartPoint','tripStartPointCustom'));
+$('tripEndPoint')?.addEventListener('change',()=>syncTripCustomPointUi('tripEndPoint','tripEndPointCustom'));
+$('tripStartNowBtn')?.addEventListener('click',()=>{ if($('tripStartTime')) $('tripStartTime').value=localTimeHm(); updateTripDurationUi(); });
+$('tripEndNowBtn')?.addEventListener('click',()=>{ if($('tripEndTime')) $('tripEndTime').value=localTimeHm(); syncTimingFromActualEnd(); });
+$('tripPlannedStartTime')?.addEventListener('change',()=>updateTripDurationUi({syncPlannedEnd:true}));
+$('tripPlannedEndTime')?.addEventListener('change',()=>updateTripDurationUi());
+$('tripStartTime')?.addEventListener('change',()=>updateTripDurationUi());
 $('tripType')?.addEventListener('change',updateTripTypeUi);
 $('tripTimingStatus')?.addEventListener('change',()=>updateTripDurationUi({syncEnd:true}));
 $('tripTimingMinutes')?.addEventListener('input',()=>updateTripDurationUi({syncEnd:true}));

@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=108b">
+  <link rel="stylesheet" href="./css/app.css?v=108c">
 </head>
 <body>
 <header>
@@ -1048,70 +1048,104 @@
         </select>
         <div id="tripTypeHint" class="note">בנסיעה מסחרית מחושב בזמן / איחור / הקדמה לפי הגדרות הקו.</div>
       </div>
-      <div style="height:10px"></div>
 
-      <div class="grid">
-        <div>
-          <label>התחלה</label>
-          <select id="tripStartPoint">
-            <option value="">לא חובה — אפשר לבחור אחר כך</option>
-          </select><div id="tripSmartHint" class="trip-smart-hint hidden"></div>
-        </div>
-        <div id="tripPlannedStartWrap" class="hidden">
-          <label>שעת התחלה מתוכננת</label>
-          <input id="tripPlannedStartTime" type="time">
-        </div>
-        <div>
-          <label>שעת התחלה בפועל</label>
-          <input id="tripStartTime" type="time">
-        </div>
-        <div>
-          <label>מספר RB <span class="note">(לא חובה)</span></label>
-          <input id="tripRb" type="text" maxlength="60" placeholder="אפשר להשאיר ריק">
-        </div>
-        <div>
-          <label>מספר רכבת <span class="note">(לא חובה)</span></label>
-          <input id="tripTrainNumber" type="text" maxlength="60" inputmode="numeric" placeholder="אפשר להשאיר ריק">
+      <div class="trip-modal-group">
+        <div class="trip-modal-group-title">מסלול הנסיעה</div>
+        <div class="grid">
+          <div>
+            <label>נקודת התחלה</label>
+            <select id="tripStartPoint">
+              <option value="">לא חובה — אפשר לבחור אחר כך</option>
+            </select>
+            <input id="tripStartPointCustom" class="hidden" type="text" maxlength="80" placeholder="הקלד מיקום התחלה" style="margin-top:6px">
+            <div id="tripSmartHint" class="trip-smart-hint hidden"></div>
+          </div>
+          <div>
+            <label>נקודת סיום</label>
+            <select id="tripEndPoint">
+              <option value="">לא חובה — אפשר לבחור אחר כך</option>
+            </select>
+            <input id="tripEndPointCustom" class="hidden" type="text" maxlength="80" placeholder="הקלד מיקום סיום" style="margin-top:6px">
+          </div>
         </div>
       </div>
 
-      <div id="tripPostDriveFields" class="hidden">
-        <div style="height:10px"></div>
+      <div class="trip-modal-group">
+        <div class="trip-modal-group-title">זמנים מתוכננים (סידור)</div>
         <div class="grid">
+          <div id="tripPlannedStartWrap">
+            <label>התחלה מתוכננת</label>
+            <input id="tripPlannedStartTime" type="time">
+          </div>
           <div id="tripPlannedEndWrap">
-            <label>שעת סיום מתוכננת</label>
+            <label>סיום מתוכנן</label>
             <input id="tripPlannedEndTime" type="time">
           </div>
+        </div>
+      </div>
+
+      <div class="trip-modal-group">
+        <div class="trip-modal-group-title">זמנים בפועל <span class="note">(אופציונלי לסיבוב מתוכנן)</span></div>
+        <div class="grid">
           <div>
-            <label>שעת סיום בפועל</label>
+            <div class="trip-label-row">
+              <label for="tripStartTime">התחלה בפועל</label>
+              <button type="button" class="trip-now-chip" id="tripStartNowBtn">עכשיו</button>
+            </div>
+            <input id="tripStartTime" type="time">
+          </div>
+          <div>
+            <div class="trip-label-row">
+              <label for="tripEndTime">סיום בפועל</label>
+              <button type="button" class="trip-now-chip" id="tripEndNowBtn">עכשיו</button>
+            </div>
             <input id="tripEndTime" type="time">
           </div>
         </div>
+      </div>
 
-        <div id="tripTimingControls">
-        <div style="height:10px"></div>
+      <div class="trip-modal-group">
         <div class="grid">
           <div>
-            <label>הגעה</label>
-            <select id="tripTimingStatus">
-              <option value="on_time">בזמן</option>
-              <option value="late">איחור</option>
-              <option value="early">הקדמה</option>
-            </select>
+            <label>מספר RB <span class="note">(לא חובה)</span></label>
+            <input id="tripRb" type="text" maxlength="60" placeholder="למשל RB110">
           </div>
           <div>
-            <label>כמה דקות</label>
-            <input id="tripTimingMinutes" type="number" min="0" max="180" step="1" value="0">
+            <label>מספר רכבת <span class="note">(לא חובה)</span></label>
+            <input id="tripTrainNumber" type="text" maxlength="60" inputmode="numeric" placeholder="אפשר להשאיר ריק">
           </div>
         </div>
+      </div>
+
+      <div id="tripPostDriveFields">
+        <div id="tripTimingControls">
+          <div style="height:10px"></div>
+          <div class="grid">
+            <div>
+              <label>הגעה</label>
+              <select id="tripTimingStatus">
+                <option value="on_time">בזמן</option>
+                <option value="late">איחור</option>
+                <option value="early">הקדמה</option>
+              </select>
+            </div>
+            <div>
+              <label>כמה דקות</label>
+              <input id="tripTimingMinutes" type="number" min="0" max="180" step="1" value="0">
+            </div>
+          </div>
         </div>
 
         <div id="tripDurationSummary" class="trip-duration-summary"></div>
-        <div id="tripTimingNote" class="note" style="margin-top:8px">בנסיעה מסחרית זמן הסיבוב והטולרנס נלקחים מהגדרות הקו. שינוי איחור/הקדמה יעדכן את שעת הסיום בפועל, ועדיין אפשר לשנות אותה ידנית.</div>
+        <div id="tripTimingNote" class="note" style="margin-top:8px">אפשר להוסיף כמה סיבובים מתוכננים מראש (בלי שעת התחלה בפועל), ואז להפעיל כל אחד בזמן המשמרת.</div>
       </div>
-      <div id="tripQuickHint" class="note" style="margin-top:10px">להתחלת נסיעה אפשר לשמור גם בלי נקודת התחלה ולעדכן אותה אחר כך. השעה כבר הוכנסה אוטומטית.</div>
+
+      <div id="tripQuickHint" class="note hidden"></div>
       <div style="height:12px"></div>
-      <button class="primary" id="saveTripBtn" type="button" style="width:100%">שמור חצי סיבוב</button>
+      <div class="trip-modal-actions">
+        <button class="primary" id="saveTripBtn" type="button">הוסף סיבוב</button>
+        <button class="secondary" id="saveAndStartTripBtn" type="button">▶ הוסף והתחל עכשיו</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1165,7 +1199,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=108b"></script>
+<script src="./js/app.js?v=108c"></script>
 
 
 <script type="module" src="./js/push.js"></script>
