@@ -5214,6 +5214,27 @@ function renderBulkEditPerShift(){
   setTimeout(enhanceDateInputs,0);
 }
 
+function daysBetweenIso(fromIso, toIso){
+  const m1=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fromIso||''));
+  const m2=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(toIso||''));
+  if(!m1 || !m2) return null;
+  const t1=Date.UTC(Number(m1[1]),Number(m1[2])-1,Number(m1[3]));
+  const t2=Date.UTC(Number(m2[1]),Number(m2[2])-1,Number(m2[3]));
+  return Math.round((t2-t1)/86400000);
+}
+
+function syncBulkDuplicateStartDateFromPreset(){
+  const items=selectedShiftsChrono();
+  const mode=$('bulkDuplicateDays')?.value||'7';
+  const startInp=$('bulkDuplicateStartDate');
+  if(!items.length || !startInp || mode==='custom') return;
+  const delta=Number(mode);
+  if(Number.isFinite(delta)){
+    startInp.value=addDaysIso(items[0].date,delta)||'';
+    refreshDateInputDisplays();
+  }
+}
+
 function openBulkEditModal(){
   const items=selectedShiftsChrono();
   if(!items.length) return;
@@ -5227,11 +5248,13 @@ function openBulkEditModal(){
   if($('bulkAllNote')) $('bulkAllNote').value='';
   if($('bulkAllReplaceNote')) $('bulkAllReplaceNote').checked=false;
   if($('bulkDuplicateDays')) $('bulkDuplicateDays').value='7';
+  if($('bulkDuplicateStartDate')) $('bulkDuplicateStartDate').value=addDaysIso(items[0].date,7)||'';
   renderBulkEditPerShift();
   setBulkEditTab('perShift');
   $('bulkEditModal').classList.remove('hidden');
   $('bulkEditModal').setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');
+  setTimeout(refreshDateInputDisplays,0);
 }
 
 function closeBulkEditModal(){
@@ -5294,7 +5317,8 @@ function applyBulkExtrasToSelected(){
   if(!items.length) return;
   const extraLoop=$('bulkAllExtraLoop')?.value||'__keep__';
   const nightLine=$('bulkAllNightLine')?.value||'__keep__';
-  const bonusRaw=($('bulkAllBonus')?.value??'').trim();
+  const bonusInput=$('bulkAllBonus');
+  const bonusRaw=String(bonusInput?.value??'').trim().replace(',','.');
   const noteRaw=($('bulkAllNote')?.value??'').trim();
   const replaceNote=!!$('bulkAllReplaceNote')?.checked;
 
@@ -5302,12 +5326,21 @@ function applyBulkExtrasToSelected(){
     alert('בחר לפחות שדה אחד להחלה על המשמרות המסומנות.');
     return;
   }
+  let parsedBonus=null;
+  if(bonusRaw!==''){
+    if(!/^\d+(\.\d+)?$/.test(bonusRaw) || !Number.isFinite(Number(bonusRaw)) || Number(bonusRaw)<0){
+      alert('יש להזין סכום מספרי תקין (0 ומעלה) בשדה „תוספת ידנית ₪“.');
+      bonusInput?.focus();
+      return;
+    }
+    parsedBonus=String(Number(bonusRaw));
+  }
   const changedIds=[];
   items.forEach(sh=>{
     const leave=isLeaveShift(sh);
     if(!leave && extraLoop!=='__keep__') sh.extraLoopType=extraLoop;
     if(!leave && nightLine!=='__keep__') sh.nightLineType=nightLine;
-    if(bonusRaw!=='') sh.bonus=String(Number(bonusRaw)||0);
+    if(parsedBonus!==null) sh.bonus=parsedBonus;
     if(noteRaw!==''){
       sh.notes=replaceNote || !String(sh.notes||'').trim()
         ? noteRaw
@@ -5366,17 +5399,58 @@ function convertSelectedToLeave(leaveType){
 function duplicateSelectedShifts(){
   const items=selectedShiftsChrono();
   if(!items.length) return;
-  const delta=Number($('bulkDuplicateDays')?.value||7);
-  let added=0, skipped=0;
+  const baseDate=items[0].date;
+  const startDate=$('bulkDuplicateStartDate')?.value||'';
+  let delta=daysBetweenIso(baseDate,startDate);
+  if(delta===null){
+    const preset=Number($('bulkDuplicateDays')?.value||7);
+    delta=Number.isFinite(preset)?preset:7;
+  }
+  if(delta===0){
+    alert('תאריך ההתחלה לשכפול זהה לתאריך המשמרת הראשונה — בחר תאריך אחר.');
+    return;
+  }
+
+  // Pre-check DD compatibility for every target date (e.g., weekday DD landing on Friday/Saturday)
+  const dayBucket=d=>(d===5?'fri':(d===6?'sat':'wk'));
+  const planRows=items.map(sh=>{
+    const newDate=addDaysIso(sh.date,delta);
+    const isLeave=isLeaveShift(sh);
+    const hasDd=!isLeave && sh.ddType && sh.ddNumber!=='';
+    const ln=shiftLine(sh);
+    const srcDow=new Date(sh.date+'T12:00:00').getDay();
+    const dstDow=newDate?new Date(newDate+'T12:00:00').getDay():-1;
+    const crossedWeekend=dstDow>=0 && dayBucket(srcDow)!==dayBucket(dstDow);
+    const tpl=hasDd && newDate ? resolveDdTemplate(newDate,sh.ddType,sh.ddNumber,ln) : null;
+    const ddMismatch=hasDd && !!newDate && (!tpl || crossedWeekend);
+    return {sh,newDate,isLeave,hasDd,ln,tpl,ddMismatch};
+  }).filter(x=>!!x.newDate);
+
+  const mismatches=planRows.filter(x=>x.ddMismatch);
+  if(mismatches.length){
+    const lines=mismatches.map(x=>`• ${formatDateHe(x.newDate)} (${dayNameHe(x.newDate)}) — ${displayDdNumber(x.sh.ddType,x.sh.ddNumber)} לא מתאים ליום זה`);
+    const ok=confirm(
+      `שים לב — חלק מהמשמרות נופלות על ימים שבהם ה־DD לא מתאים:\n${lines.join('\n')}\n\n` +
+      `להעתיק עבורן רק את שעות המשמרת (ללא DD וללא סיבובים)?\n` +
+      `אישור = העתק שעות בלבד ללא סיבובים\nביטול = בטל שכפול כדי לבחור תאריך אחר`
+    );
+    if(!ok) return;
+  }
+
+  let added=0, skipped=0, hoursOnlyCount=0;
   const createdIds=[];
 
-  items.forEach(sh=>{
-    const newDate=addDaysIso(sh.date,delta);
-    if(!newDate) return;
-    const isLeave=isLeaveShift(sh);
+  planRows.forEach(({sh,newDate,isLeave,hasDd,ln,tpl,ddMismatch})=>{
+    const effDdType=ddMismatch?'':sh.ddType;
+    const effDdNumber=ddMismatch?'':sh.ddNumber;
+    const effStart=(!ddMismatch && tpl)?operationalToClock(tpl.start):sh.start;
+    const effEnd=(!ddMismatch && tpl)?operationalToClock(tpl.end):sh.end;
+
     const existsSame=shifts.some(x=>
       x.date===newDate &&
-      (isLeave ? x.dayType===sh.dayType : (x.ddType===sh.ddType && String(x.ddNumber||'')===String(sh.ddNumber||'') && x.start===sh.start && x.end===sh.end))
+      (isLeave
+        ? x.dayType===sh.dayType
+        : (x.ddType===effDdType && String(x.ddNumber||'')===String(effDdNumber||'') && x.start===effStart && x.end===effEnd))
     );
     if(existsSame){ skipped++; return; }
 
@@ -5384,20 +5458,25 @@ function duplicateSelectedShifts(){
       ...sh,
       id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
       date:newDate,
+      start:effStart,
+      end:effEnd,
+      ddType:effDdType,
+      ddNumber:effDdNumber,
       reports:[],
       approvals:[]
     };
-    if(!isLeave && sh.ddType && sh.ddNumber!==''){
-      const ln=shiftLine(sh);
-      const tpl=resolveDdTemplate(newDate,sh.ddType,sh.ddNumber,ln);
+    if(!isLeave && hasDd && !ddMismatch && tpl){
       const plan=snapshotDdPlan(newDate,sh.ddType,sh.ddNumber,ln);
-      if(tpl){
-        copy.start=operationalToClock(tpl.start);
-        copy.end=operationalToClock(tpl.end);
-      }
+      copy.dayType=ddLooksLikeSplit(tpl)?'split':'auto';
       copy.trips=plan.trips;
       copy.plannedEvents=plan.plannedEvents;
       copy.ddPlanSnapshot=plan.ddPlanSnapshot;
+    }else if(!isLeave && ddMismatch){
+      copy.dayType='auto';
+      copy.trips=[];
+      copy.plannedEvents=[];
+      copy.ddPlanSnapshot=null;
+      hoursOnlyCount++;
     }else if(!isLeave){
       copy.trips=normalizedTrips(sh).map(t=>({
         ...t,
@@ -5411,7 +5490,8 @@ function duplicateSelectedShifts(){
   });
 
   finishBulkShiftMutation(createdIds);
-  const msg=[`שוכפלו ${added} משמרות קדימה (+${delta} ימים).`];
+  const msg=[`שוכפלו ${added} משמרות (החל מ־${formatDateHe(addDaysIso(baseDate,delta))}).`];
+  if(hoursOnlyCount) msg.push(`${hoursOnlyCount} ${hoursOnlyCount===1?'משמרת הועתקה':'משמרות הועתקו'} עם שעות בלבד (ללא DD וסיבובים).`);
   if(skipped) msg.push(`${skipped} משמרות שכבר קיימות באותו תאריך דולגו.`);
   alert(msg.join('\n'));
 }
@@ -5427,6 +5507,10 @@ $('saveBulkEditPerShiftBtn')?.addEventListener('click',saveBulkEditPerShift);
 $('bulkApplyExtrasBtn')?.addEventListener('click',applyBulkExtrasToSelected);
 $('bulkConvertSickBtn')?.addEventListener('click',()=>convertSelectedToLeave('sick'));
 $('bulkConvertVacationBtn')?.addEventListener('click',()=>convertSelectedToLeave('vacation'));
+$('bulkDuplicateDays')?.addEventListener('change',syncBulkDuplicateStartDateFromPreset);
+$('bulkDuplicateStartDate')?.addEventListener('change',()=>{
+  if($('bulkDuplicateDays')) $('bulkDuplicateDays').value='custom';
+});
 $('bulkDuplicateBtn')?.addEventListener('click',duplicateSelectedShifts);
 $('openMonthlyEntry').onclick=openMonthlyEntry;
 $('closeMonthlyEntry').onclick=closeMonthlyEntry;

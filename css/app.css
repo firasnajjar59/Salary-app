@@ -4711,6 +4711,31 @@ html[data-theme=dark] .bulk-edit-card-tag{
   color:#e5e7ff;
 }
 
+/* 1.9.4 — Fix sticky .bulk-actions z-index above .ios-date-shell */
+.bulk-edit-card,
+.bulk-all-card{
+  position:relative;
+  z-index:1;
+  isolation:isolate;
+}
+#bulkEditModal .bulk-actions,
+#monthlyEntryModal .bulk-actions{
+  position:sticky;
+  bottom:0;
+  z-index:25;
+  margin-top:12px;
+  padding:12px 0 calc(6px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 82%,rgba(247,248,255,0));
+}
+html[data-theme=dark] #bulkEditModal .bulk-actions,
+html[data-theme=dark] #monthlyEntryModal .bulk-actions{
+  background:linear-gradient(to top,#1b1b1f 82%,rgba(27,27,31,0));
+}
+#bulkEditModal .modal-header{
+  z-index:30;
+}
+
+
 
 
 
