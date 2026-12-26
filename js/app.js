@@ -3,8 +3,8 @@ const KEY_SHIFTS='salaryApp.shifts.v1', KEY_SETTINGS='salaryApp.settings.v1', KE
 const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=109;
-const APP_VERSION_LABEL='1.9';
+const APP_VERSION=110;
+const APP_VERSION_LABEL='2.0';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -58,12 +58,12 @@ function bindSettingsDirtyTracking(){
   const root=$('settings'); if(!root || root.dataset.dirtyBound==='1') return;
   root.dataset.dirtyBound='1';
   root.addEventListener('input',e=>{
-    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#otherDeductPct')){
+    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#studyFundPct,#studyFundBaseMode,#otherDeductPct')){
       markSettingsDirty();
     }
   });
   root.addEventListener('change',e=>{
-    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#otherDeductPct')){
+    if(e.target.matches('[data-line-op-planned],[data-line-op-tolerance],[data-line-point],#baseRate,#travelPerDay,#travelMonthlyCap,#perDiemPerDay,#nightPct,#holidayPct,#nightStart,#nightEnd,#regularDailyHours,#ot125Hours,#halfLoopAmount,#fullLoopAmount,#nightLine2Amount,#nightLine3Amount,#nightLineOver3Amount,#tax10UpTo,#tax14UpTo,#tax20UpTo,#tax31UpTo,#tax35UpTo,#tax47UpTo,#niReducedUpTo,#niMaxIncome,#niLowPct,#niHighPct,#healthLowPct,#healthHighPct,#creditPoints,#creditPointValue,#pensionPct,#pensionBaseHours,#studyFundPct,#studyFundBaseMode,#otherDeductPct')){
       markSettingsDirty();
     }
   });
@@ -499,11 +499,485 @@ let drivePendingAction=null;
 
 const HOME_WIDGETS=[
   {id:'forecast',label:'תחזית שכר'},
+  {id:'netGoal',label:'יעד שכר נטו'},
   {id:'calendar',label:'לוח שנה'},
   {id:'analytics',label:'השוואה וגרפים'},
   {id:'shiftValue',label:'כמה שווה לי משמרת?'}
 ];
 let homeLayoutDraft=[];
+
+const APP_GOAL_KEY='salaryApp.netGoal.v1';
+function getMonthlyNetGoal(){
+  try{
+    const n=Number(JSON.parse(localStorage.getItem(APP_GOAL_KEY)||'0'));
+    return Number.isFinite(n) && n>0 ? n : 0;
+  }catch(_){ return 0; }
+}
+function setMonthlyNetGoal(val){
+  const n=Number(val);
+  const clean=(Number.isFinite(n) && n>0) ? Math.round(n) : 0;
+  localStorage.setItem(APP_GOAL_KEY,JSON.stringify(clean));
+  renderTodayDashboard();
+}
+
+const APP_LEAVE_BAL_KEY='salaryApp.leaveBalance.v1';
+const DEFAULT_LEAVE_BAL_CFG={
+  asOfDate:'',
+  sickOpening:0,
+  vacationOpening:0,
+  sickMonthlyRate:1.5,
+  vacationMonthlyRate:1.0,
+  fullTimeHours:182,
+  capAt100Pct:true
+};
+function getLeaveBalanceConfig(){
+  let raw={};
+  try{ raw=JSON.parse(localStorage.getItem(APP_LEAVE_BAL_KEY)||'{}')||{}; }catch(_){ raw={}; }
+  const num=(v,def,min=0)=>{
+    const n=Number(v);
+    return Number.isFinite(n) && n>=min ? n : def;
+  };
+  return {
+    asOfDate:/^\d{4}-\d{2}-\d{2}$/.test(String(raw.asOfDate||'')) ? String(raw.asOfDate) : '',
+    sickOpening:num(raw.sickOpening,0,-999),
+    vacationOpening:num(raw.vacationOpening,0,-999),
+    sickMonthlyRate:num(raw.sickMonthlyRate,1.5,0),
+    vacationMonthlyRate:num(raw.vacationMonthlyRate,1.0,0),
+    fullTimeHours:Math.max(1,num(raw.fullTimeHours,182,1)),
+    capAt100Pct:raw.capAt100Pct!==false
+  };
+}
+function saveLeaveBalanceConfig(patch){
+  const next=Object.assign(getLeaveBalanceConfig(),patch||{});
+  localStorage.setItem(APP_LEAVE_BAL_KEY,JSON.stringify(next));
+  renderLeaveBalanceUi();
+}
+function fmtDaysNum(n){
+  const v=Math.round(Number(n||0)*100)/100;
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/,'');
+}
+function calcLeaveBalances(targetYm=''){
+  const cfg=getLeaveBalanceConfig();
+  const cutoff=cfg.asOfDate || '';
+  const relevant=shifts.filter(sh=>sh && sh.date && (!cutoff || sh.date>cutoff));
+
+  const regMinByMonth={};
+  let sickUsed=0, vacUsed=0;
+  relevant.forEach(sh=>{
+    const c=calcShift(sh);
+    if(sh.dayType==='sick') sickUsed+=1;
+    else if(sh.dayType==='vacation') vacUsed+=1;
+
+    // Job percentage uses regular hours (excluding Saturday 225% shifts)
+    if(c.type!=='saturday' && (c.regMin||0)>0){
+      const ym=sh.date.slice(0,7);
+      regMinByMonth[ym]=(regMinByMonth[ym]||0)+(c.regMin||0);
+    }
+  });
+
+  let sickAccrued=0, vacAccrued=0;
+  const monthBreakdown={};
+  Object.entries(regMinByMonth).forEach(([ym,regMin])=>{
+    const regHours=regMin/60;
+    const rawPct=regHours/cfg.fullTimeHours;
+    const jobPct=cfg.capAt100Pct ? Math.min(1,rawPct) : rawPct;
+    const mSick=jobPct*cfg.sickMonthlyRate;
+    const mVac=jobPct*cfg.vacationMonthlyRate;
+    sickAccrued+=mSick;
+    vacAccrued+=mVac;
+    monthBreakdown[ym]={regHours,jobPct,mSick,mVac};
+  });
+
+  const activeYm=targetYm || localDateIso().slice(0,7);
+  const currentMonthInfo=monthBreakdown[activeYm] || {regHours:0,jobPct:0,mSick:0,mVac:0};
+  return {
+    cfg,
+    sickOpening:cfg.sickOpening,
+    vacOpening:cfg.vacationOpening,
+    sickAccrued,
+    vacAccrued,
+    sickUsed,
+    vacUsed,
+    currentSick:cfg.sickOpening+sickAccrued-sickUsed,
+    currentVac:cfg.vacationOpening+vacAccrued-vacUsed,
+    monthsCount:Object.keys(regMinByMonth).length,
+    currentMonthInfo,
+    activeYm
+  };
+}
+function renderLeaveBalanceUi(){
+  const targetYm=$('monthFilter')?.value || localDateIso().slice(0,7);
+  const b=calcLeaveBalances(targetYm);
+  const cfg=b.cfg;
+  const asOfText=cfg.asOfDate ? `נכון ל־${formatDateHe(cfg.asOfDate)}` : 'ללא תאריך פתיחה (מחושב על כל המשמרות)';
+  const pctDisplay=Math.round((b.currentMonthInfo.jobPct||0)*100);
+  const regHDisplay=Math.round((b.currentMonthInfo.regHours||0)*10)/10;
+
+  const summaryBody=$('leaveBalanceSummaryBody');
+  if(summaryBody){
+    summaryBody.innerHTML=`
+      <div class="leave-bal-grid">
+        <div class="leave-bal-tile sick">
+          <span class="leave-bal-tile-lbl">יתרת ימי מחלה</span>
+          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentSick)} ימים</strong>
+          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.sickOpening)} · צבירה +${fmtDaysNum(b.sickAccrued)} · נוצלו −${b.sickUsed}</span>
+        </div>
+        <div class="leave-bal-tile vacation">
+          <span class="leave-bal-tile-lbl">יתרת ימי חופשה</span>
+          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentVac)} ימים</strong>
+          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.vacOpening)} · צבירה +${fmtDaysNum(b.vacAccrued)} · נוצלו −${b.vacUsed}</span>
+        </div>
+      </div>
+      <div class="leave-bal-meta">
+        <div><strong>יתרת פתיחה:</strong> ${escapeHtml(asOfText)} (רק ימים ומשמרות שאחרי תאריך זה נכללים בחישוב).</div>
+        <div><strong>חודש ${escapeHtml(monthLabelHe(b.activeYm))}:</strong> ${regHDisplay} / ${cfg.fullTimeHours} שע׳ רגילות (${pctDisplay}% משרה) ← +${fmtDaysNum(b.currentMonthInfo.mSick)} מחלה · +${fmtDaysNum(b.currentMonthInfo.mVac)} חופשה.</div>
+      </div>`;
+  }
+
+  // Sync Settings inputs & preview
+  if($('leaveBalAsOfDate') && document.activeElement!==$('leaveBalAsOfDate')) $('leaveBalAsOfDate').value=cfg.asOfDate;
+  if($('leaveBalSickOpen') && document.activeElement!==$('leaveBalSickOpen')) $('leaveBalSickOpen').value=String(cfg.sickOpening);
+  if($('leaveBalVacOpen') && document.activeElement!==$('leaveBalVacOpen')) $('leaveBalVacOpen').value=String(cfg.vacationOpening);
+  if($('leaveBalSickRate') && document.activeElement!==$('leaveBalSickRate')) $('leaveBalSickRate').value=String(cfg.sickMonthlyRate);
+  if($('leaveBalVacRate') && document.activeElement!==$('leaveBalVacRate')) $('leaveBalVacRate').value=String(cfg.vacationMonthlyRate);
+  if($('leaveBalFullHours') && document.activeElement!==$('leaveBalFullHours')) $('leaveBalFullHours').value=String(cfg.fullTimeHours);
+  if($('leaveBalCap100')) $('leaveBalCap100').checked=!!cfg.capAt100Pct;
+
+  const preview=$('leaveBalSettingsPreview');
+  if(preview){
+    preview.innerHTML=`<strong>יתרה משוערת נוכחית:</strong> מחלה <strong>${fmtDaysNum(b.currentSick)}</strong> ימים · חופשה <strong>${fmtDaysNum(b.currentVac)}</strong> ימים<br><span class="muted">נוסחה: (שעות רגילות ÷ ${cfg.fullTimeHours})${cfg.capAt100Pct?' עד 100%':''} × ${cfg.sickMonthlyRate} מחלה / × ${cfg.vacationMonthlyRate} חופשה · ${escapeHtml(asOfText)}</span>`;
+  }
+  refreshDateInputDisplays();
+}
+
+function renderNetGoalWidget(accruedGross, forecastGross){
+  const body=$('netGoalBody');
+  const toggleBtn=$('toggleNetGoalEditBtn');
+  if(!body) return;
+  const goal=getMonthlyNetGoal();
+  if(toggleBtn) toggleBtn.textContent=goal>0?'ערוך יעד':'הגדר יעד';
+
+  if(!goal){
+    body.innerHTML=`<p class="note" style="margin:0">הגדר יעד נטו חודשי (למשל ₪14,000) כדי לראות פס התקדמות וכמה משמרות נשארו להגיע אליו.</p>`;
+    return;
+  }
+
+  const accNet=estimateNetDetails(accruedGross).net;
+  const fcNet=estimateNetDetails(forecastGross).net;
+  const accPct=Math.max(0,Math.min(100,Math.round((accNet/goal)*100)));
+  const fcPct=Math.max(0,Math.min(100,Math.round((fcNet/goal)*100)));
+  const gap=Math.max(0,goal-fcNet);
+
+  let insightHtml='';
+  if(gap<=0){
+    const surplus=Math.round(fcNet-goal);
+    insightHtml=`<div class="goal-insight-pill done">🎉 הצפי החודשי עומד ביעד!${surplus>0?` (+${currency(surplus)} מעל היעד)`:''}</div>`;
+  }else{
+    const s=getSettings();
+    const base=Number(s.baseRate||50);
+    const regH=Math.max(1,Number(s.regularDailyHours||8));
+    const oneRegGross=regH*base + Number(s.perDiemPerDay||0);
+    const oneSatGross=regH*base*2.25 + Number(s.perDiemPerDay||0);
+    const margRegNet=Math.max(1,estimateNetDetails(forecastGross+oneRegGross).net - fcNet);
+    const margSatNet=Math.max(1,estimateNetDetails(forecastGross+oneSatGross).net - fcNet);
+    const regNeed=Math.max(1,Math.ceil(gap/margRegNet));
+    const satNeed=Math.max(1,Math.ceil(gap/margSatNet));
+    insightHtml=`<div class="goal-insight-pill">חסרים עוד <strong>${currency(gap)}</strong> ליעד — בערך <strong>${regNeed}</strong> ${regNeed===1?'משמרת רגילה':'משמרות רגילות'} או <strong>${satNeed}</strong> ${satNeed===1?'משמרת שבת':'משמרות שבת'}.</div>`;
+  }
+
+  body.innerHTML=`
+    <div class="goal-progress-wrap">
+      <div class="goal-numbers-row">
+        <strong class="goal-big-val">${currency(fcNet)}</strong>
+        <span class="goal-target-meta">יעד: ${currency(goal)} (${fcPct}%)</span>
+      </div>
+      <div class="goal-bar-track" role="progressbar" aria-valuenow="${fcPct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="goal-bar-forecast" style="width:${fcPct}%"></div>
+        <div class="goal-bar-accrued" style="width:${accPct}%"></div>
+      </div>
+      <div class="goal-legend-row">
+        <span>נצבר עד היום: <strong>${currency(accNet)}</strong> (${accPct}%)</span>
+        <span>צפי חודש: <strong>${currency(fcNet)}</strong> (${fcPct}%)</span>
+      </div>
+      ${insightHtml}
+    </div>`;
+}
+
+// 1.9.6 — DD Profitability Statistics ("איזה DD הכי משתלם?")
+let ddStatsScope='month';
+function jumpToDdFromStats(ddCode, useAllMonths){
+  if($('shiftDdSearch')) $('shiftDdSearch').value=ddCode||'';
+  if($('shiftSearchAllMonths')) $('shiftSearchAllMonths').checked=!!useAllMonths;
+  if(!useAllMonths && $('monthFilter')?.value && $('shiftMonthFilter')){
+    $('shiftMonthFilter').value=$('monthFilter').value;
+  }
+  showAppTab('shifts');
+  renderShifts();
+}
+window.jumpToDdFromStats=jumpToDdFromStats;
+
+function renderDdProfitabilityStats(){
+  const body=$('ddStatsBody');
+  const badge=$('ddStatsBadge');
+  if(!body) return;
+  const sortMode=$('ddStatsSort')?.value || 'hourly';
+  const month=$('monthFilter')?.value || '';
+  const source=(ddStatsScope==='all' || !month)
+    ? shifts.filter(sh=>sh && !isLeaveShift(sh))
+    : shifts.filter(sh=>sh && !isLeaveShift(sh) && String(sh.date||'').startsWith(month));
+
+  document.querySelectorAll('[data-dd-stats-scope]').forEach(btn=>{
+    btn.classList.toggle('active',btn.dataset.ddStatsScope===ddStatsScope);
+  });
+
+  if(!source.length){
+    if(badge) badge.textContent='אין נתונים';
+    body.innerHTML=`<p class="note" style="margin:4px 0 0">אין משמרות עבודה בתקופה שנבחרה.</p>`;
+    return;
+  }
+
+  let allPayNoTravel=0, allWorkedMin=0;
+  const groups={};
+  source.forEach(sh=>{
+    const c=calcShift(sh);
+    const workedMin=Math.max(0,Number(c.workedMinutes||c.grossMinutes||0));
+    const shiftPay=Math.max(0,Number(c.pay||0)-Number(c.travel||0));
+    allPayNoTravel+=shiftPay;
+    allWorkedMin+=workedMin;
+
+    if(!sh.ddType || sh.ddNumber==='' || sh.ddNumber===null || sh.ddNumber===undefined) return;
+    const lineKey=shiftLine(sh);
+    const code=displayDdNumber(sh.ddType,sh.ddNumber);
+    const gKey=`${lineKey}::${code}`;
+    if(!groups[gKey]){
+      groups[gKey]={
+        code,
+        lineKey,
+        lineName:lineLabel(lineKey),
+        count:0,
+        totalPay:0,
+        totalWorkedMin:0,
+        totalExtraMin:0,
+        satCount:0
+      };
+    }
+    const g=groups[gKey];
+    g.count++;
+    g.totalPay+=shiftPay;
+    g.totalWorkedMin+=workedMin;
+    g.totalExtraMin+=Number(c.ot1Min||0)+Number(c.ot2Min||0)+Number(c.nightMin||0);
+    if(c.type==='saturday') g.satCount++;
+  });
+
+  const travelInfo=monthlyTravelForShifts(source);
+  const totalGross=allPayNoTravel+(ddStatsScope==='month'?travelInfo.paid:0);
+  const effGrossHour=allWorkedMin>0 ? (totalGross/(allWorkedMin/60)) : 0;
+  const effNetHour=(ddStatsScope==='month' && allWorkedMin>0)
+    ? (estimateNetDetails(totalGross).net/(allWorkedMin/60))
+    : 0;
+
+  const list=Object.values(groups).map(g=>{
+    const avgPay=g.totalPay/g.count;
+    const avgWorkedMin=g.totalWorkedMin/g.count;
+    const avgExtraMin=g.totalExtraMin/g.count;
+    const payPerHour=g.totalWorkedMin>0 ? (g.totalPay/(g.totalWorkedMin/60)) : 0;
+    return {...g,avgPay,avgWorkedMin,avgExtraMin,payPerHour};
+  });
+
+  list.sort((a,b)=>{
+    if(sortMode==='avgPay') return b.avgPay-a.avgPay || b.payPerHour-a.payPerHour;
+    if(sortMode==='extraMin') return b.avgExtraMin-a.avgExtraMin || b.payPerHour-a.payPerHour;
+    if(sortMode==='count') return b.count-a.count || b.payPerHour-a.payPerHour;
+    return b.payPerHour-a.payPerHour || b.avgPay-a.avgPay;
+  });
+
+  if(badge){
+    badge.textContent=list.length
+      ? `${list[0].code} · ${currency(list[0].payPerHour)}/ש׳`
+      : `${currency(effGrossHour)}/ש׳`;
+  }
+
+  const hourlyHtml=`<div class="dd-stats-hourly-bar">
+    <div class="dd-stats-hourly-box">
+      <span>שכר אפקטיבי (ברוטו לשעה)</span>
+      <strong>${currency(effGrossHour)} / ש׳</strong>
+    </div>
+    <div class="dd-stats-hourly-box">
+      <span>${ddStatsScope==='month'?'נטו משוער לשעת עבודה':'סה״כ שעות בתקופה'}</span>
+      <strong>${ddStatsScope==='month'?`${currency(effNetHour)} / ש׳`:fmtMin(allWorkedMin)}</strong>
+    </div>
+  </div>`;
+
+  if(!list.length){
+    body.innerHTML=`${hourlyHtml}<p class="note" style="margin:4px 0 0">לא הוזנו מספרי DD במשמרות בתקופה זו.</p>`;
+    return;
+  }
+
+  const useAll=ddStatsScope==='all';
+  const rowsHtml=list.slice(0,15).map((g,idx)=>{
+    const metricMain=sortMode==='avgPay'
+      ? `${currency(g.avgPay)} / משמ׳`
+      : (sortMode==='extraMin'
+        ? `${fmtMin(Math.round(g.avgExtraMin))} נוס׳/לילה`
+        : (sortMode==='count'
+          ? `${g.count} משמ׳`
+          : `${currency(g.payPerHour)} / ש׳`));
+    return `<div class="dd-stat-row${idx===0?' is-top':''}" role="button" tabindex="0" onclick="jumpToDdFromStats('${escapeHtml(g.code)}',${useAll?'true':'false'})">
+      <div class="dd-stat-head">
+        <div class="dd-stat-title">
+          <strong>${escapeHtml(g.code)}</strong>
+          <span class="shift-hero-line-badge">קו ${escapeHtml(g.lineName)}</span>
+          ${idx===0?'<span class="dd-stat-rank-pill">🏆 #1 הכי משתלם</span>':''}
+        </div>
+        <span class="dd-stat-rate">${escapeHtml(metricMain)}</span>
+      </div>
+      <div class="dd-stat-meta">
+        <span>×${g.count} ${g.count===1?'משמרת':'משמרות'} · ממוצע ${currency(g.avgPay)} (${currency(g.payPerHour)}/ש׳)</span>
+        <span>משך ${fmtMin(Math.round(g.avgWorkedMin))}${g.avgExtraMin>0?` · נוס׳/לילה ${fmtMin(Math.round(g.avgExtraMin))}`:''}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML=`${hourlyHtml}<div class="dd-stats-list">${rowsHtml}</div><p class="note" style="margin:8px 0 0">לחיצה על כל DD תציג את כל המשמרות שלו. החישוב לא כולל נסיעות חודשיות כדי להשוות נטו את שווי ה־DD.</p>`;
+}
+
+// 1.9.6 — Smart ICS Calendar Export (stable UID + incrementing SEQUENCE for in-place updates)
+function icsEscape(str){
+  return String(str||'')
+    .replace(/\\/g,'\\\\')
+    .replace(/\r?\n/g,'\\n')
+    .replace(/,/g,'\\,')
+    .replace(/;/g,'\\;');
+}
+function icsDateOnly(dateIso, addDay=0){
+  const iso=addDay ? addDaysIso(dateIso,addDay) : dateIso;
+  return String(iso||'').replace(/-/g,'');
+}
+function icsLocalDateTime(dateIso, hm, addDay=0){
+  const d=icsDateOnly(dateIso,addDay);
+  const [h,m]=String(hm||'00:00').split(':');
+  return `${d}T${String(h||'00').padStart(2,'0')}${String(m||'00').padStart(2,'0')}00`;
+}
+function icsUtcStampNow(){
+  return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+}
+function shiftToVevent(sh){
+  if(!sh || !sh.id || !sh.date) return '';
+  const uid=`shift-${sh.id}@salary-app.local`;
+  const seq=Math.max(0,Number(sh.icsSeq||0));
+  const dtstamp=icsUtcStampNow();
+  const isLeave=isLeaveShift(sh);
+  const c=calcShift(sh);
+
+  let summary='', location='', dtLines=[], descLines=[];
+  if(isLeave){
+    const lbl=leaveTypeLabel(sh.dayType);
+    summary=`${lbl} (${c.leavePayPct}%)`;
+    dtLines=[
+      `DTSTART;VALUE=DATE:${icsDateOnly(sh.date,0)}`,
+      `DTEND;VALUE=DATE:${icsDateOnly(sh.date,1)}`
+    ];
+    descLines.push(`סוג: ${lbl} · תשלום ${c.leavePayPct}%`);
+    if(sh.notes) descLines.push(`הערות: ${sh.notes}`);
+  }else{
+    const dd=(sh.ddType && sh.ddNumber!=='') ? displayDdNumber(sh.ddType,sh.ddNumber) : '';
+    const lineName=lineLabel(shiftLine(sh));
+    summary=dd ? `משמרת ${dd} (קו ${lineName})` : `משמרת · קו ${lineName}`;
+    const route=shiftRouteEndpoints(sh);
+    if(route.start && route.end) location=`${route.start} ← ${route.end}`;
+    else location=route.start || route.end || '';
+
+    const startHm=sh.start || '08:00';
+    const endHm=(sh.dayType==='split' && sh.splitEnd2 && !sh.splitDidNotReturn)
+      ? sh.splitEnd2
+      : (sh.end || startHm);
+    const sMin=toMin(startHm);
+    const eMin=toMin(endHm);
+    const endsNextDay=(eMin<=sMin);
+    dtLines=[
+      `DTSTART:${icsLocalDateTime(sh.date,startHm,0)}`,
+      `DTEND:${icsLocalDateTime(sh.date,endHm,endsNextDay?1:0)}`
+    ];
+    if(dd) descLines.push(`סידור: ${dd} (קו ${lineName})`);
+    if(sh.dayType==='split'){
+      const p1=`${sh.start||'—'}–${sh.splitEnd1||sh.end||'—'}`;
+      const p2=(sh.splitStart2&&sh.splitEnd2&&!sh.splitDidNotReturn)?` / ${sh.splitStart2}–${sh.splitEnd2}`:'';
+      descLines.push(`משמרת פיצול: ${p1}${p2}`);
+    }else{
+      descLines.push(`שעות: ${startHm}–${endHm}`);
+    }
+    if(location) descLines.push(`מסלול: ${location}`);
+    if(sh.notes) descLines.push(`הערות: ${sh.notes}`);
+  }
+
+  const lines=[
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `SEQUENCE:${seq}`,
+    `DTSTAMP:${dtstamp}`,
+    ...dtLines,
+    `SUMMARY:${icsEscape(summary)}`,
+    location ? `LOCATION:${icsEscape(location)}` : '',
+    descLines.length ? `DESCRIPTION:${icsEscape(descLines.join('\n'))}` : '',
+    'STATUS:CONFIRMED',
+    ...(!isLeave ? [
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${icsEscape(summary)}`,
+      'TRIGGER:-PT60M',
+      'END:VALARM'
+    ] : []),
+    'END:VEVENT'
+  ].filter(Boolean);
+  return lines.join('\r\n');
+}
+function downloadIcsEvents(filename, events){
+  const body=[
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//SalaryApp//Hebrew Driver Schedule//HE',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...events,
+    'END:VCALENDAR'
+  ].join('\r\n')+'\r\n';
+  const blob=new Blob([body],{type:'text/calendar;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function exportMonthShiftsToIcs(){
+  const month=$('shiftMonthFilter')?.value || '';
+  const list=month ? shifts.filter(sh=>sh && String(sh.date||'').startsWith(month)) : shifts.slice();
+  if(!list.length){
+    alert('אין משמרות בחודש שנבחר לייצוא ליומן.');
+    return;
+  }
+  const events=list.map(shiftToVevent).filter(Boolean);
+  if(!events.length) return;
+  list.forEach(sh=>{ sh.icsExportedSeq=Math.max(0,Number(sh.icsSeq||0)); });
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  downloadIcsEvents(`shifts-${month||'all'}.ics`,events);
+}
+function exportSingleShiftToIcs(shiftId){
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh) return;
+  const ev=shiftToVevent(sh);
+  if(!ev) return;
+  sh.icsExportedSeq=Math.max(0,Number(sh.icsSeq||0));
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  const dd=(sh.ddType&&sh.ddNumber!=='')?`-${sh.ddType}${sh.ddNumber}`:'';
+  downloadIcsEvents(`shift-${sh.date}${dd}.ics`,[ev]);
+  if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===shiftId){
+    openShiftDetails(shiftId,{historyMode:'pop'});
+  }
+}
+window.exportSingleShiftToIcs=exportSingleShiftToIcs;
 
 const ANALYTICS_CHARTS=[
   {id:'gross',label:'ברוטו'},
@@ -780,6 +1254,147 @@ function populateReportTypeSelect(selected=''){
   select.innerHTML=types.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   select.value=selected && types.includes(selected)?selected:types[0];
 }
+const APP_REPORT_TPL_KEY='salaryApp.reportTemplates.v1';
+const DEFAULT_REPORT_TEMPLATES=[
+  {id:'tpl_light',title:'איחור רמזור',typeHint:'איחור',text:'עיכוב עקב תקלת רמזור/תיעדוף — איחור בנסיעה.'},
+  {id:'tpl_doors',title:'תקלת דלתות',typeHint:'תקלה',text:'תקלה בפתיחה/סגירת דלתות ברכבת — דווח לחדר בקרה.'},
+  {id:'tpl_passenger',title:'אירוע נוסע',typeHint:'נוסע',text:'אירוע חריג עם נוסע בתחנה/ברכבת — טופל ודווח לבקרה.'},
+  {id:'tpl_late_dep',title:'איחור יציאה',typeHint:'איחור',text:'איחור ביציאה מתחנת מוצא — דווח לסדרן/בקרה.'},
+  {id:'tpl_train',title:'תקלה ברכבת',typeHint:'תקלה',text:'תקלה טכנית ברכבת — בוצע דיווח לבקרה והמתנה להנחיות.'}
+];
+function getCustomReportTemplates(){
+  try{
+    const arr=JSON.parse(localStorage.getItem(APP_REPORT_TPL_KEY)||'[]');
+    if(!Array.isArray(arr)) return [];
+    return arr.filter(x=>x && x.title && x.text).map(x=>({
+      id:String(x.id||`ctpl_${Math.random().toString(36).slice(2,8)}`),
+      title:String(x.title).trim(),
+      type:String(x.type||'').trim(),
+      text:String(x.text).trim(),
+      custom:true
+    }));
+  }catch(_){ return []; }
+}
+function saveCustomReportTemplates(list){
+  localStorage.setItem(APP_REPORT_TPL_KEY,JSON.stringify(Array.isArray(list)?list:[]));
+}
+function getAllReportTemplates(){
+  return [...getCustomReportTemplates(), ...DEFAULT_REPORT_TEMPLATES];
+}
+function renderReportQuickTemplates(){
+  const host=$('reportQuickTemplatesChips');
+  if(!host) return;
+  const list=getAllReportTemplates();
+  host.innerHTML=list.map(t=>`
+    <button type="button" class="quick-tpl-chip" data-report-tpl="${escapeHtml(t.id)}">
+      <span>${escapeHtml(t.title)}</span>
+      ${t.custom?`<span class="quick-tpl-del" data-del-report-tpl="${escapeHtml(t.id)}" title="מחק טמפלט" aria-label="מחק טמפלט">×</span>`:''}
+    </button>`).join('');
+  host.querySelectorAll('[data-del-report-tpl]').forEach(delBtn=>{
+    delBtn.addEventListener('click',e=>{
+      e.stopPropagation();
+      const id=delBtn.dataset.delReportTpl;
+      saveCustomReportTemplates(getCustomReportTemplates().filter(x=>x.id!==id));
+      renderReportQuickTemplates();
+    });
+  });
+  host.querySelectorAll('[data-report-tpl]').forEach(btn=>{
+    btn.addEventListener('click',()=>applyReportTemplate(btn.dataset.reportTpl));
+  });
+}
+function applyReportTemplate(tplId){
+  const tpl=getAllReportTemplates().find(x=>x.id===tplId);
+  if(!tpl) return;
+  if(!editingReportId && $('reportEventTime')) $('reportEventTime').value=localTimeHm();
+  const typeSel=$('reportType');
+  if(typeSel){
+    const opts=[...typeSel.options].map(o=>o.value);
+    const exact=tpl.type && opts.includes(tpl.type) ? tpl.type : '';
+    const hint=!exact && tpl.typeHint ? opts.find(v=>v.includes(tpl.typeHint)) : '';
+    if(exact || hint) typeSel.value=exact || hint;
+  }
+  let text=tpl.text;
+  const sh=shifts.find(x=>x.id===reportShiftId);
+  if(sh){
+    const active=activeTripForShift(sh);
+    if(active){
+      if($('reportTrip') && !$('reportTrip').value) $('reportTrip').value=active.id;
+      if(active.trainNumber && !text.includes(String(active.trainNumber))){
+        text=`רכבת ${active.trainNumber}: ${text}`;
+      }
+    }
+  }
+  const desc=$('reportDescription');
+  if(desc){
+    const cur=String(desc.value||'').trim();
+    const isPrevTemplate=getAllReportTemplates().some(t=>cur===t.text || cur.endsWith(t.text));
+    desc.value=(!cur || isPrevTemplate) ? text : `${cur}\n${text}`;
+    desc.focus();
+  }
+}
+function saveCurrentReportAsTemplate(){
+  const text=String($('reportDescription')?.value||'').trim();
+  if(!text){ alert('כתוב קודם טקסט בתיאור האירוע כדי לשמור אותו כטמפלט.'); return; }
+  const title=String(prompt('שם קצר לטמפלט המהיר (למשל: תקלת כרטיסן):','')||'').trim();
+  if(!title) return;
+  const type=String($('reportType')?.value||'').trim();
+  const list=getCustomReportTemplates();
+  list.unshift({id:`ctpl_${Date.now()}`,title,type,text,custom:true});
+  saveCustomReportTemplates(list.slice(0,20));
+  renderReportQuickTemplates();
+}
+function copyTextToClipboard(text, btnEl=null){
+  const finish=()=>{
+    if(btnEl){
+      const orig=btnEl.dataset.origLabel || btnEl.textContent;
+      btnEl.dataset.origLabel=orig;
+      btnEl.classList.add('copied');
+      btnEl.textContent='✓ הועתק!';
+      setTimeout(()=>{
+        btnEl.classList.remove('copied');
+        btnEl.textContent=orig;
+      },1800);
+    }
+  };
+  if(navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
+    navigator.clipboard.writeText(text).then(finish).catch(()=>{
+      fallbackCopyText(text);
+      finish();
+    });
+  }else{
+    fallbackCopyText(text);
+    finish();
+  }
+}
+function fallbackCopyText(text){
+  const ta=document.createElement('textarea');
+  ta.value=text;
+  ta.setAttribute('readonly','');
+  ta.style.position='fixed';
+  ta.style.opacity='0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); }catch(_){}
+  ta.remove();
+}
+function copyShiftReportsToWhatsApp(shiftId, reportId='', btnEl=null){
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh) return;
+  const all=normalizedReports(sh);
+  const items=reportId ? all.filter(r=>r.id===reportId) : all;
+  if(!items.length){ alert('אין דוחות להעתקה במשמרת זו.'); return; }
+  const dd=(sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
+  const header=`📋 דוח נהג — ${formatDateHe(sh.date)} (${dayNameHe(sh.date)}) · ${dd}`;
+  const lines=items.map(r=>{
+    const trip=r.tripId ? tripById(sh,r.tripId) : null;
+    const trainPart=trip?.trainNumber ? ` | רכבת ${trip.trainNumber}` : '';
+    const routePart=trip?.startPoint ? ` (${trip.startPoint}${trip.endPoint?` ← ${trip.endPoint}`:''})` : '';
+    return `• ${r.eventTime||'—'} | ${r.type||'דוח'}${trainPart}${routePart}\n  ${r.description||''}`;
+  });
+  copyTextToClipboard(`${header}\n${lines.join('\n')}`, btnEl);
+}
+window.copyShiftReportsToWhatsApp=copyShiftReportsToWhatsApp;
+
 function openReportModal(shiftId,reportId=''){
   const sh=shifts.find(x=>x.id===shiftId);
   if(!sh) return;
@@ -800,6 +1415,7 @@ function openReportModal(shiftId,reportId=''){
   if(tripSelect){tripSelect.innerHTML=`<option value="">ללא קישור לנסיעה</option>`+normalizedTrips(sh).map((t,i)=>`<option value="${escapeHtml(t.id)}">חצי ${i+1} · ${escapeHtml(tripLabel(t))}</option>`).join('');tripSelect.value=existing?.tripId||'';}
   $('reportDescription').value=existing?.description||'';
   $('saveReportBtn').textContent=existing?'שמור שינויים':'שמור דוח';
+  renderReportQuickTemplates();
 
   $('reportModal').classList.remove('hidden');
   $('reportModal').setAttribute('aria-hidden','false');
@@ -877,6 +1493,7 @@ function reportsHtmlForShift(sh){
         ${r.tripId&&tripById(sh,r.tripId)?`<div class="report-accordion-created">נסיעה: ${escapeHtml(tripLabel(tripById(sh,r.tripId)))}</div>`:''}
         <div class="report-text">${escapeHtml(r.description||'')}</div>
         <div class="report-actions">
+          <button type="button" class="wa-copy-btn" onclick="copyShiftReportsToWhatsApp('${sh.id}','${r.id}',this)">📋 העתק</button>
           <button type="button" class="secondary" onclick="openReportModal('${sh.id}','${r.id}')">ערוך</button>
           <button type="button" class="danger" onclick="deleteDriverReport('${sh.id}','${r.id}')">מחק</button>
         </div>
@@ -1378,6 +1995,63 @@ function normalizedApprovals(sh){
 function approvalById(sh,id){
   return normalizedApprovals(sh).find(a=>a.id===id);
 }
+const DEFAULT_APPROVAL_PRESETS=['הארכת משמרת','קיצור סיבוב','יציאה לדיפו','החלפת רכבת','שינוי סידור','חצי סיבוב נוסף'];
+function getRecentApprovers(){
+  const pairs=[];
+  shifts.forEach(sh=>{
+    normalizedApprovals(sh).forEach(a=>{
+      const name=String(a?.approvedBy||'').trim();
+      if(name) pairs.push({name,ts:String(a.createdAt||sh.date||'')});
+    });
+  });
+  pairs.sort((a,b)=>b.ts.localeCompare(a.ts));
+  const seen=new Set(), out=[];
+  pairs.forEach(p=>{
+    const key=p.name.toLowerCase();
+    if(seen.has(key)) return;
+    seen.add(key);
+    out.push(p.name);
+  });
+  return out.slice(0,8);
+}
+function renderApprovalQuickChips(){
+  const whatHost=$('approvalQuickWhatChips');
+  if(whatHost){
+    whatHost.innerHTML=DEFAULT_APPROVAL_PRESETS.map(lbl=>`<button type="button" class="quick-tpl-chip" data-approval-what="${escapeHtml(lbl)}">${escapeHtml(lbl)}</button>`).join('');
+    whatHost.querySelectorAll('[data-approval-what]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const inp=$('approvalWhat');
+        if(inp){ inp.value=btn.dataset.approvalWhat||''; inp.focus(); }
+      });
+    });
+  }
+  const byBox=$('approvalRecentByBox');
+  const byHost=$('approvalRecentByChips');
+  const recent=getRecentApprovers();
+  if(byBox && byHost){
+    byBox.classList.toggle('hidden',!recent.length);
+    byHost.innerHTML=recent.map(name=>`<button type="button" class="quick-tpl-chip" data-approval-by="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('');
+    byHost.querySelectorAll('[data-approval-by]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const inp=$('approvalBy');
+        if(inp){ inp.value=btn.dataset.approvalBy||''; inp.focus(); }
+      });
+    });
+  }
+}
+function copyShiftApprovalsToWhatsApp(shiftId, approvalId='', btnEl=null){
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh) return;
+  const all=normalizedApprovals(sh);
+  const items=approvalId ? all.filter(a=>a.id===approvalId) : all;
+  if(!items.length){ alert('אין אישורים להעתקה במשמרת זו.'); return; }
+  const dd=(sh.ddType&&sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh));
+  const header=`✅ אישור / שינוי משמרת — ${formatDateHe(sh.date)} (${dayNameHe(sh.date)}) · ${dd}`;
+  const lines=items.map(a=>`• ${a.what||''} (באישור: ${a.approvedBy||'—'})${a.note?`\n  ${a.note}`:''}`);
+  copyTextToClipboard(`${header}\n${lines.join('\n')}`, btnEl);
+}
+window.copyShiftApprovalsToWhatsApp=copyShiftApprovalsToWhatsApp;
+
 function openApprovalModal(shiftId,approvalId=''){
   const sh=shifts.find(x=>x.id===shiftId);
   if(!sh) return;
@@ -1391,6 +2065,7 @@ function openApprovalModal(shiftId,approvalId=''){
   $('approvalBy').value=existing?.approvedBy||'';
   $('approvalNote').value=existing?.note||'';
   $('saveApprovalBtn').textContent=existing?'שמור שינויים':'שמור';
+  renderApprovalQuickChips();
   $('approvalModal').classList.remove('hidden');
   $('approvalModal').setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');
@@ -1456,6 +2131,7 @@ function approvalsHtmlForShift(sh){
       </div>
       ${a.note?`<div class="approval-card-text">${escapeHtml(a.note)}</div>`:''}
       <div class="approval-actions">
+        <button type="button" class="wa-copy-btn" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','${a.id}',this)">📋 העתק</button>
         <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}','${a.id}')">ערוך</button>
         <button type="button" class="danger" onclick="deleteShiftApproval('${sh.id}','${a.id}')">מחק</button>
       </div>
@@ -1469,7 +2145,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','otherDeductPct'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2158,6 +2834,31 @@ function shiftAbsoluteRange(sh){
   return {startAbs,endAbs,durationMin:Math.max(0,endAbs-startAbs)};
 }
 
+function nextDayRestInfo(sh, allList=shifts){
+  if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return null;
+  const curRange=shiftAbsoluteRange(sh);
+  if(!curRange) return null;
+  const nextDate=addDaysIso(sh.date,1);
+  if(!nextDate) return null;
+  const nextDayShifts=(Array.isArray(allList)?allList:[])
+    .filter(x=>x && x.id!==sh.id && x.date===nextDate && !isLeaveShift(x))
+    .map(x=>({sh:x,range:shiftAbsoluteRange(x)}))
+    .filter(x=>x.range)
+    .sort((a,b)=>a.range.startAbs-b.range.startAbs);
+  if(!nextDayShifts.length) return null;
+  const next=nextDayShifts[0];
+  const restMin=next.range.startAbs-curRange.endAbs;
+  let status='ok';
+  if(restMin<480) status='warn';
+  else if(restMin<540) status='tight';
+  const extendMin=Math.max(0,restMin-480);
+  const label=restMin<0 ? 'חפיפה למחר' : `מנוחה ${fmtMin(restMin)}`;
+  const title=restMin<0
+    ? `חפיפה עם המשמרת של מחר (${next.sh.start||''})`
+    : `זמן מנוחה עד המשמרת של מחר (${next.sh.start||''}): ${fmtMin(restMin)}${extendMin>0?` · מרווח להארכה: ${fmtMin(extendMin)}`:' · אין מרווח להארכה'}`;
+  return {restMin,status,extendMin,label,title,nextShift:next.sh,nextStartAbs:next.range.startAbs};
+}
+
 function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
   if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return [];
   const warnings=[];
@@ -2231,6 +2932,91 @@ function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
         code:'split_under_3h',
         badge:`⚠ פיצול מתחת ל־3 שע׳ (${fmtMin(sp.gapMinutes)})`,
         detail:`הפסקת הפיצול בין יציאה 1 לכניסה 2 קצרה מ־3 שעות (${fmtMin(sp.gapMinutes)} בלבד)`
+      });
+    }
+  }
+
+  // Rule 4: Consecutive work days (>6 consecutive days without a weekly rest day)
+  const curId=sh.id || '__draft__';
+  const workDates=new Set();
+  (Array.isArray(allList)?allList:[]).forEach(x=>{
+    if(x && x.id!==curId && x.date && !isLeaveShift(x)) workDates.add(x.date);
+  });
+  workDates.add(sh.date);
+  let streak=1;
+  let probe=addDaysIso(sh.date,-1);
+  while(probe && workDates.has(probe) && streak<31){
+    streak++;
+    probe=addDaysIso(probe,-1);
+  }
+  if(streak>6){
+    warnings.push({
+      code:'consecutive_days',
+      badge:`⚠ רצף ${streak} ימי עבודה`,
+      detail:`עבודה ב־${streak} ימים רצופים ללא יום מנוחה שבועי (מעל 6 ימים)`
+    });
+  }
+
+  // Rule 5: Weekly hours (>58h) & weekly overtime (>16h) in Sun–Sat work week
+  if(typeof weekStartSundayIso==='function'){
+    const weekStart=weekStartSundayIso(sh.date);
+    const weekEnd=addDaysIso(weekStart,6);
+    if(weekStart && weekEnd){
+      const weekShifts=(Array.isArray(allList)?allList:[])
+        .filter(x=>x && x.id!==curId && x.date && x.date>=weekStart && x.date<=weekEnd && !isLeaveShift(x));
+      weekShifts.push(sh);
+      let weekWorkedMin=0, weekOtMin=0;
+      weekShifts.forEach(ws=>{
+        const wc=calcShift(ws);
+        weekWorkedMin+=Number(wc.workedMinutes||0);
+        weekOtMin+=Number(wc.ot1Min||0)+Number(wc.ot2Min||0);
+      });
+      if(weekWorkedMin>3480){
+        warnings.push({
+          code:'weekly_over_58h',
+          badge:`⚠ שבוע ${fmtMin(weekWorkedMin)} (>58 שע׳)`,
+          detail:`סה״כ שעות עבודה בשבוע (${formatDateHe(weekStart)}–${formatDateHe(weekEnd)}): ${fmtMin(weekWorkedMin)} — מעל תקרת 58 שעות`
+        });
+      }
+      if(weekOtMin>960){
+        warnings.push({
+          code:'weekly_ot_over_16h',
+          badge:`⚠ נוספות שבועיות ${fmtMin(weekOtMin)} (>16 שע׳)`,
+          detail:`שעות נוספות בשבוע (${formatDateHe(weekStart)}–${formatDateHe(weekEnd)}): ${fmtMin(weekOtMin)} — מעל מכסת 16 שעות נוספות`
+        });
+      }
+    }
+  }
+
+  // Rule 6: Regulation 168 — continuous driving >4h (240m) without >=30m break (from documented/planned trips)
+  const rawTrips=normalizedTrips(sh);
+  if(rawTrips.length){
+    const segs=[];
+    rawTrips.forEach(t=>{
+      const sHm=t.startTime || t.plannedStart;
+      const eHm=t.endTime || t.plannedEnd;
+      if(!sHm || !eHm) return;
+      const sRel=timelineSortMinute(sHm,sh.start);
+      let eRel=timelineSortMinute(eHm,sh.start);
+      if(eRel<sRel) eRel+=1440;
+      const dur=eRel-sRel;
+      if(dur>0 && dur<900) segs.push({s:sRel,e:eRel,dur});
+    });
+    segs.sort((a,b)=>a.s-b.s || a.e-b.e);
+    let curDrive=0, maxDrive=0, prevEnd=null;
+    segs.forEach(seg=>{
+      if(prevEnd!==null && (seg.s - prevEnd) >= 30){
+        curDrive=0;
+      }
+      curDrive+=seg.dur;
+      if(curDrive>maxDrive) maxDrive=curDrive;
+      prevEnd=Math.max(prevEnd===null?seg.e:prevEnd, seg.e);
+    });
+    if(maxDrive>240){
+      warnings.push({
+        code:'continuous_driving_4h',
+        badge:`⚠ נהיגה רצופה ${fmtMin(maxDrive)} (>4 שע׳)`,
+        detail:`תקנה 168: ${fmtMin(maxDrive)} נהיגה רצופה ללא הפסקה של 30 דק׳ לפחות`
       });
     }
   }
@@ -2623,20 +3409,81 @@ function normalizeDdSearch(value){
   return String(value||'').toUpperCase().replace(/\s+/g,'').trim();
 }
 
+function shiftSearchHaystack(sh){
+  if(!sh) return '';
+  const parts=[];
+  if(sh.ddType && sh.ddNumber!=='' && sh.ddNumber!=null){
+    parts.push(`${sh.ddType}${sh.ddNumber}`,`${sh.ddType} ${sh.ddNumber}`,String(sh.ddNumber));
+  }
+  if(sh.line) parts.push(sh.line, lineLabel(sh.line));
+  if(sh.date){
+    const dHe=formatDateHe(sh.date);
+    parts.push(sh.date, dHe, dHe.slice(0,5), dayNameHe(sh.date));
+  }
+  const typeWords={
+    sick:'מחלה יום מחלה',
+    vacation:'חופש חופשה יום חופש',
+    split:'פיצול',
+    friday:'שישי',
+    saturday:'שבת',
+    holiday:'חג'
+  };
+  if(sh.dayType && typeWords[sh.dayType]) parts.push(typeWords[sh.dayType]);
+  if(sh.start) parts.push(sh.start);
+  if(sh.end) parts.push(sh.end);
+  if(sh.notes) parts.push(sh.notes);
+  if(!isLeaveShift(sh)){
+    const ep=shiftRouteEndpoints(sh);
+    if(ep.start) parts.push(ep.start);
+    if(ep.end) parts.push(ep.end);
+  }
+  normalizedTrips(sh).forEach(t=>{
+    if(t.startPoint) parts.push(t.startPoint);
+    if(t.endPoint) parts.push(t.endPoint);
+    if(t.rb) parts.push(t.rb);
+    if(t.plannedRb) parts.push(t.plannedRb);
+    if(t.trainNumber) parts.push(String(t.trainNumber), `רכבת ${t.trainNumber}`);
+    if(t.notes) parts.push(t.notes);
+  });
+  (Array.isArray(sh.reports)?sh.reports:[]).forEach(r=>{
+    if(r.type) parts.push(r.type);
+    if(r.description) parts.push(r.description);
+    if(r.eventTime) parts.push(r.eventTime);
+    if(r.location) parts.push(r.location);
+    if(r.trainNumber) parts.push(String(r.trainNumber), `רכבת ${r.trainNumber}`);
+  });
+  (Array.isArray(sh.approvals)?sh.approvals:[]).forEach(a=>{
+    if(a.what) parts.push(a.what);
+    if(a.approvedBy) parts.push(a.approvedBy);
+    if(a.note) parts.push(a.note);
+    if(a.approvalTime) parts.push(a.approvalTime);
+  });
+  return parts.join(' ').toLowerCase();
+}
+
 function getFilteredShifts(){
   const month=$('shiftMonthFilter')?.value || '';
   const special=$('shiftSpecialFilter')?.value || 'all';
-  const ddSearch=normalizeDdSearch($('shiftDdSearch')?.value || '');
+  const rawQuery=String($('shiftDdSearch')?.value || '').trim();
+  const searchAllMonths=!!$('shiftSearchAllMonths')?.checked;
+  const ignoreMonth=!!(searchAllMonths && rawQuery);
+  const tokens=rawQuery ? rawQuery.toLowerCase().split(/\s+/).filter(Boolean) : [];
 
   return shifts.filter(sh=>{
-    const monthOk=!month || sh.date.startsWith(month);
+    const monthOk=ignoreMonth || !month || sh.date.startsWith(month);
     if(!monthOk || !shiftMatchesSpecialFilter(sh,special)) return false;
 
-    if(ddSearch){
+    if(tokens.length){
+      const hay=shiftSearchHaystack(sh);
       const shiftDd=normalizeDdSearch(
         (sh.ddType && sh.ddNumber!=='') ? `${sh.ddType}${sh.ddNumber}` : ''
       );
-      if(!shiftDd.includes(ddSearch)) return false;
+      const matched=tokens.every(tok=>{
+        if(hay.includes(tok)) return true;
+        const normTok=normalizeDdSearch(tok);
+        return !!(shiftDd && normTok && shiftDd.includes(normTok));
+      });
+      if(!matched) return false;
     }
     return true;
   });
@@ -2715,12 +3562,13 @@ function renderShifts(){
     return String(a.start||'').localeCompare(String(b.start||''))*dir;
   });
 
+  const allMonthsActive=!!($('shiftSearchAllMonths')?.checked && String($('shiftDdSearch')?.value||'').trim());
   if($('shiftFilterCount')){
-    $('shiftFilterCount').textContent=`${filtered.length} ${filtered.length===1?'משמרת':'משמרות'}`;
+    $('shiftFilterCount').textContent=`${filtered.length} ${filtered.length===1?'משמרת':'משמרות'}${allMonthsActive?' (כל החודשים)':''}`;
   }
 
   if(!filtered.length){
-    $('shiftList').innerHTML='<div class="card muted">אין משמרות שמתאימות לחודש ולסינון שנבחרו.</div>';
+    $('shiftList').innerHTML=`<div class="card muted">${allMonthsActive?'אין משמרות שמתאימות לחיפוש ולסינון שנבחרו.':'אין משמרות שמתאימות לחודש ולסינון שנבחרו.'}</div>`;
     updateBulkDeleteBar();
     return;
   }
@@ -2744,6 +3592,7 @@ function renderShifts(){
     const hasDd=!isLeave && (sh.ddType && sh.ddNumber!=='');
     const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
     const lineName=lineLabel(shiftLine(sh));
+    const nextRest=isLeave?null:nextDayRestInfo(sh);
     const regHours=Number(getSettings().regularDailyHours||8);
     return `<article class="shift shift-card" data-shift-id="${escapeHtml(sh.id)}">
       <div class="shift-card-top">
@@ -2758,7 +3607,7 @@ function renderShifts(){
           <button type="button" class="shift-date-link" onclick="openShiftDetails('${sh.id}')">${sh.date.slice(8,10)}/${sh.date.slice(5,7)} · ${escapeHtml(dayNameHe(sh.date))}</button>
           ${isLeave
             ? `<span class="shift-leave-badge ${c.type}">${escapeHtml(label)} · ${c.leavePayPct}%</span>`
-            : (hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:'')}
+            : `${hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
         </div>
       </div>
 
@@ -3030,6 +3879,117 @@ function toggleLiveQuickMenu(){
   fab?.setAttribute('aria-expanded',open?'true':'false');
 }
 window.liveQuickAction=liveQuickAction;
+function clockFromAbsMin(absMin){
+  const m=((Math.round(absMin)%1440)+1440)%1440;
+  return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+}
+
+function liveShiftExtensionInfo(sh){
+  if(!sh || isLeaveShift(sh) || !sh.date || !sh.start || !sh.end) return null;
+  const range=shiftAbsoluteRange(sh);
+  if(!range) return null;
+  const isSplit=sh.dayType==='split';
+  const breakMin=Number(sh.breakMin||0);
+
+  let maxBy12h=null;
+  if(!isSplit) maxBy12h=range.startAbs+720+breakMin;
+
+  let maxByRest=null;
+  let nextStartStr='';
+  const nextRest=nextDayRestInfo(sh);
+  if(nextRest && Number.isFinite(nextRest.nextStartAbs)){
+    maxByRest=nextRest.nextStartAbs-480;
+    nextStartStr=nextRest.nextShift?.start || '';
+  }
+
+  if(maxBy12h===null && maxByRest===null) return null;
+
+  let limitAbs, reason;
+  if(maxBy12h!==null && maxByRest!==null){
+    if(maxByRest < maxBy12h){
+      limitAbs=maxByRest;
+      reason=`8 שע׳ מנוחה לפני מחר (${nextStartStr})`;
+    }else if(maxBy12h < maxByRest){
+      limitAbs=maxBy12h;
+      reason='תקרת 12 שע׳ עבודה';
+    }else{
+      limitAbs=maxBy12h;
+      reason=`תקרת 12 שע׳ ומנוחה למחר (${nextStartStr})`;
+    }
+  }else if(maxByRest!==null){
+    limitAbs=maxByRest;
+    reason=`8 שע׳ מנוחה לפני מחר (${nextStartStr})`;
+  }else{
+    limitAbs=maxBy12h;
+    reason='תקרת 12 שע׳ עבודה';
+  }
+
+  const startClockMin=toMin(sh.start);
+  const dayStart=range.startAbs-startClockMin;
+  const nowRel=timelineSortMinute(localTimeHm(),sh.start);
+  const nowAbs=dayStart+nowRel;
+  const limitClock=clockFromAbsMin(limitAbs);
+  const extraFromEnd=limitAbs-range.endAbs;
+
+  if(nowAbs>limitAbs){
+    return {
+      cls:'ext-warn',
+      left:`⚠ עברת את שעת הגבול (${limitClock})`,
+      right:reason
+    };
+  }
+  if(extraFromEnd<0){
+    return {
+      cls:'ext-warn',
+      left:`⚠ המשמרת חורגת ב־${fmtMin(Math.abs(extraFromEnd))} מהמותר (עד ${limitClock})`,
+      right:reason
+    };
+  }
+  if(extraFromEnd===0){
+    return {
+      cls:'ext-tight',
+      left:`⏱ אפשר למשוך עד ${limitClock} (אין מרווח הארכה)`,
+      right:reason
+    };
+  }
+  if(extraFromEnd<60){
+    return {
+      cls:'ext-tight',
+      left:`⏱ אפשר להאריך היום עד ${limitClock} (+${fmtMin(extraFromEnd)})`,
+      right:reason
+    };
+  }
+  return {
+    cls:'ext-ok',
+    left:`✅ אפשר להאריך היום עד ${limitClock} (+${fmtMin(extraFromEnd)})`,
+    right:reason
+  };
+}
+
+function liveNextTripCountdownInfo(sh, active){
+  if(!sh || !sh.start) return null;
+  const nowMin=timelineSortMinute(localTimeHm(),sh.start);
+  if(active){
+    if(!active.plannedEnd) return null;
+    let pe=timelineSortMinute(active.plannedEnd,sh.start);
+    if(active.startTime && pe<timelineSortMinute(active.startTime,sh.start)) pe+=1440;
+    const diff=pe-nowMin;
+    const dest=active.endPoint?` · ${active.endPoint}`:'';
+    if(diff>0) return {overdue:false, left:`🚆 סיבוב פעיל מסתיים בעוד ${fmtMin(diff)}`, right:`מתוכנן ${active.plannedEnd}${dest}`};
+    if(diff===0) return {overdue:false, left:'🚆 סיום סיבוב מתוכנן עכשיו', right:`${active.plannedEnd}${dest}`};
+    return {overdue:true, left:`⏰ סיבוב פעיל באיחור של ${fmtMin(Math.abs(diff))}`, right:`מתוכנן ${active.plannedEnd}${dest}`};
+  }
+  const next=nextUnstartedPlannedTrip(sh);
+  if(!next || !next.plannedStart) return null;
+  const ps=timelineSortMinute(next.plannedStart,sh.start);
+  const diff=ps-nowMin;
+  const route=next.startPoint ? `${next.startPoint}${next.endPoint?` ← ${next.endPoint}`:''}` : '';
+  const right=`${next.plannedStart}${route?` · ${route}`:''}`;
+  if(diff>0) return {overdue:false, left:`⏳ סיבוב הבא בעוד ${fmtMin(diff)}`, right};
+  if(diff===0) return {overdue:false, left:'⏳ הסיבוב הבא יוצא עכשיו', right};
+  return {overdue:true, left:`⏰ יציאה מתוכננת עברה לפני ${fmtMin(Math.abs(diff))}`, right};
+}
+
 function liveShiftPanelHtml(sh){
   const live=shiftLiveState(sh);
   if(!live.visible) return '';
@@ -3037,6 +3997,15 @@ function liveShiftPanelHtml(sh){
   const active=activeTripForShift(sh);
   const m=shiftOperationalMetrics(sh,{live:true});
   const statusText=live.state==='split_break'?'בהפסקת פיצול':'במשמרת';
+  const tripCd=liveNextTripCountdownInfo(sh,active);
+  const extInfo=liveShiftExtensionInfo(sh);
+  const intelPills=[];
+  if(tripCd){
+    intelPills.push(`<div class="live-intel-pill next-trip${tripCd.overdue?' overdue':''}"><span>${escapeHtml(tripCd.left)}</span><span style="opacity:.85">${escapeHtml(tripCd.right)}</span></div>`);
+  }
+  if(extInfo){
+    intelPills.push(`<div class="live-intel-pill ${extInfo.cls}"><span>${escapeHtml(extInfo.left)}</span><span style="opacity:.85">${escapeHtml(extInfo.right)}</span></div>`);
+  }
 
   return `<div class="live-shift-panel">
     <div class="live-shift-head"><strong><span class="live-dot"></span>סטטוס משמרת חי</strong><span class="filter-count">${escapeHtml(localTimeHm())}</span></div>
@@ -3047,6 +4016,7 @@ function liveShiftPanelHtml(sh){
       <div class="live-stat"><span>נהיגה מתועדת</span><strong>${fmtMin(m.driving)}</strong></div>
       <div class="live-stat"><span>הפסקות</span><strong>${m.breaksKnown?fmtMin(m.breakMinutes):'לא ידוע'}</strong></div>
     </div>
+    ${intelPills.length?`<div class="live-intel-stack">${intelPills.join('')}</div>`:''}
     ${active?`<div class="active-trip-card">
       <div class="active-trip-title">● סיבוב פעיל · ${escapeHtml(active.startPoint||'')}</div>
       <div class="active-trip-meta">התחיל ${escapeHtml(active.startTime||'—')} · זמן שחלף ${fmtMin(tripElapsedMinutes(sh,active))}${active.rb?` · ${escapeHtml(active.rb)}`:''}${active.trainNumber?` · רכבת ${escapeHtml(active.trainNumber)}`:''}</div>
@@ -3176,7 +4146,10 @@ function openShiftDetails(id,{historyMode='push'}={}){
   }
   $('shiftDetailsPageTitle').textContent=formatDateHe(sh.date);
   if($('shiftDetailsTopActions')){
+    const icsDirty=(sh.icsExportedSeq!==undefined && Number(sh.icsSeq||0)>Number(sh.icsExportedSeq||0));
+    const icsLabel=icsDirty ? '📅 עדכן יומן' : '📅 יומן';
     $('shiftDetailsTopActions').innerHTML=`
+      <button type="button" class="shift-top-btn${icsDirty?' ics-dirty':''}" onclick="exportSingleShiftToIcs('${sh.id}')" title="ייצוא או עדכון משמרת זו בלבד ביומן (.ics)">${icsLabel}</button>
       <button type="button" class="shift-top-btn" onclick="editShiftFromDetails('${sh.id}')">עריכה</button>
       <button type="button" class="shift-top-btn" onclick="exportShiftPdf('${sh.id}')">PDF</button>
     `;
@@ -3234,6 +4207,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
     ? `<div class="shift-split-meta" style="margin-top:0">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`
     : '';
   const complianceWarnings=validateShiftCompliance(sh);
+  const nextRest=isLeave?null:nextDayRestInfo(sh);
   const complianceWarningsHtml=complianceWarnings.length
     ? `<div class="shift-warnings-box" role="alert">${complianceWarnings.map(w=>`<div class="shift-warning-item">⚠ ${escapeHtml(w.detail)}</div>`).join('')}</div>`
     : '';
@@ -3245,7 +4219,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
           <strong class="shift-hero-title">${heroTitle}</strong>
           ${isLeave
             ? `<span class="shift-leave-badge ${c.type}">${c.leavePayPct}%</span>`
-            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}`}
+            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
         </div>
         ${!isLeave && dayLabel?`<span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>`:''}
       </div>
@@ -3369,6 +4343,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       ${approvalsHtmlForShift(sh)}
       <div class="detail-actions" style="margin-top:12px">
         <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}')">${materialIcon("add")}<span>הוסף</span> אישור / שינוי</button>
+        ${normalizedApprovals(sh).length?`<button type="button" class="wa-copy-btn" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','',this)">📋 העתק לוואטסאפ</button>`:''}
       </div>
     </div>
 
@@ -3380,6 +4355,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       ${reportsHtmlForShift(sh)}
       <div class="detail-actions" style="margin-top:12px">
         <button type="button" class="primary" onclick="openReportModal('${sh.id}')">${materialIcon("report")}<span>הוסף דוח</span></button>
+        ${normalizedReports(sh).length?`<button type="button" class="wa-copy-btn" onclick="copyShiftReportsToWhatsApp('${sh.id}','',this)">📋 העתק לוואטסאפ</button>`:''}
       </div>
     </div>
 
@@ -3702,6 +4678,11 @@ function estimateNetDetails(gross){
   const pensionBase=gross>0 ? Math.min(gross, fullPensionBase) : 0;
   const pensionPct=Math.max(0,Number(s.pensionPct||0));
   const pension=pensionBase*(pensionPct/100);
+  const rawStudyPct=(s.studyFundPct==='' || s.studyFundPct===undefined || s.studyFundPct===null) ? 2.5 : Number(s.studyFundPct);
+  const studyFundPct=(Number.isFinite(rawStudyPct) && rawStudyPct>=0) ? rawStudyPct : 2.5;
+  const studyFundBaseMode=(s.studyFundBaseMode==='gross') ? 'gross' : 'base';
+  const studyFundBase=studyFundBaseMode==='gross' ? Math.max(0,gross) : pensionBase;
+  const studyFund=studyFundBase*(studyFundPct/100);
   const unionDeduction=gross*(Number(s.otherDeductPct||0)/100);
 
   // Statutory Section 45a (2026): 35% income tax credit on employee pension deposit,
@@ -3730,10 +4711,11 @@ function estimateNetDetails(gross){
   );
   const insurance=nationalInsurance+healthInsurance;
 
-  const net=Math.max(0,gross-pension-unionDeduction-tax-nationalInsurance-healthInsurance);
+  const net=Math.max(0,gross-pension-studyFund-unionDeduction-tax-nationalInsurance-healthInsurance);
   return {
     gross,tax,taxBeforeCredits,taxCredits,creditPoints,creditPointValue,
     pensionBaseHours,fullPensionBase,pensionBase,pensionPct,
+    studyFundPct,studyFundBaseMode,studyFundBase,studyFund,
     pensionCreditEligibleDeposit,pensionTaxCredit,
     nationalInsurance,healthInsurance,insurance,pension,unionDeduction,net,
     customTaxUsed:!!customTax,
@@ -4019,6 +5001,18 @@ function renderSummary(){
       </div>
 
       <div class="payroll-accordion">
+        <button type="button" class="payroll-toggle" data-payroll-toggle="studyFundDetails">
+          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>קרן השתלמות עובד</strong></span>
+          <span class="payroll-amount">− ${currency(netDetails.studyFund)}</span>
+        </button>
+        <div id="studyFundDetails" class="payroll-details hidden">
+          <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.studyFundBaseMode==='gross'?'לפי כל הברוטו':`שכר בסיס · ${netDetails.pensionBaseHours} שע׳`})</span></span><span>${currency(netDetails.studyFundBase)}</span></div>
+          <div class="payroll-row"><span>אחוז קרן השתלמות</span><span>${netDetails.studyFundPct}%</span></div>
+          <div class="payroll-row"><strong>ניכוי קרן השתלמות</strong><strong>${currency(netDetails.studyFund)}</strong></div>
+        </div>
+      </div>
+
+      <div class="payroll-accordion">
         <button type="button" class="payroll-toggle" data-payroll-toggle="unionDetails">
           <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ניכוי ועד</strong></span>
           <span class="payroll-amount">− ${currency(netDetails.unionDeduction)}</span>
@@ -4045,6 +5039,8 @@ function renderSummary(){
       arrow.textContent=opening?'▼':'◀';
     };
   });
+  renderLeaveBalanceUi();
+  if(typeof renderDdProfitabilityStats==='function') renderDdProfitabilityStats();
 }
 
 
@@ -4789,6 +5785,27 @@ function monthlyExistingCount(date){
   return shifts.filter(sh=>sh.date===date).length;
 }
 
+function bulkDdOptionsHtml(date, line){
+  const items=allDdForDate(date,line);
+  return `<option value="">ללא משמרת</option>`+items.map(item=>{
+    const key=ddKey(item.type,item.number);
+    return `<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(item.start)}–${escapeHtml(item.end)}</option>`;
+  }).join('');
+}
+
+function applyMonthlyDefaultLineToEmptyRows(){
+  const defLine=$('monthlyEntryLine')?.value || defaultLineKey();
+  document.querySelectorAll('#monthlyEntryList .bulk-row').forEach(row=>{
+    const ddSel=row.querySelector('.bulk-dd-select');
+    const lineSel=row.querySelector('.bulk-line-select');
+    if(!ddSel || !lineSel) return;
+    if(ddSel.value) return; // preserve days where the user already selected a DD
+    lineSel.value=defLine;
+    ddSel.innerHTML=bulkDdOptionsHtml(row.dataset.bulkDate,defLine);
+    ddSel.value='';
+  });
+}
+
 function renderMonthlyEntry(){
   const month=$('monthlyEntryMonth').value;
   const dates=monthDateStrings(month);
@@ -4799,41 +5816,50 @@ function renderMonthlyEntry(){
     return;
   }
 
+  const lines=availableLines();
+  const defLine=$('monthlyEntryLine')?.value || defaultLineKey();
+  const lineOptsHtml=lines.map(x=>`<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}</option>`).join('');
+
   list.innerHTML=dates.map(date=>{
     const [,m,d]=date.split('-');
     const existing=monthlyExistingCount(date);
     const existingText=existing
-      ? `<span class="bulk-existing">${existing===1?'קיימת משמרת':'קיימות '+existing+' משמרות'}</span>`
+      ? `<span class="bulk-existing">${existing===1?'קיימת':'×'+existing}</span>`
       : '';
-
-    const line=$('monthlyEntryLine')?.value||'red';
-    const options=allDdForDate(date,line).map(item=>{
-      const key=ddKey(item.type,item.number);
-      const source=item.sourceTable==='thursday'?'חמישי':(item.sourceTable==='ddr'?'DDR':'שבוע');
-      return `<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(item.start)}–${escapeHtml(item.end)} · ${source}</option>`;
-    }).join('');
+    const shortDay=dayNameHe(date).replace(/^יום\s+/,'');
 
     return `
       <div class="bulk-row bulk-dd-row" data-bulk-date="${date}">
         <div class="bulk-date">
           ${d}/${m}
-          <small>${escapeHtml(dayNameHe(date))}</small>
+          <small>${escapeHtml(shortDay)}</small>
           ${existingText}
         </div>
-        <label>
-          <span class="hidden">בחירת DD / DDR ${date}</span>
-          <select class="bulk-dd-select" aria-label="בחירת DD / DDR ${date}">
-            <option value="">ללא משמרת</option>
-            ${options}
-          </select>
-        </label>
+        <select class="bulk-line-select" aria-label="בחירת קו ${date}">
+          ${lineOptsHtml}
+        </select>
+        <select class="bulk-dd-select" aria-label="בחירת DD / DDR ${date}">
+          ${bulkDdOptionsHtml(date,defLine)}
+        </select>
       </div>`;
   }).join('');
+
+  list.querySelectorAll('.bulk-row').forEach(row=>{
+    const lineSel=row.querySelector('.bulk-line-select');
+    const ddSel=row.querySelector('.bulk-dd-select');
+    if(!lineSel || !ddSel) return;
+    lineSel.value=lines.some(x=>x.key===defLine)?defLine:(lines[0]?.key||'red');
+    lineSel.addEventListener('change',()=>{
+      const chosenLine=lineSel.value || defaultLineKey();
+      ddSel.innerHTML=bulkDdOptionsHtml(row.dataset.bulkDate,chosenLine);
+      ddSel.value='';
+    });
+  });
 }
 
 function openMonthlyEntry(){
   setTimeout(refreshDateInputDisplays,0);
-  populateLineSelects();
+  populateLineSelects({monthlyEntryLine:'red'});
   const selectedMonth=$('shiftMonthFilter').value || currentMonth;
   $('monthlyEntryMonth').value=selectedMonth;
   renderMonthlyEntry();
@@ -4866,7 +5892,7 @@ function saveMonthlyEntry(){
 
     const type=m[1].toUpperCase();
     const number=m[2];
-    const line=$('monthlyEntryLine')?.value||'red';
+    const line=row.querySelector('.bulk-line-select')?.value || $('monthlyEntryLine')?.value || defaultLineKey();
     const tpl=resolveDdTemplate(date,type,number,line);
 
     if(!tpl){
@@ -4982,7 +6008,7 @@ $('closeDdEditor').onclick=closeDdEditor;
 $('ddEditorBackdrop').onclick=closeDdEditor;
 $('saveDdLocal').onclick=saveLocalDdEntry;
 $('ddEditLine')?.addEventListener('change',renderDdEditor);
-$('monthlyEntryLine')?.addEventListener('change',renderMonthlyEntry);
+$('monthlyEntryLine')?.addEventListener('change',applyMonthlyDefaultLineToEmptyRows);
 $('ddEditTable').addEventListener('change',()=>{$('ddEditType').value=$('ddEditTable').value==='ddr'?'DDR':'DD'; $('ddEditType').disabled=true;});
 $('ddEditType').disabled=true;
 $('ddPreset').addEventListener('change',e=>{ applyDdPreset(e.target.value); updateShiftValidationBanner(); });
@@ -4995,14 +6021,481 @@ populateLineSelects();
 refreshDdStatus();
 refreshDdPresetOptions();
 
+function selectedShiftsChrono(){
+  return shifts
+    .filter(sh=>selectedShiftIds.has(sh.id))
+    .slice()
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')) || String(a.start||'').localeCompare(String(b.start||'')));
+}
+
+function finishBulkShiftMutation(changedIds=[]){
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  changedIds.forEach(shiftId=>{
+    window.dispatchEvent(new CustomEvent('salary-shift-changed',{detail:{action:'update',shiftId}}));
+  });
+  selectedShiftIds.clear();
+  closeBulkEditModal();
+  renderShifts();
+  renderSummary();
+  renderTodayDashboard();
+  if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+}
+
+function bulkEditDdOptionsHtml(date, line, currentKey=''){
+  const items=allDdForDate(date,line);
+  const seen=new Set();
+  let html=`<option value="">ללא DD (ידני)</option>`;
+  items.forEach(item=>{
+    const key=ddKey(item.type,item.number);
+    seen.add(key);
+    html+=`<option value="${escapeHtml(key)}">${escapeHtml(key)} · ${escapeHtml(item.start)}–${escapeHtml(item.end)}</option>`;
+  });
+  if(currentKey && !seen.has(currentKey)){
+    html+=`<option value="${escapeHtml(currentKey)}">${escapeHtml(currentKey)} (נוכחי)</option>`;
+  }
+  return html;
+}
+
+function setBulkEditTab(tabName){
+  const activeTab=tabName==='applyAll'?'applyAll':'perShift';
+  document.querySelectorAll('[data-bulk-tab]').forEach(btn=>{
+    const isAct=btn.dataset.bulkTab===activeTab;
+    btn.classList.toggle('active',isAct);
+    btn.setAttribute('aria-selected',isAct?'true':'false');
+  });
+  $('bulkEditPanePerShift')?.classList.toggle('hidden',activeTab!=='perShift');
+  $('bulkEditPaneApplyAll')?.classList.toggle('hidden',activeTab!=='applyAll');
+}
+
+function renderBulkEditPerShift(){
+  const list=$('bulkEditList');
+  if(!list) return;
+  const items=selectedShiftsChrono();
+  const lines=availableLines();
+  const lineOptsHtml=lines.map(x=>`<option value="${escapeHtml(x.key)}">${escapeHtml(x.label)}</option>`).join('');
+
+  list.innerHTML=items.map((sh,idx)=>{
+    const isLeave=isLeaveShift(sh);
+    const curLine=shiftLine(sh);
+    const curDd=(!isLeave && sh.ddType && sh.ddNumber!=='')?ddKey(sh.ddType,sh.ddNumber):'';
+    const tag=isLeave
+      ? `${leaveTypeLabel(sh.dayType)} · ${Number(sh.leavePayPct??(sh.dayType==='vacation'?100:0))}%`
+      : (curDd ? `${curDd} · ${lineLabel(curLine)}` : `משמרת ${idx+1}`);
+
+    if(isLeave){
+      const pct=sh.leavePayPct!==undefined && sh.leavePayPct!==null && sh.leavePayPct!=='' ? Number(sh.leavePayPct) : (sh.dayType==='vacation'?100:0);
+      return `<div class="bulk-edit-card" data-be-id="${escapeHtml(sh.id)}" data-be-leave="1">
+        <div class="bulk-edit-card-head">
+          <span class="bulk-edit-card-tag">${escapeHtml(tag)}</span>
+          <span class="small muted">${escapeHtml(dayNameHe(sh.date))}</span>
+        </div>
+        <div class="bulk-edit-row-2">
+          <div class="bulk-edit-field">
+            <label>תאריך</label>
+            <input type="date" class="be-date" value="${escapeHtml(sh.date||'')}">
+          </div>
+          <div class="bulk-edit-field">
+            <label>סוג יום</label>
+            <select class="be-leave-type">
+              <option value="sick" ${sh.dayType==='sick'?'selected':''}>יום מחלה</option>
+              <option value="vacation" ${sh.dayType==='vacation'?'selected':''}>יום חופש</option>
+            </select>
+          </div>
+        </div>
+        <div class="bulk-edit-field">
+          <label>אחוז תשלום %</label>
+          <input type="number" class="be-leave-pct" min="0" max="200" step="1" value="${escapeHtml(String(pct))}">
+        </div>
+      </div>`;
+    }
+
+    return `<div class="bulk-edit-card" data-be-id="${escapeHtml(sh.id)}" data-be-orig-dd="${escapeHtml(curDd)}" data-be-orig-line="${escapeHtml(curLine)}" data-be-orig-date="${escapeHtml(sh.date||'')}">
+      <div class="bulk-edit-card-head">
+        <span class="bulk-edit-card-tag">${escapeHtml(tag)}</span>
+        <span class="small muted be-dow">${escapeHtml(dayNameHe(sh.date))}</span>
+      </div>
+      <div class="bulk-edit-field">
+        <label>תאריך</label>
+        <input type="date" class="be-date" value="${escapeHtml(sh.date||'')}">
+      </div>
+      <div class="bulk-edit-row-line-dd">
+        <div class="bulk-edit-field">
+          <label>קו</label>
+          <select class="be-line">${lineOptsHtml}</select>
+        </div>
+        <div class="bulk-edit-field">
+          <label>DD / DDR</label>
+          <select class="be-dd">${bulkEditDdOptionsHtml(sh.date,curLine,curDd)}</select>
+        </div>
+      </div>
+      <div class="bulk-edit-row-2">
+        <div class="bulk-edit-field">
+          <label>התחלה</label>
+          <input type="time" class="be-start" value="${escapeHtml(sh.start||'')}">
+        </div>
+        <div class="bulk-edit-field">
+          <label>סיום</label>
+          <input type="time" class="be-end" value="${escapeHtml(sh.end||'')}">
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('.bulk-edit-card').forEach(card=>{
+    if(card.dataset.beLeave==='1') return;
+    const lineSel=card.querySelector('.be-line');
+    const ddSel=card.querySelector('.be-dd');
+    const dateInp=card.querySelector('.be-date');
+    const startInp=card.querySelector('.be-start');
+    const endInp=card.querySelector('.be-end');
+    const dowEl=card.querySelector('.be-dow');
+    const origLine=card.dataset.beOrigLine||defaultLineKey();
+    const origDd=card.dataset.beOrigDd||'';
+    if(lineSel) lineSel.value=lines.some(x=>x.key===origLine)?origLine:(lines[0]?.key||'red');
+    if(ddSel) ddSel.value=origDd;
+
+    const refreshDdList=()=>{
+      const dt=dateInp?.value||card.dataset.beOrigDate||'';
+      const ln=lineSel?.value||defaultLineKey();
+      const prev=ddSel?.value||'';
+      if(dowEl && dt) dowEl.textContent=dayNameHe(dt);
+      if(ddSel){
+        ddSel.innerHTML=bulkEditDdOptionsHtml(dt,ln,'');
+        ddSel.value=[...ddSel.options].some(o=>o.value===prev)?prev:'';
+      }
+    };
+    dateInp?.addEventListener('change',refreshDdList);
+    lineSel?.addEventListener('change',refreshDdList);
+    ddSel?.addEventListener('change',()=>{
+      const key=ddSel.value||'';
+      if(!key) return;
+      const m=/^(DDR|DD)(.+)$/i.exec(key);
+      if(!m) return;
+      const dt=dateInp?.value||card.dataset.beOrigDate||'';
+      const ln=lineSel?.value||defaultLineKey();
+      const tpl=resolveDdTemplate(dt,m[1].toUpperCase(),m[2],ln);
+      if(tpl){
+        if(startInp) startInp.value=operationalToClock(tpl.start);
+        if(endInp) endInp.value=operationalToClock(tpl.end);
+      }
+    });
+  });
+  setTimeout(enhanceDateInputs,0);
+}
+
+function daysBetweenIso(fromIso, toIso){
+  const m1=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fromIso||''));
+  const m2=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(toIso||''));
+  if(!m1 || !m2) return null;
+  const t1=Date.UTC(Number(m1[1]),Number(m1[2])-1,Number(m1[3]));
+  const t2=Date.UTC(Number(m2[1]),Number(m2[2])-1,Number(m2[3]));
+  return Math.round((t2-t1)/86400000);
+}
+
+function syncBulkDuplicateStartDateFromPreset(){
+  const items=selectedShiftsChrono();
+  const mode=$('bulkDuplicateDays')?.value||'7';
+  const startInp=$('bulkDuplicateStartDate');
+  if(!items.length || !startInp || mode==='custom') return;
+  const delta=Number(mode);
+  if(Number.isFinite(delta)){
+    startInp.value=addDaysIso(items[0].date,delta)||'';
+    refreshDateInputDisplays();
+  }
+}
+
+function openBulkEditModal(){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const n=items.length;
+  if($('bulkEditTitle')) $('bulkEditTitle').textContent=`עריכת ${n} ${n===1?'משמרת מסומנת':'משמרות מסומנות'}`;
+  if($('bulkApplyExtrasBtn')) $('bulkApplyExtrasBtn').textContent=`החל על ${n} ${n===1?'משמרת':'משמרות'}`;
+  if($('bulkDuplicateBtn')) $('bulkDuplicateBtn').textContent=`שכפל ${n} ${n===1?'משמרת':'משמרות'}`;
+  if($('bulkAllExtraLoop')) $('bulkAllExtraLoop').value='__keep__';
+  if($('bulkAllNightLine')) $('bulkAllNightLine').value='__keep__';
+  if($('bulkAllBonus')) $('bulkAllBonus').value='';
+  if($('bulkAllNote')) $('bulkAllNote').value='';
+  if($('bulkAllReplaceNote')) $('bulkAllReplaceNote').checked=false;
+  if($('bulkDuplicateDays')) $('bulkDuplicateDays').value='7';
+  if($('bulkDuplicateStartDate')) $('bulkDuplicateStartDate').value=addDaysIso(items[0].date,7)||'';
+  renderBulkEditPerShift();
+  setBulkEditTab('perShift');
+  $('bulkEditModal').classList.remove('hidden');
+  $('bulkEditModal').setAttribute('aria-hidden','false');
+  document.body.classList.add('modal-open');
+  setTimeout(refreshDateInputDisplays,0);
+}
+
+function closeBulkEditModal(){
+  $('bulkEditModal')?.classList.add('hidden');
+  $('bulkEditModal')?.setAttribute('aria-hidden','true');
+  document.body.classList.remove('modal-open');
+}
+
+function saveBulkEditPerShift(){
+  const cards=[...document.querySelectorAll('#bulkEditList .bulk-edit-card')];
+  if(!cards.length) return;
+  const updates=[];
+  for(const card of cards){
+    const id=card.dataset.beId;
+    const sh=shifts.find(x=>x.id===id);
+    if(!sh) continue;
+    const date=card.querySelector('.be-date')?.value||'';
+    if(!date){ alert('יש למלא תאריך בכל המשמרות.'); return; }
+    if(card.dataset.beLeave==='1'){
+      const dayType=card.querySelector('.be-leave-type')?.value==='vacation'?'vacation':'sick';
+      const rawPct=Number(card.querySelector('.be-leave-pct')?.value);
+      const leavePayPct=Number.isFinite(rawPct)?Math.max(0,Math.min(200,rawPct)):(dayType==='vacation'?100:0);
+      updates.push({sh,patch:{date,dayType,leavePayPct}});
+      continue;
+    }
+    const line=card.querySelector('.be-line')?.value||defaultLineKey();
+    const ddKeyVal=card.querySelector('.be-dd')?.value||'';
+    const start=card.querySelector('.be-start')?.value||'';
+    const end=card.querySelector('.be-end')?.value||'';
+    if(!start || !end){ alert(`יש להזין שעות התחלה וסיום עבור ${formatDateHe(date)}.`); return; }
+
+    let ddType='', ddNumber='';
+    if(ddKeyVal){
+      const m=/^(DDR|DD)(.+)$/i.exec(ddKeyVal);
+      if(m){ ddType=m[1].toUpperCase(); ddNumber=m[2]; }
+    }
+    const ddChanged=(ddKeyVal!==(card.dataset.beOrigDd||'')) || (line!==(card.dataset.beOrigLine||'')) || (date!==(card.dataset.beOrigDate||''));
+    const patch={date,line,start,end,ddType,ddNumber};
+    if(ddChanged && ddType && ddNumber!==''){
+      const tpl=resolveDdTemplate(date,ddType,ddNumber,line);
+      const plan=snapshotDdPlan(date,ddType,ddNumber,line);
+      if(tpl && ddLooksLikeSplit(tpl)) patch.dayType='split';
+      else if(sh.dayType==='split' && tpl && !ddLooksLikeSplit(tpl)) patch.dayType='auto';
+      patch.trips=plan.trips;
+      patch.plannedEvents=plan.plannedEvents;
+      patch.ddPlanSnapshot=plan.ddPlanSnapshot;
+    }
+    updates.push({sh,patch});
+  }
+  const changedIds=[];
+  updates.forEach(({sh,patch})=>{
+    Object.assign(sh,patch,{icsSeq:Number(sh.icsSeq||0)+1});
+    changedIds.push(sh.id);
+  });
+  finishBulkShiftMutation(changedIds);
+}
+
+function applyBulkExtrasToSelected(){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const extraLoop=$('bulkAllExtraLoop')?.value||'__keep__';
+  const nightLine=$('bulkAllNightLine')?.value||'__keep__';
+  const bonusInput=$('bulkAllBonus');
+  const bonusRaw=String(bonusInput?.value??'').trim().replace(',','.');
+  const noteRaw=($('bulkAllNote')?.value??'').trim();
+  const replaceNote=!!$('bulkAllReplaceNote')?.checked;
+
+  if(extraLoop==='__keep__' && nightLine==='__keep__' && bonusRaw==='' && noteRaw===''){
+    alert('בחר לפחות שדה אחד להחלה על המשמרות המסומנות.');
+    return;
+  }
+  let parsedBonus=null;
+  if(bonusRaw!==''){
+    if(!/^\d+(\.\d+)?$/.test(bonusRaw) || !Number.isFinite(Number(bonusRaw)) || Number(bonusRaw)<0){
+      alert('יש להזין סכום מספרי תקין (0 ומעלה) בשדה „תוספת ידנית ₪“.');
+      bonusInput?.focus();
+      return;
+    }
+    parsedBonus=String(Number(bonusRaw));
+  }
+  const changedIds=[];
+  items.forEach(sh=>{
+    const leave=isLeaveShift(sh);
+    if(!leave && extraLoop!=='__keep__') sh.extraLoopType=extraLoop;
+    if(!leave && nightLine!=='__keep__') sh.nightLineType=nightLine;
+    if(parsedBonus!==null) sh.bonus=parsedBonus;
+    if(noteRaw!==''){
+      sh.notes=replaceNote || !String(sh.notes||'').trim()
+        ? noteRaw
+        : `${String(sh.notes).trim()} · ${noteRaw}`;
+    }
+    changedIds.push(sh.id);
+  });
+  finishBulkShiftMutation(changedIds);
+}
+
+function convertSelectedToLeave(leaveType){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const label=leaveType==='vacation'?'יום חופש (100%)':'יום מחלה (0% / 50% / 50% / 100%)';
+  if(!confirm(`להפוך ${items.length} ${items.length===1?'משמרת מסומנת':'משמרות מסומנות'} ל־${label}?`)) return;
+
+  const selectedSet=new Set(items.map(s=>s.id));
+  const otherSickDates=new Set(
+    shifts.filter(s=>s && !selectedSet.has(s.id) && s.dayType==='sick' && s.date).map(s=>s.date)
+  );
+  const convertedSickDates=new Set();
+  const changedIds=[];
+
+  items.forEach(sh=>{
+    let pct=100;
+    if(leaveType==='sick'){
+      let prior=0;
+      let cursor=addDaysIso(sh.date,-1);
+      while(cursor && (otherSickDates.has(cursor) || convertedSickDates.has(cursor)) && prior<30){
+        prior++;
+        cursor=addDaysIso(cursor,-1);
+      }
+      pct=prior===0?0:(prior<=2?50:100);
+      convertedSickDates.add(sh.date);
+    }
+    sh.dayType=leaveType;
+    sh.leavePayPct=pct;
+    sh.start='';
+    sh.end='';
+    sh.ddType='';
+    sh.ddNumber='';
+    sh.extraLoopType='none';
+    sh.nightLineType='none';
+    sh.splitEnd1='';
+    sh.splitStart2='';
+    sh.splitEnd2='';
+    sh.splitDidNotReturn=false;
+    sh.trips=[];
+    sh.plannedEvents=[];
+    sh.ddPlanSnapshot=null;
+    changedIds.push(sh.id);
+  });
+  finishBulkShiftMutation(changedIds);
+}
+
+function duplicateSelectedShifts(){
+  const items=selectedShiftsChrono();
+  if(!items.length) return;
+  const baseDate=items[0].date;
+  const startDate=$('bulkDuplicateStartDate')?.value||'';
+  let delta=daysBetweenIso(baseDate,startDate);
+  if(delta===null){
+    const preset=Number($('bulkDuplicateDays')?.value||7);
+    delta=Number.isFinite(preset)?preset:7;
+  }
+  if(delta===0){
+    alert('תאריך ההתחלה לשכפול זהה לתאריך המשמרת הראשונה — בחר תאריך אחר.');
+    return;
+  }
+
+  // Pre-check DD compatibility for every target date (e.g., weekday DD landing on Friday/Saturday)
+  const dayBucket=d=>(d===5?'fri':(d===6?'sat':'wk'));
+  const planRows=items.map(sh=>{
+    const newDate=addDaysIso(sh.date,delta);
+    const isLeave=isLeaveShift(sh);
+    const hasDd=!isLeave && sh.ddType && sh.ddNumber!=='';
+    const ln=shiftLine(sh);
+    const srcDow=new Date(sh.date+'T12:00:00').getDay();
+    const dstDow=newDate?new Date(newDate+'T12:00:00').getDay():-1;
+    const crossedWeekend=dstDow>=0 && dayBucket(srcDow)!==dayBucket(dstDow);
+    const tpl=hasDd && newDate ? resolveDdTemplate(newDate,sh.ddType,sh.ddNumber,ln) : null;
+    const ddMismatch=hasDd && !!newDate && (!tpl || crossedWeekend);
+    return {sh,newDate,isLeave,hasDd,ln,tpl,ddMismatch};
+  }).filter(x=>!!x.newDate);
+
+  const mismatches=planRows.filter(x=>x.ddMismatch);
+  if(mismatches.length){
+    const lines=mismatches.map(x=>`• ${formatDateHe(x.newDate)} (${dayNameHe(x.newDate)}) — ${displayDdNumber(x.sh.ddType,x.sh.ddNumber)} לא מתאים ליום זה`);
+    const ok=confirm(
+      `שים לב — חלק מהמשמרות נופלות על ימים שבהם ה־DD לא מתאים:\n${lines.join('\n')}\n\n` +
+      `להעתיק עבורן רק את שעות המשמרת (ללא DD וללא סיבובים)?\n` +
+      `אישור = העתק שעות בלבד ללא סיבובים\nביטול = בטל שכפול כדי לבחור תאריך אחר`
+    );
+    if(!ok) return;
+  }
+
+  let added=0, skipped=0, hoursOnlyCount=0;
+  const createdIds=[];
+
+  planRows.forEach(({sh,newDate,isLeave,hasDd,ln,tpl,ddMismatch})=>{
+    const effDdType=ddMismatch?'':sh.ddType;
+    const effDdNumber=ddMismatch?'':sh.ddNumber;
+    const effStart=(!ddMismatch && tpl)?operationalToClock(tpl.start):sh.start;
+    const effEnd=(!ddMismatch && tpl)?operationalToClock(tpl.end):sh.end;
+
+    const existsSame=shifts.some(x=>
+      x.date===newDate &&
+      (isLeave
+        ? x.dayType===sh.dayType
+        : (x.ddType===effDdType && String(x.ddNumber||'')===String(effDdNumber||'') && x.start===effStart && x.end===effEnd))
+    );
+    if(existsSame){ skipped++; return; }
+
+    const copy={
+      ...sh,
+      id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+      date:newDate,
+      start:effStart,
+      end:effEnd,
+      ddType:effDdType,
+      ddNumber:effDdNumber,
+      reports:[],
+      approvals:[]
+    };
+    if(!isLeave && hasDd && !ddMismatch && tpl){
+      const plan=snapshotDdPlan(newDate,sh.ddType,sh.ddNumber,ln);
+      copy.dayType=ddLooksLikeSplit(tpl)?'split':'auto';
+      copy.trips=plan.trips;
+      copy.plannedEvents=plan.plannedEvents;
+      copy.ddPlanSnapshot=plan.ddPlanSnapshot;
+    }else if(!isLeave && ddMismatch){
+      copy.dayType='auto';
+      copy.trips=[];
+      copy.plannedEvents=[];
+      copy.ddPlanSnapshot=null;
+      hoursOnlyCount++;
+    }else if(!isLeave){
+      copy.trips=normalizedTrips(sh).map(t=>({
+        ...t,
+        id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+        startTime:'',endTime:'',active:false,timingStatus:'planned'
+      }));
+    }
+    shifts.push(copy);
+    createdIds.push(copy.id);
+    added++;
+  });
+
+  finishBulkShiftMutation(createdIds);
+  const msg=[`שוכפלו ${added} משמרות (החל מ־${formatDateHe(addDaysIso(baseDate,delta))}).`];
+  if(hoursOnlyCount) msg.push(`${hoursOnlyCount} ${hoursOnlyCount===1?'משמרת הועתקה':'משמרות הועתקו'} עם שעות בלבד (ללא DD וסיבובים).`);
+  if(skipped) msg.push(`${skipped} משמרות שכבר קיימות באותו תאריך דולגו.`);
+  alert(msg.join('\n'));
+}
+
 $('bulkDeleteBtn').onclick=deleteSelectedShifts;
+$('bulkEditBtn')?.addEventListener('click',openBulkEditModal);
+$('closeBulkEdit')?.addEventListener('click',closeBulkEditModal);
+$('bulkEditBackdrop')?.addEventListener('click',closeBulkEditModal);
+document.querySelectorAll('[data-bulk-tab]').forEach(btn=>{
+  btn.addEventListener('click',()=>setBulkEditTab(btn.dataset.bulkTab));
+});
+$('saveBulkEditPerShiftBtn')?.addEventListener('click',saveBulkEditPerShift);
+$('bulkApplyExtrasBtn')?.addEventListener('click',applyBulkExtrasToSelected);
+$('bulkConvertSickBtn')?.addEventListener('click',()=>convertSelectedToLeave('sick'));
+$('bulkConvertVacationBtn')?.addEventListener('click',()=>convertSelectedToLeave('vacation'));
+$('bulkDuplicateDays')?.addEventListener('change',syncBulkDuplicateStartDateFromPreset);
+$('bulkDuplicateStartDate')?.addEventListener('change',()=>{
+  if($('bulkDuplicateDays')) $('bulkDuplicateDays').value='custom';
+});
+$('bulkDuplicateBtn')?.addEventListener('click',duplicateSelectedShifts);
 $('openMonthlyEntry').onclick=openMonthlyEntry;
 $('closeMonthlyEntry').onclick=closeMonthlyEntry;
 $('monthlyEntryBackdrop').onclick=closeMonthlyEntry;
 $('monthlyEntryMonth').addEventListener('change',renderMonthlyEntry);
 $('clearMonthlyDd').onclick=()=>{
-  document.querySelectorAll('#monthlyEntryList .bulk-dd-select')
-    .forEach(select=>select.value='');
+  const defLine=$('monthlyEntryLine')?.value || defaultLineKey();
+  document.querySelectorAll('#monthlyEntryList .bulk-row').forEach(row=>{
+    const lineSel=row.querySelector('.bulk-line-select');
+    const ddSel=row.querySelector('.bulk-dd-select');
+    if(lineSel) lineSel.value=defLine;
+    if(ddSel){
+      ddSel.innerHTML=bulkDdOptionsHtml(row.dataset.bulkDate,defLine);
+      ddSel.value='';
+    }
+  });
 };
 $('saveMonthlyEntry').onclick=saveMonthlyEntry;
 
@@ -5040,6 +6533,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!$('ddUpdateModal').classList.contains('hidden')) closeDdUpdatePrompt();
     else if(!$('ddEditorModal').classList.contains('hidden')) closeDdEditor();
+    else if($('bulkEditModal') && !$('bulkEditModal').classList.contains('hidden')) closeBulkEditModal();
     else if(!$('monthlyEntryModal').classList.contains('hidden')) closeMonthlyEntry();
     else if(!$('shiftDetailsModal').classList.contains('hidden')) closeShiftDetails();
     else if(!$('shiftModal').classList.contains('hidden')) closeShiftModal();
@@ -5093,7 +6587,8 @@ $('addShift').onclick=()=>{
         nightLineType:'none',
         ddType:'',
         ddNumber:'',
-        line:oldShift?.line||defaultLineKey()
+        line:oldShift?.line||defaultLineKey(),
+        icsSeq:Number(oldShift?.icsSeq||0)+1
       };
       const duplicate=shifts.some(x=>x.id!==editingShiftId && shiftSignature(x)===shiftSignature(data));
       if(duplicate){
@@ -5241,6 +6736,7 @@ $('addShift').onclick=()=>{
     ddType,
     ddNumber,
     line:selectedLine,
+    icsSeq:editingShiftId ? Number(oldShift?.icsSeq||0)+1 : Number(oldShift?.icsSeq||0),
     ...(copiedPlan?{
       trips:copiedPlan.trips,
       plannedEvents:copiedPlan.plannedEvents,
@@ -5407,6 +6903,7 @@ $('monthFilter').onchange=renderSummary;
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
+  let netGoalData=0, leaveBalanceData={}, reportTemplatesData=[];
   try{ shiftsData=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]'); }catch(e){ shiftsData=[]; }
   try{ settingsData=JSON.parse(localStorage.getItem(KEY_SETTINGS)||'{}'); }catch(e){ settingsData={}; }
   try{ payslipsData=JSON.parse(localStorage.getItem(KEY_PAYSLIPS)||'{}'); }catch(e){ payslipsData={}; }
@@ -5415,6 +6912,9 @@ function buildBackupPayload(){
   try{ calendarPrefsData=JSON.parse(localStorage.getItem(CALENDAR_PREFS_KEY)||'{}'); }catch(e){ calendarPrefsData={}; }
   try{ themeData=JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'); }catch(e){ themeData={}; }
   try{ fontsData=JSON.parse(localStorage.getItem(APP_FONT_KEY)||'{}'); }catch(e){ fontsData={}; }
+  try{ netGoalData=Number(JSON.parse(localStorage.getItem(APP_GOAL_KEY)||'0'))||0; }catch(e){ netGoalData=0; }
+  try{ leaveBalanceData=JSON.parse(localStorage.getItem(APP_LEAVE_BAL_KEY)||'{}'); }catch(e){ leaveBalanceData={}; }
+  try{ reportTemplatesData=JSON.parse(localStorage.getItem(APP_REPORT_TPL_KEY)||'[]'); }catch(e){ reportTemplatesData=[]; }
 
   return {
     app: 'salary-work-hours',
@@ -5428,7 +6928,10 @@ function buildBackupPayload(){
       personalEvents: Array.isArray(personalEventsData)?personalEventsData:[],
       calendarPrefs: calendarPrefsData && typeof calendarPrefsData==='object'?calendarPrefsData:{},
       theme: themeData && typeof themeData==='object'?themeData:{},
-      fonts: fontsData && typeof fontsData==='object'?fontsData:{}
+      fonts: fontsData && typeof fontsData==='object'?fontsData:{},
+      netGoal: Number.isFinite(netGoalData) && netGoalData>0 ? netGoalData : 0,
+      leaveBalance: leaveBalanceData && typeof leaveBalanceData==='object' && !Array.isArray(leaveBalanceData)?leaveBalanceData:{},
+      reportTemplates: Array.isArray(reportTemplatesData)?reportTemplatesData:[]
     }
   };
 }
@@ -5609,6 +7112,15 @@ function applyBackupPayload(payload){
     localStorage.setItem(APP_FONT_KEY,JSON.stringify(payload.data.fonts));
     applyAppFonts();
   }
+  if(Number.isFinite(Number(payload.data.netGoal))){
+    localStorage.setItem(APP_GOAL_KEY,JSON.stringify(Math.max(0,Math.round(Number(payload.data.netGoal)))));
+  }
+  if(payload.data.leaveBalance && typeof payload.data.leaveBalance==='object' && !Array.isArray(payload.data.leaveBalance)){
+    localStorage.setItem(APP_LEAVE_BAL_KEY,JSON.stringify(payload.data.leaveBalance));
+  }
+  if(Array.isArray(payload.data.reportTemplates)){
+    localStorage.setItem(APP_REPORT_TPL_KEY,JSON.stringify(payload.data.reportTemplates));
+  }
 }
 
 async function restoreFromDrive(){
@@ -5726,6 +7238,7 @@ $('clearBtn').onclick=()=>{
     [
       KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
       PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
+      APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
       KEY_DD_TABLES, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
     ].forEach(k=>localStorage.removeItem(k));
     clearAppUnlockSession();
@@ -5908,6 +7421,7 @@ function exportMonthlyPdf(){
     <div class="box">ביטוח לאומי<b>${currency(net.nationalInsurance)}</b></div>
     <div class="box">ביטוח בריאות<b>${currency(net.healthInsurance)}</b></div>
     <div class="box">פנסיה עובד<b>${currency(net.pension)}</b></div>
+    <div class="box">קרן השתלמות (${net.studyFundPct}%)<b>${currency(net.studyFund)}</b></div>
     <div class="box">ניכוי ועד<b>${currency(net.unionDeduction)}</b></div>
     <div class="box net">נטו משוער<b>${currency(net.net)}</b></div>
   </div>
@@ -6454,42 +7968,168 @@ function renderTodayDashboard(){
   $('dashboardForecastNet').textContent=currency(forecastNet);
   $('dashboardForecastHours').textContent=fmtMin(forecastTotals.minutes);
   $('dashboardForecastShiftCount').textContent=`${forecastTotals.count} משמרות`;
+  renderNetGoalWidget(accruedTotals.gross, forecastTotals.gross);
+  renderLeaveBalanceUi();
   renderDashboardAnalytics();
   renderDashboardCalendar();
   refreshLiveQuickActions();
 }
-function renderDashboardCalendar(){
+let dashboardCalendarView='month';
+let dashboardCalendarWeekStart='';
+let calJumpPickerOpen=false;
+let calJumpYear=Number(localDateIso().slice(0,4));
+const HEBREW_MONTHS=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const HEBREW_DOW_SHORT=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+
+function weekStartSundayIso(dateIso){
+  const d=new Date(String(dateIso||localDateIso())+'T12:00:00');
+  if(Number.isNaN(d.getTime())) return localDateIso();
+  return addDaysIso(dateIso,-d.getDay());
+}
+
+function weekRangeTitleHe(weekStartIso){
+  const weekEndIso=addDaysIso(weekStartIso,6);
+  const [sy,sm,sd]=weekStartIso.split('-').map(Number);
+  const [ey,em,ed]=weekEndIso.split('-').map(Number);
+  if(sy===ey && sm===em){
+    return `${sd}–${ed} ב${HEBREW_MONTHS[sm-1]} ${sy}`;
+  }
+  return `${sd}/${sm}–${ed}/${em} ${ey}`;
+}
+
+function setCalendarJumpPickerOpen(open){
+  calJumpPickerOpen=!!open;
+  const picker=$('calendarJumpPicker');
+  const btn=$('calendarTitleBtn');
+  if(picker){
+    picker.classList.toggle('hidden',!calJumpPickerOpen);
+    picker.setAttribute('aria-hidden',calJumpPickerOpen?'false':'true');
+  }
+  if(btn) btn.setAttribute('aria-expanded',calJumpPickerOpen?'true':'false');
+  if(calJumpPickerOpen) renderCalendarJumpPicker();
+}
+
+function renderCalendarJumpPicker(){
   const ym=dashboardCalendarMonth||localDateIso().slice(0,7);
-  const [y,m]=ym.split('-').map(Number);
-  $('calendarTitle').textContent=monthLabelHe(ym);
-  const firstDay=new Date(y,m-1,1).getDay();
-  const days=new Date(y,m,0).getDate();
+  const todayYm=localDateIso().slice(0,7);
+  const yearLabel=$('calJumpYearLabel');
+  const monthsBox=$('calJumpMonths');
+  if(yearLabel) yearLabel.textContent=String(calJumpYear);
+  if(!monthsBox) return;
+  monthsBox.innerHTML=HEBREW_MONTHS.map((name,idx)=>{
+    const mStr=String(idx+1).padStart(2,'0');
+    const candYm=`${calJumpYear}-${mStr}`;
+    const isActive=candYm===ym;
+    const isCurrent=candYm===todayYm;
+    return `<button type="button" class="cal-jump-month-btn${isActive?' active':''}${isCurrent?' is-current':''}" data-cal-jump-ym="${candYm}">${name}</button>`;
+  }).join('');
+  monthsBox.querySelectorAll('[data-cal-jump-ym]').forEach(btn=>{
+    btn.onclick=()=>{
+      const chosenYm=btn.dataset.calJumpYm;
+      if(!chosenYm) return;
+      dashboardCalendarMonth=chosenYm;
+      const todayIso=localDateIso();
+      dashboardCalendarWeekStart=chosenYm===todayIso.slice(0,7)
+        ? weekStartSundayIso(todayIso)
+        : weekStartSundayIso(`${chosenYm}-01`);
+      setCalendarJumpPickerOpen(false);
+      renderDashboardCalendar();
+    };
+  });
+}
+
+function renderDashboardCalendar(){
   const todayIso=localDateIso();
-  const cells=[];
-
-  for(let i=0;i<firstDay;i++) cells.push('<div class="calendar-day empty"></div>');
-
-  for(let day=1;day<=days;day++){
-    const date=`${ym}-${String(day).padStart(2,'0')}`;
-    const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
-    const first=items[0];
-    const events=calendarEventsForDate(date);
-    const dd=first && isLeaveShift(first)
-      ? (first.dayType==='sick'?'מחלה':'חופש')
-      : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
-    const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
-    const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
-
-    cells.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
-      <span class="calendar-num">${day}</span>
-      ${first?`<span class="calendar-dd">${escapeHtml(dd||'משמרת')}</span>`:''}
-      ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
-      ${marks?`<span class="calendar-event-marks">${marks}</span>`:''}
-    </button>`);
+  const ym=dashboardCalendarMonth||todayIso.slice(0,7);
+  if(!dashboardCalendarWeekStart){
+    dashboardCalendarWeekStart=ym===todayIso.slice(0,7)
+      ? weekStartSundayIso(todayIso)
+      : weekStartSundayIso(`${ym}-01`);
   }
 
+  const isWeek=dashboardCalendarView==='week';
   const grid=$('calendarGrid');
-  grid.innerHTML=cells.join('');
+  const weekdaysEl=$('calendarWeekdays');
+
+  document.querySelectorAll('[data-cal-view]').forEach(btn=>{
+    const active=btn.dataset.calView===dashboardCalendarView;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-pressed',active?'true':'false');
+  });
+  if(weekdaysEl) weekdaysEl.classList.toggle('hidden',isWeek);
+  if(grid) grid.classList.toggle('is-week-view',isWeek);
+
+  if(isWeek){
+    $('calendarTitle').textContent=weekRangeTitleHe(dashboardCalendarWeekStart);
+    const rows=[];
+    for(let i=0;i<7;i++){
+      const date=addDaysIso(dashboardCalendarWeekStart,i);
+      const dayNum=Number(date.slice(8,10));
+      const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+      const first=items[0];
+      const events=calendarEventsForDate(date);
+      const isLeave=first && isLeaveShift(first);
+      const dd=isLeave
+        ? (first.dayType==='sick'?'יום מחלה':'יום חופש')
+        : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : (first?'משמרת':''));
+      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
+      const lineStr=first && !isLeave ? lineLabel(shiftLine(first)) : '';
+      const timeStr=first && !isLeave ? `${first.start||''}–${first.end||''}` : '';
+      const cls=['cal-week-row',items.length?'has-shift':'',date===todayIso?'today':''].filter(Boolean).join(' ');
+      const evHtml=events.length
+        ? `<div class="cal-week-events">${events.slice(0,3).map(ev=>`<span class="cal-week-ev"><i class="calendar-dot event-${ev.kind}"></i>${escapeHtml(ev.name)}</span>`).join('')}</div>`
+        : '';
+      rows.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+        <div class="cal-week-date">
+          <span class="cal-week-dow">${HEBREW_DOW_SHORT[i]}</span>
+          <span class="cal-week-daynum">${dayNum}</span>
+        </div>
+        <div class="cal-week-main">
+          ${first
+            ? `<div class="cal-week-shift-line">
+                <span class="cal-week-dd${ddCls}">${escapeHtml(dd)}${lineStr?` · ${escapeHtml(lineStr)}`:''}</span>
+                ${timeStr?`<span class="cal-week-hours">${escapeHtml(timeStr)}</span>`:''}
+                ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
+              </div>`
+            : `<span class="cal-week-empty">ללא משמרת</span>`}
+          ${evHtml}
+        </div>
+        <span class="cal-week-arrow" aria-hidden="true">‹</span>
+      </button>`);
+    }
+    grid.innerHTML=rows.join('');
+  }else{
+    const [y,m]=ym.split('-').map(Number);
+    $('calendarTitle').textContent=monthLabelHe(ym);
+    const firstDay=new Date(y,m-1,1).getDay();
+    const days=new Date(y,m,0).getDate();
+    const cells=[];
+
+    for(let i=0;i<firstDay;i++) cells.push('<div class="calendar-day empty"></div>');
+
+    for(let day=1;day<=days;day++){
+      const date=`${ym}-${String(day).padStart(2,'0')}`;
+      const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+      const first=items[0];
+      const events=calendarEventsForDate(date);
+      const isLeave=first && isLeaveShift(first);
+      const dd=isLeave
+        ? (first.dayType==='sick'?'מחלה':'חופש')
+        : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
+      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
+      const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
+      const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
+
+      cells.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+        <span class="calendar-num">${day}</span>
+        ${first?`<span class="calendar-dd${ddCls}">${escapeHtml(dd||'משמרת')}</span>`:''}
+        ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
+        ${marks?`<span class="calendar-event-marks">${marks}</span>`:''}
+      </button>`);
+    }
+    grid.innerHTML=cells.join('');
+  }
+
   grid.querySelectorAll('[data-calendar-date]').forEach(btn=>{
     btn.addEventListener('click',e=>{
       e.preventDefault();
@@ -6497,6 +8137,8 @@ function renderDashboardCalendar(){
       openDayDetails(btn.dataset.calendarDate);
     });
   });
+
+  if(calJumpPickerOpen) renderCalendarJumpPicker();
 }
 
 
@@ -6521,8 +8163,56 @@ if($('shiftValueLine')) $('shiftValueLine').onchange=refreshShiftValueDdOptions;
 refreshShiftValueDdOptions();
 if($('calculateShiftValue')) $('calculateShiftValue').onclick=calculateShiftValue;
 if($('clearShiftValue')) $('clearShiftValue').onclick=clearShiftValue;
-$('calendarPrev').onclick=()=>{dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),-1);renderDashboardCalendar();};
-$('calendarNext').onclick=()=>{dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),1);renderDashboardCalendar();};
+$('calendarTitleBtn')?.addEventListener('click',()=>{
+  const ym=dashboardCalendarMonth||localDateIso().slice(0,7);
+  calJumpYear=Number(ym.slice(0,4))||Number(localDateIso().slice(0,4));
+  setCalendarJumpPickerOpen(!calJumpPickerOpen);
+});
+$('calJumpPrevYear')?.addEventListener('click',()=>{ calJumpYear--; renderCalendarJumpPicker(); });
+$('calJumpNextYear')?.addEventListener('click',()=>{ calJumpYear++; renderCalendarJumpPicker(); });
+document.querySelectorAll('[data-cal-view]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const mode=btn.dataset.calView==='week'?'week':'month';
+    if(dashboardCalendarView===mode) return;
+    dashboardCalendarView=mode;
+    const todayIso=localDateIso();
+    const ym=dashboardCalendarMonth||todayIso.slice(0,7);
+    if(mode==='week'){
+      dashboardCalendarWeekStart=ym===todayIso.slice(0,7)
+        ? weekStartSundayIso(todayIso)
+        : weekStartSundayIso(`${ym}-01`);
+    }
+    setCalendarJumpPickerOpen(false);
+    renderDashboardCalendar();
+  });
+});
+$('calendarTodayBtn')?.addEventListener('click',()=>{
+  const todayIso=localDateIso();
+  dashboardCalendarMonth=todayIso.slice(0,7);
+  dashboardCalendarWeekStart=weekStartSundayIso(todayIso);
+  setCalendarJumpPickerOpen(false);
+  renderDashboardCalendar();
+});
+$('calendarPrev').onclick=()=>{
+  if(dashboardCalendarView==='week'){
+    dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),-7);
+    dashboardCalendarMonth=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+  }else{
+    dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),-1);
+    dashboardCalendarWeekStart=weekStartSundayIso(`${dashboardCalendarMonth}-01`);
+  }
+  renderDashboardCalendar();
+};
+$('calendarNext').onclick=()=>{
+  if(dashboardCalendarView==='week'){
+    dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),7);
+    dashboardCalendarMonth=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+  }else{
+    dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),1);
+    dashboardCalendarWeekStart=weekStartSundayIso(`${dashboardCalendarMonth}-01`);
+  }
+  renderDashboardCalendar();
+};
 setInterval(()=>{ if(!$('todayDashboard').classList.contains('hidden') || !$('mainDashboard').classList.contains('hidden')) renderTodayDashboard(); },60000);
 
 $('exportPdfBtn').onclick=exportMonthlyPdf;
@@ -6598,9 +8288,92 @@ $('shiftMonthFilter').value=availableShiftMonths.includes(currentMonth)
   : (availableShiftMonths[0] || currentMonth);
 
 $('shiftDdSearch').addEventListener('input',renderShifts);
+$('shiftSearchAllMonths')?.addEventListener('change',renderShifts);
 $('shiftMonthFilter').addEventListener('change',renderShifts);
 $('shiftSpecialFilter').addEventListener('change',renderShifts);
 $('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
+$('exportMonthIcsBtn')?.addEventListener('click',exportMonthShiftsToIcs);
+$('saveReportTemplateBtn')?.addEventListener('click',saveCurrentReportAsTemplate);
+$('ddStatsSort')?.addEventListener('change',renderDdProfitabilityStats);
+document.querySelectorAll('[data-dd-stats-scope]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    ddStatsScope=btn.dataset.ddStatsScope==='all'?'all':'month';
+    renderDdProfitabilityStats();
+  });
+});
+$('toggleNetGoalEditBtn')?.addEventListener('click',()=>{
+  const row=$('netGoalEditRow');
+  const inp=$('netGoalInput');
+  if(!row) return;
+  const opening=row.classList.contains('hidden');
+  row.classList.toggle('hidden',!opening);
+  if(opening && inp){
+    const cur=getMonthlyNetGoal();
+    inp.value=cur>0?String(cur):'';
+    setTimeout(()=>inp.focus(),30);
+  }
+});
+$('saveNetGoalBtn')?.addEventListener('click',()=>{
+  const inp=$('netGoalInput');
+  const raw=String(inp?.value||'').trim();
+  if(raw!==''){
+    const n=Number(raw);
+    if(!Number.isFinite(n) || n<0){
+      alert('יש להזין יעד שכר תקין (מספר חיובי או 0 לביטול).');
+      inp?.focus();
+      return;
+    }
+    setMonthlyNetGoal(n);
+  }else{
+    setMonthlyNetGoal(0);
+  }
+  $('netGoalEditRow')?.classList.add('hidden');
+});
+$('netGoalInput')?.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+    e.preventDefault();
+    $('saveNetGoalBtn')?.click();
+  }
+});
+$('editLeaveBalanceFromSummary')?.addEventListener('click',()=>{
+  showAppTab('settings');
+  const card=$('leaveBalanceSettingsCard');
+  const det=card?.querySelector('details');
+  if(det) det.open=true;
+  renderLeaveBalanceUi();
+  setTimeout(()=>card?.scrollIntoView({behavior:'smooth',block:'start'}),60);
+});
+const bindLeaveBalInput=(id, handler, events=['input','change'])=>{
+  const el=$(id);
+  if(!el) return;
+  events.forEach(ev=>el.addEventListener(ev,()=>handler(el)));
+};
+bindLeaveBalInput('leaveBalAsOfDate',el=>saveLeaveBalanceConfig({asOfDate:el.value||''}),['change','input']);
+bindLeaveBalInput('leaveBalSickOpen',el=>{
+  const v=String(el.value).trim();
+  if(v==='') return saveLeaveBalanceConfig({sickOpening:0});
+  const n=Number(v);
+  if(Number.isFinite(n)) saveLeaveBalanceConfig({sickOpening:n});
+});
+bindLeaveBalInput('leaveBalVacOpen',el=>{
+  const v=String(el.value).trim();
+  if(v==='') return saveLeaveBalanceConfig({vacationOpening:0});
+  const n=Number(v);
+  if(Number.isFinite(n)) saveLeaveBalanceConfig({vacationOpening:n});
+});
+bindLeaveBalInput('leaveBalFullHours',el=>{
+  const n=Number(el.value);
+  if(Number.isFinite(n) && n>=1) saveLeaveBalanceConfig({fullTimeHours:n});
+});
+bindLeaveBalInput('leaveBalSickRate',el=>{
+  const n=Number(el.value);
+  if(Number.isFinite(n) && n>=0) saveLeaveBalanceConfig({sickMonthlyRate:n});
+});
+bindLeaveBalInput('leaveBalVacRate',el=>{
+  const n=Number(el.value);
+  if(Number.isFinite(n) && n>=0) saveLeaveBalanceConfig({vacationMonthlyRate:n});
+});
+bindLeaveBalInput('leaveBalCap100',el=>saveLeaveBalanceConfig({capAt100Pct:!!el.checked}),['change']);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();
   renderShifts();
@@ -6628,7 +8401,7 @@ $('openPayslipFromSummary')?.addEventListener('click',()=>{
 setTimeout(openDeepLinkFromUrl,0);
 $('savePayslip').addEventListener('click',savePayslipData);
 
-renderShifts(); renderSummary(); renderPayslipComparison(); renderTodayDashboard();
+renderShifts(); renderSummary(); renderPayslipComparison(); renderTodayDashboard(); renderLeaveBalanceUi();
 
 /*
   ניווט התחלתי:
