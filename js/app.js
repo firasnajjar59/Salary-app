@@ -2146,7 +2146,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2161,6 +2161,7 @@ function getSettings(){
   let s={};
   settingIds.forEach(id=>{
     const el=$(id);
+    if(!el) return;
     s[id]=el.type==='checkbox'?el.checked:el.value;
   });
   const current=readStoredSettings();
@@ -2290,6 +2291,7 @@ function loadSettings(){
   settingIds.forEach(id=>{
     if(s[id]!==undefined){
       const el=$(id);
+      if(!el) return;
       if(el.type==='checkbox') el.checked=!!s[id]; else el.value=s[id];
     }
   });

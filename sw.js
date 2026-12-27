@@ -43,6 +43,7 @@ const APP_FILES = [
   './icon-512.png',
   './css/app.css?v=112',
   './js/app.js?v=112',
+  './js/roster-import.js?v=112',
   './js/push.js'
 ];
 
