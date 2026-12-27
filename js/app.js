@@ -5288,7 +5288,14 @@ function normalizeSchedules(raw={}){
   }
   return out;
 }
-function normalizeLineTables(raw={},fallbackLabel=''){
+function defaultLineRosterCode(lineKey=''){
+  const k=String(lineKey||'').trim().toLowerCase();
+  if(k==='red') return 'L1';
+  if(k==='yellow') return 'L3';
+  if(k==='green') return 'L4';
+  return '';
+}
+function normalizeLineTables(raw={},fallbackLabel='',lineKey=''){
   const legacyWeek=normalizeDdList(raw?.week,'DD');
   const legacyThursday=normalizeDdList(raw?.thursday,'DD');
   const hasExplicitDays=!!(raw?.days && typeof raw.days==='object');
@@ -5309,12 +5316,19 @@ function normalizeLineTables(raw={},fallbackLabel=''){
   if(!days['0'].length && legacyWeek.length){
     days['0']=legacyWeek;
   }
-  return {
+  const rawCode=raw?.code ?? raw?.rosterCode ?? raw?.prefix;
+  const code=(rawCode!==undefined && rawCode!==null)
+    ? String(rawCode).trim().toUpperCase().replace(/_+$/,'')
+    : defaultLineRosterCode(lineKey);
+  const out={
     label:String(raw?.label||fallbackLabel||'').trim(),
+    code,
     ddr:normalizeDdList(raw?.ddr,'DDR'),
     days,
     schedules:normalizeSchedules(raw?.schedules||{})
   };
+  if(raw?.rosterDefault===true) out.rosterDefault=true;
+  return out;
 }
 function normalizeDdTables(data){
   const lines={};
@@ -5324,7 +5338,7 @@ function normalizeDdTables(data){
     Object.entries(sourceLines).forEach(([key,value])=>{
       const cleanKey=String(key||'').trim();
       if(!cleanKey) return;
-      lines[cleanKey]=normalizeLineTables(value,cleanKey);
+      lines[cleanKey]=normalizeLineTables(value,cleanKey,cleanKey);
     });
   }
 
@@ -5335,11 +5349,11 @@ function normalizeDdTables(data){
       week:data?.week,
       thursday:data?.thursday,
       ddr:data?.ddr
-    },'אדום');
+    },'אדום','red');
   }
 
   if(!Object.keys(lines).length){
-    lines.red=normalizeLineTables({label:'אדום'},'אדום');
+    lines.red=normalizeLineTables({label:'אדום'},'אדום','red');
   }
 
   const defaultLine=(data?.defaultLine && lines[data.defaultLine])?data.defaultLine:(lines.red?'red':Object.keys(lines)[0]);

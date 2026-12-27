@@ -2,8 +2,58 @@
 (function(){
   'use strict';
 
-  const ROSTER_DD_RE = /^(?:L([134])_)?(DDR?)(\d+[A-Za-z]?)$/i;
   const ROSTER_DATE_COL_RE = /^(\d{1,2})\.(\d{1,2})$/;
+
+  function escapeRegexLiteral(s){
+    return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function getDynamicRosterLineConfig(){
+    const tables = typeof getDdTables === 'function' ? getDdTables() : null;
+    const linesObj = (tables && tables.lines && typeof tables.lines === 'object') ? tables.lines : {};
+    const fallbackCodes = { red: 'L1', yellow: 'L3', green: 'L4' };
+    const fallbackLabels = { red: 'אדום', yellow: 'צהוב', green: 'ירוק' };
+
+    const rawEntries = Object.keys(linesObj).length
+      ? Object.entries(linesObj)
+      : [
+          ['red', { label: 'אדום', code: 'L1' }],
+          ['yellow', { label: 'צהוב', code: 'L3' }],
+          ['green', { label: 'ירוק', code: 'L4' }]
+        ];
+
+    let defaultLineKey = (tables?.defaultLine && linesObj[tables.defaultLine])
+      ? tables.defaultLine
+      : (linesObj.red ? 'red' : rawEntries[0][0]);
+
+    const byPrefix = new Map();
+    const byLine = new Map();
+    const list = [];
+
+    rawEntries.forEach(([key, cfg]) => {
+      const rawCode = cfg?.code ?? cfg?.rosterCode ?? cfg?.prefix;
+      const normCode = (rawCode !== undefined && rawCode !== null)
+        ? String(rawCode).trim().toUpperCase().replace(/_+$/, '')
+        : (fallbackCodes[key] || '');
+      const isDefault = cfg?.rosterDefault === true || key === defaultLineKey;
+      if(cfg?.rosterDefault === true) defaultLineKey = key;
+      const label = String(cfg?.label || fallbackLabels[key] || key).trim();
+      const rec = { key, label, code: normCode, isDefault };
+      byLine.set(key, rec);
+      list.push(rec);
+      if(normCode) byPrefix.set(normCode, key);
+    });
+
+    // Ensure only the final defaultLineKey has isDefault=true when rosterDefault overrides defaultLine
+    list.forEach(rec => { rec.isDefault = (rec.key === defaultLineKey); });
+
+    // Dynamic regex: matches any configured line code prefix (e.g. L1_, L3_, L4_, L5_, EXP_) plus generic L\d+_ fallback
+    const prefixes = [...byPrefix.keys()].sort((a, b) => b.length - a.length).map(escapeRegexLiteral);
+    const prefixAlt = prefixes.length ? `${prefixes.join('|')}|L\\d+` : 'L\\d+';
+    const ddRe = new RegExp(`^(?:(${prefixAlt})_)?(DDR?)(\\d+[A-Za-z]?)$`, 'i');
+
+    return { byPrefix, byLine, defaultLineKey, ddRe, list };
+  }
 
   let pdfJsPromise = null;
   let lastParsedPdf = null; // { fileName, drivers, legend }
@@ -67,18 +117,31 @@
     return 0;
   }
 
-  function parseDutyCode(rawCode, explicitLine=''){
+  function parseDutyCode(rawCode, explicitLine='', cfg=null){
+    const lineCfg = cfg || getDynamicRosterLineConfig();
     const cleaned = String(rawCode || '').trim().toUpperCase().replace(/\s+/g, '').replace(/-/g, '_');
-    const m = ROSTER_DD_RE.exec(cleaned);
+    const m = lineCfg.ddRe.exec(cleaned);
     if(!m) return null;
-    let line = explicitLine ? String(explicitLine).trim().toLowerCase() : '';
-    if(m[1] === '3') line = 'yellow';
-    else if(m[1] === '4') line = 'green';
-    else if(m[1] === '1') line = 'red';
-    else if(!line || !['red','yellow','green'].includes(line)) line = 'red';
+    const prefix = m[1] ? m[1].toUpperCase() : '';
+    const expLn = explicitLine ? String(explicitLine).trim() : '';
+    let line = '';
+    if(prefix && lineCfg.byPrefix.has(prefix)){
+      line = lineCfg.byPrefix.get(prefix);
+    }else if(expLn && lineCfg.byLine.has(expLn)){
+      line = expLn;
+    }else if(prefix){
+      // Unknown future line prefix not yet defined in dd.json — preserve prefix as line key so it isn't misfiled
+      line = prefix.toLowerCase();
+    }else{
+      line = lineCfg.defaultLineKey;
+    }
     const ddType = m[2].toUpperCase() === 'DDR' ? 'DDR' : 'DD';
     const ddNumber = m[3];
-    const canonicalCode = (line === 'yellow' ? 'L3_' : (line === 'green' ? 'L4_' : '')) + ddType + ddNumber;
+    const lineRec = lineCfg.byLine.get(line);
+    const outPrefix = lineRec
+      ? (lineRec.isDefault ? '' : (lineRec.code ? `${lineRec.code}_` : ''))
+      : (prefix ? `${prefix}_` : '');
+    const canonicalCode = `${outPrefix}${ddType}${ddNumber}`;
     return { line, ddType, ddNumber, code: canonicalCode };
   }
 
@@ -98,6 +161,8 @@
   }
 
   function parseRosterPages(pagesData){
+    const lineCfg = getDynamicRosterLineConfig();
+    const ddRe = lineCfg.ddRe;
     const fullDates = [];
     const years = [];
     for(const pg of pagesData){
@@ -134,7 +199,7 @@
         const lRows = clusterRows(pg.items, 4);
         for(const r of lRows){
           const sorted = r.items.slice().sort((a, b) => a.x - b.x);
-          const codeIt = sorted.find(i => ROSTER_DD_RE.test(i.str.trim()));
+          const codeIt = sorted.find(i => ddRe.test(i.str.trim()));
           const times = sorted.filter(i => /^\d{1,2}:\d{2}$/.test(i.str.trim())).map(i => i.str.trim());
           if(codeIt && times.length >= 2){
             const typeIt = sorted.find(i => /^(Morning|Afternoon|Night|Split)$/i.test(i.str.trim()));
@@ -153,7 +218,7 @@
         const raw = String(it.str || '');
         if(!raw.trim()) continue;
         const parts = raw.trim().split(/\s+/);
-        const allSplitable = parts.length > 1 && parts.every(p => ROSTER_DD_RE.test(p) || ROSTER_DATE_COL_RE.test(p) || /^\d+$/.test(p));
+        const allSplitable = parts.length > 1 && parts.every(p => ddRe.test(p) || ROSTER_DATE_COL_RE.test(p) || /^\d+$/.test(p));
         if(allSplitable){
           let pos = 0;
           for(const part of parts){
@@ -206,7 +271,7 @@
       for(const r of rows){
         if(r.y <= headerBottomY) continue;
         if(r.items.some(t => /^Page$/i.test(t.str))) continue;
-        const ddToks = r.items.filter(t => ROSTER_DD_RE.test(t.str));
+        const ddToks = r.items.filter(t => ddRe.test(t.str));
         if(!ddToks.length) continue;
 
         let rowNo = null;
@@ -279,16 +344,61 @@
     return parseRosterPages(pagesData);
   }
 
+  function describeDynamicLinesForUi(lineCfg){
+    return lineCfg.list.map(rec => {
+      if(rec.isDefault){
+        return rec.code
+          ? `${rec.label} (DD/DDR או ${rec.code}_DD)`
+          : `${rec.label} (DD/DDR)`;
+      }
+      return rec.code ? `${rec.label} (${rec.code}_DD)` : `${rec.label} (${rec.key})`;
+    }).join(', ');
+  }
+
+  function updateDynamicRosterHelpNote(){
+    const el = $('rosterPdfHelpNote');
+    if(!el) return;
+    const lineCfg = getDynamicRosterLineConfig();
+    el.textContent = `קריאה מקומית ישירות במכשיר (בלי אינטרנט ובלי API). מזהה אוטומטית לפי dd.json: ${describeDynamicLinesForUi(lineCfg)}.`;
+  }
+
   function buildAiRosterPrompt(driverName){
     const who = String(driverName || '').trim() || '[הכנס כאן את שמך כפי שהוא מופיע ברוסטר]';
+    const lineCfg = getDynamicRosterLineConfig();
+
+    const codeExamples = [];
+    const mappingParts = [];
+    const schemaRows = [];
+    let dayNum = 1;
+
+    lineCfg.list.forEach(rec => {
+      if(rec.isDefault){
+        const alt = rec.code ? ` (או ${rec.code}_)` : '';
+        mappingParts.push(`ללא קידומת${alt} = קו ${rec.label} (${rec.key})`);
+        codeExamples.push('DD4', 'DDR1');
+        schemaRows.push(`    { "date": "2026-12-${String(dayNum++).padStart(2,'0')}", "code": "DD10" }`);
+      }else if(rec.code){
+        mappingParts.push(`קידומת ${rec.code}_ = קו ${rec.label} (${rec.key})`);
+        codeExamples.push(`${rec.code}_DD3`);
+        schemaRows.push(`    { "date": "2026-12-${String(dayNum++).padStart(2,'0')}", "code": "${rec.code}_DD3" }`);
+      }else{
+        mappingParts.push(`קו ${rec.label} (${rec.key})`);
+        schemaRows.push(`    { "date": "2026-12-${String(dayNum++).padStart(2,'0')}", "line": "${rec.key}", "ddType": "DD", "ddNumber": "3" }`);
+      }
+    });
+
+    const sampleCodesText = [...new Set(codeExamples)].slice(0, 6).join(', ');
+    const mappingText = mappingParts.join(', ');
+    const schemaExamples = schemaRows.slice(0, 5).join(',\n');
+
     return `אני שולח לך קובץ או תמונה של רוסטר (סידור עבודה חודשי של נהגים).
 חלץ מתוך הרוסטר אך ורק את המשמרות של הנהג: "${who}"
 
 כללים חשובים:
 1. מצא את השורה של הנהג (שים לב: השם עשוי להופיע בסדר "שם משפחה שם פרטי" או הפוך, ולעיתים הסידור מפוצל על פני כמה עמודים לפי אותו מספר שורה).
-2. חלץ כל יום עבודה שבו מופיע קוד משמרת (למשל DD4, L3_DD3, L4_DD14, DDR1, DDR11). דלג על ימים ריקים או ימי חופש ללא קוד.
+2. חלץ כל יום עבודה שבו מופיע קוד משמרת (למשל ${sampleCodesText}). דלג על ימים ריקים או ימי חופש ללא קוד.
 3. התאם לכל קוד את התאריך המלא בפורמט YYYY-MM-DD (לפי החודש והשנה בכותרת הרוסטר; שים לב לתאריכים מסוף החודש הקודם אם יש).
-4. מיפוי קווים (למידע בלבד): ללא קידומת = קו אדום (red), קידומת L3_ = קו צהוב (yellow), קידומת L4_ = קו ירוק (green).
+4. מיפוי קווים (לפי הגדרת הקווים במערכת): ${mappingText}. שמור את הקוד המדויק כפי שמופיע ברוסטר (כולל הקידומת אם יש).
 5. החזר את התשובה אך ורק בתוך תיבת קוד (Code Block) של JSON מוכנה להעתקה בלחיצה אחת, או כקובץ .json להורדה (roster.json) — ללא שום הסבר או טקסט נוסף לפני או אחרי.
 
 השתמש בדיוק בסכמה הבאה:
@@ -296,15 +406,14 @@
 {
   "driver": "${who}",
   "shifts": [
-    { "date": "2026-12-01", "code": "DD10" },
-    { "date": "2026-12-02", "code": "L3_DD3" },
-    { "date": "2026-12-03", "code": "L4_DD14" }
+${schemaExamples}
   ]
 }
 \`\`\``;
   }
 
   function parseAiRosterJson(rawText){
+    const lineCfg = getDynamicRosterLineConfig();
     let text = String(rawText || '').trim();
     if(!text) throw new Error('לא הודבק JSON.');
     // Strip markdown fences if the user copied the whole AI reply
@@ -332,11 +441,13 @@
       if(!dateStr) continue;
       let parsedCode = null;
       if(item.code){
-        parsedCode = parseDutyCode(item.code, item.line || '');
+        parsedCode = parseDutyCode(item.code, item.line || '', lineCfg);
       }else if(item.ddNumber !== undefined && item.ddNumber !== ''){
-        const prefix = item.line === 'yellow' ? 'L3_' : (item.line === 'green' ? 'L4_' : '');
+        const lineKey = String(item.line || '').trim();
+        const lineRec = lineCfg.byLine.get(lineKey);
+        const prefix = (lineRec && !lineRec.isDefault && lineRec.code) ? `${lineRec.code}_` : '';
         const t = String(item.ddType || 'DD').toUpperCase() === 'DDR' ? 'DDR' : 'DD';
-        parsedCode = parseDutyCode(`${prefix}${t}${item.ddNumber}`, item.line || '');
+        parsedCode = parseDutyCode(`${prefix}${t}${item.ddNumber}`, lineKey, lineCfg);
       }
       if(!parsedCode) continue;
       map.set(dateStr, {
@@ -815,6 +926,7 @@
   function openRosterImportModal(){
     const savedName = String($('rosterDriverName')?.value || readStoredSettings()?.rosterDriverName || '').trim();
     if($('rosterModalDriverName')) $('rosterModalDriverName').value = savedName;
+    updateDynamicRosterHelpNote();
     updatePromptPreview();
     setRosterTab(activeRosterTab);
     $('rosterImportModal')?.classList.remove('hidden');
