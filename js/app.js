@@ -4,8 +4,8 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=111;
-const APP_VERSION_LABEL='2.1';
+const APP_VERSION=112;
+const APP_VERSION_LABEL='2.2';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -3462,6 +3462,57 @@ function shiftSearchHaystack(sh){
   return parts.join(' ').toLowerCase();
 }
 
+const VIOLATION_LABELS={
+  over_12h:'מעל 12 שע׳',
+  rest_under_8h:'מנוחה מתחת ל־8 שע׳',
+  split_under_3h:'פיצול מתחת ל־3 שע׳',
+  consecutive_days:'מעל 6 ימים רצופים',
+  weekly_over_58h:'שבוע מעל 58 שע׳',
+  weekly_ot_over_16h:'נוספות שבועיות מעל 16 שע׳',
+  continuous_driving_4h:'נהיגה רצופה מעל 4 שע׳'
+};
+const selectedViolationFilters=new Set();
+
+function shiftViolationCodes(sh){
+  return [...new Set(validateShiftCompliance(sh).map(w=>w.code))];
+}
+
+function renderShiftViolationFilter(){
+  const box=$('shiftViolationFilterBox');
+  const chipsEl=$('shiftViolationChips');
+  const clearBtn=$('clearViolationFilter');
+  if(!box || !chipsEl) return;
+  const month=$('shiftMonthFilter')?.value || '';
+  const counts={};
+  let anyCount=0;
+  shifts.forEach(sh=>{
+    if(month && !String(sh.date||'').startsWith(month)) return;
+    const codes=shiftViolationCodes(sh);
+    if(codes.length) anyCount++;
+    codes.forEach(c=>{counts[c]=(counts[c]||0)+1;});
+  });
+  [...selectedViolationFilters].forEach(k=>{
+    if(k!=='any' && !VIOLATION_LABELS[k]) selectedViolationFilters.delete(k);
+  });
+  const items=[{key:'any',label:'כל החריגות',n:anyCount}]
+    .concat(Object.keys(VIOLATION_LABELS).map(k=>({key:k,label:VIOLATION_LABELS[k],n:counts[k]||0})))
+    .filter(it=>it.n>0 || selectedViolationFilters.has(it.key));
+  box.classList.toggle('hidden',!items.length);
+  if(clearBtn) clearBtn.classList.toggle('hidden',selectedViolationFilters.size===0);
+  chipsEl.innerHTML=items.map(it=>{
+    const active=selectedViolationFilters.has(it.key);
+    return `<button type="button" class="report-filter-chip${active?' selected':''}" data-vio-key="${escapeHtml(it.key)}" aria-pressed="${active?'true':'false'}">${active?'<span class="chip-check" aria-hidden="true">✓</span>':''}<span>${escapeHtml(it.label)} (${it.n})</span></button>`;
+  }).join('');
+  chipsEl.querySelectorAll('[data-vio-key]').forEach(btn=>{
+    btn.onclick=()=>{
+      const k=btn.dataset.vioKey;
+      if(selectedViolationFilters.has(k)) selectedViolationFilters.delete(k);
+      else selectedViolationFilters.add(k);
+      renderShifts();
+    };
+  });
+}
+
 function getFilteredShifts(){
   const month=$('shiftMonthFilter')?.value || '';
   const special=$('shiftSpecialFilter')?.value || 'all';
@@ -3473,6 +3524,13 @@ function getFilteredShifts(){
   return shifts.filter(sh=>{
     const monthOk=ignoreMonth || !month || sh.date.startsWith(month);
     if(!monthOk || !shiftMatchesSpecialFilter(sh,special)) return false;
+    if(selectedViolationFilters.size){
+      const codes=shiftViolationCodes(sh);
+      const ok=selectedViolationFilters.has('any')
+        ? codes.length>0
+        : [...selectedViolationFilters].some(k=>codes.includes(k));
+      if(!ok) return false;
+    }
 
     if(tokens.length){
       const hay=shiftSearchHaystack(sh);
@@ -3533,6 +3591,92 @@ function deleteSelectedShifts(){
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
 }
 
+function selectAllFilteredShifts(){
+  const list=getFilteredShifts();
+  if(!list.length) return;
+  const allSelected=list.every(sh=>selectedShiftIds.has(sh.id));
+  list.forEach(sh=>{ if(allSelected) selectedShiftIds.delete(sh.id); else selectedShiftIds.add(sh.id); });
+  renderShifts();
+}
+
+function exportSelectedShiftsSummary(){
+  const list=shifts.filter(sh=>selectedShiftIds.has(sh.id))
+    .slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.start||'').localeCompare(String(b.start||'')));
+  if(!list.length){ alert('לא סומנו משמרות.'); return; }
+  const t={grossMinutes:0,workedMinutes:0,ot1Min:0,ot2Min:0,nightMin:0,pay:0};
+  const vioCounts={};
+  let vioShifts=0;
+  const rows=list.map(sh=>{
+    const c=calcShift(sh);
+    const warns=validateShiftCompliance(sh);
+    t.grossMinutes+=Number(c.grossMinutes||0);
+    t.ot1Min+=Number(c.ot1Min||0);
+    t.ot2Min+=Number(c.ot2Min||0);
+    t.nightMin+=Number(c.nightMin||0);
+    t.pay+=Number(c.pay||0)-Number(c.travel||0);
+    if(warns.length) vioShifts++;
+    [...new Set(warns.map(w=>w.code))].forEach(k=>{vioCounts[k]=(vioCounts[k]||0)+1;});
+    const title=c.isLeave
+      ? `${escapeHtml(leaveTypeLabel(c.type))} (${c.leavePayPct}%)`
+      : `${escapeHtml(sh.start||'—')}-${escapeHtml(sh.end||'—')}`;
+    const dd=(!c.isLeave && sh.ddType && sh.ddNumber!=='') ? escapeHtml(displayShiftDd(sh)) : '';
+    return `<tr${warns.length?' class="vio"':''}>
+      <td>${escapeHtml(formatDateHe(sh.date))}</td>
+      <td>${escapeHtml(dayNameHe(sh.date))}</td>
+      <td>${title}</td>
+      <td>${dd}</td>
+      <td>${fmtMin(c.grossMinutes)}</td>
+      <td>${fmtMin(Number(c.ot1Min||0)+Number(c.ot2Min||0))}</td>
+      <td>${currency(Number(c.pay||0)-Number(c.travel||0))}</td>
+      <td class="warns">${warns.length?warns.map(w=>`<div>• ${escapeHtml(w.detail)}</div>`).join(''):'—'}</td>
+    </tr>`;
+  }).join('');
+  const vioSummary=Object.keys(vioCounts).length
+    ? Object.keys(vioCounts).map(k=>`<li>${escapeHtml(VIOLATION_LABELS[k]||k)} — ${vioCounts[k]} ${vioCounts[k]===1?'משמרת':'משמרות'}</li>`).join('')
+    : '<li>לא נמצאו חריגות</li>';
+  const range=`${formatDateHe(list[0].date)} – ${formatDateHe(list[list.length-1].date)}`;
+  const html=`<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>סיכום משמרות נבחרות</title>
+<style>
+  @page{size:A4 landscape;margin:9mm}
+  *{box-sizing:border-box}
+  body{font-family:Arial,"Segoe UI",sans-serif;color:#111;margin:0;direction:rtl;font-size:10px}
+  h1{font-size:20px;margin:0 0 4px}
+  h2{font-size:13px;margin:14px 0 6px}
+  .sub{color:#555;margin-bottom:12px;font-size:11px}
+  .summary{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:10px}
+  .box{border:1px solid #d8dbe2;border-radius:8px;padding:8px}
+  .box b{display:block;font-size:14px;margin-top:3px}
+  table{width:100%;border-collapse:collapse}
+  th,td{border:1px solid #d8dbe2;padding:5px 4px;text-align:center;vertical-align:middle}
+  th{background:#f1f3f6}
+  td.warns{text-align:right;font-size:9px;color:#9a3412}
+  tr.vio{background:#fff7ed}
+  ul{margin:4px 0 0;padding-right:18px}
+  .note{margin-top:10px;font-size:8.5px;color:#666}
+  @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<h1>סיכום משמרות נבחרות</h1>
+<div class="sub">${escapeHtml(range)} · ${list.length} משמרות · נוצר ${escapeHtml(formatDateHe(new Date().toISOString().slice(0,10)))}</div>
+<div class="summary">
+  <div class="box">משמרות<b>${list.length}</b></div>
+  <div class="box">סה"כ שעות<b>${fmtMin(t.grossMinutes)}</b></div>
+  <div class="box">שעות נוספות<b>${fmtMin(t.ot1Min+t.ot2Min)}</b></div>
+  <div class="box">שכר ברוטו (ללא נסיעות)<b>${currency(t.pay)}</b></div>
+  <div class="box">משמרות עם חריגה<b>${vioShifts}</b></div>
+</div>
+<table><thead><tr><th>תאריך</th><th>יום</th><th>משמרת</th><th>DD</th><th>שעות</th><th>נוספות</th><th>שכר</th><th>חריגות</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<h2>סיכום חריגות</h2><ul>${vioSummary}</ul>
+<div class="note">הסיכום מבוסס על הנתונים שהוזנו באפליקציה. חריגות הן התראות בלבד ואינן ייעוץ משפטי.</div>
+<script>window.onload=()=>{setTimeout(()=>window.print(),250);};<\/script>
+</body></html>`;
+  const w=window.open('','_blank');
+  if(!w){ alert('הדפדפן חסם את חלון הסיכום. יש לאפשר חלונות קופצים ולנסות שוב.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
 let shiftSortOrder='desc';
 
 function updateShiftSortUi(){
@@ -3556,6 +3700,7 @@ function renderShifts(){
   renderShiftReportTypeFilter();
   renderShiftSpecialExtrasFilter();
   renderShiftLocationFilter();
+  renderShiftViolationFilter();
   const dir=shiftSortOrder==='asc'?1:-1;
   const filtered=getFilteredShifts().slice().sort((a,b)=>{
     const byDate=String(a.date||'').localeCompare(String(b.date||''));
@@ -8895,6 +9040,12 @@ bindLeaveBalInput('leaveBalVacRate',el=>{
   if(Number.isFinite(n) && n>=0) saveLeaveBalanceConfig({vacationMonthlyRate:n});
 });
 bindLeaveBalInput('leaveBalCap100',el=>saveLeaveBalanceConfig({capAt100Pct:!!el.checked}),['change']);
+$('clearViolationFilter')?.addEventListener('click',()=>{
+  selectedViolationFilters.clear();
+  renderShifts();
+});
+$('selectAllShiftsBtn')?.addEventListener('click',selectAllFilteredShifts);
+$('bulkExportBtn')?.addEventListener('click',exportSelectedShiftsSummary);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();
   renderShifts();

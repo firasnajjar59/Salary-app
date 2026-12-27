@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=111">
+  <link rel="stylesheet" href="./css/app.css?v=112">
 </head>
 <body>
 <header>
@@ -292,10 +292,18 @@
         </div>
         <div id="shiftReportTypesChips" class="report-filter-chips"></div>
       </div>
+      <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <strong>סינון לפי חריגות</strong>
+          <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div id="shiftViolationChips" class="report-filter-chips"></div>
+      </div>
       <div class="bulk-open-row">
         <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש שלם</button>
       </div>
       <div class="bulk-open-row-tools">
+        <button class="secondary" id="selectAllShiftsBtn" type="button" title="סמן / בטל סימון של כל המשמרות המוצגות">☑ סמן הכול</button>
         <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
         <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
       </div>
@@ -308,6 +316,7 @@
   <div id="bulkDeleteBar" class="bulk-delete-bar hidden" aria-live="polite">
     <div class="bulk-delete-count"><strong id="bulkDeleteCount">0</strong> נבחרו</div>
     <div class="bulk-bar-actions">
+      <button id="bulkExportBtn" class="secondary" type="button">📄 ייצא סיכום</button>
       <button id="bulkEditBtn" class="primary" type="button">ערוך מסומנות</button>
       <button id="bulkDeleteBtn" class="danger" type="button">מחק</button>
     </div>
@@ -1586,7 +1595,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=111"></script>
+<script src="./js/app.js?v=112"></script>
 
 
 <script type="module" src="./js/push.js"></script>

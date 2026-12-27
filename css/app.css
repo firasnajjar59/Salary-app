@@ -5451,3 +5451,8 @@ html[data-theme=dark] .dd-sync-tag.missing{background:#4c1d24;color:#fca5a5}
 
 
 
+
+/* v2.2 — violation filter + selection export */
+.bulk-bar-actions{flex-wrap:wrap;justify-content:flex-end}
+.bulk-bar-actions button{padding:8px 10px!important}
+#selectAllShiftsBtn{grid-column:1/-1}
