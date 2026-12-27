@@ -1,4 +1,4 @@
-const BUILDER_CACHE = 'dd-builder-v1';
+const BUILDER_CACHE = 'dd-builder-v2';
 const BUILDER_FILES = [
   './',
   './index.html',
@@ -6,7 +6,7 @@ const BUILDER_FILES = [
   './icon-192.png',
   './icon-512.png',
   './css/builder.css?v=1',
-  './js/builder.js?v=1'
+  './js/builder.js?v=2'
 ];
 
 self.addEventListener('install', event => {

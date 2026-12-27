@@ -82,6 +82,7 @@
       status: null, // { kind: 'ok'|'warn'|'err'|'info', text: '' }
       aiStatus: null,
       aiJsonDraft: '',
+      ddrOpen: false,
       ddr: Array.isArray(opts.ddr) ? opts.ddr.map(x => ({
         type: 'DDR',
         number: String(x.number || '').trim(),
@@ -153,6 +154,10 @@
     let txt = ordered.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
     txt = txt.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
     return txt;
+  }
+
+  function cleanStationName(s){
+    return String(s || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function parseJnetDdPages(pagesData){
@@ -256,8 +261,8 @@
           route: routeTok ? routeTok.str : '',
           start: timeToks[0].str,
           end: timeToks[1].str,
-          from: joinRtlCell(fromToks),
-          to: joinRtlCell(toToks),
+          from: cleanStationName(joinRtlCell(fromToks)),
+          to: cleanStationName(joinRtlCell(toToks)),
           duration: durTok ? durTok.str : ''
         });
       }
@@ -324,8 +329,8 @@
           route: String(a.route || '').trim(),
           start: String(a.start || '').trim(),
           end: String(a.end || '').trim(),
-          from: String(a.from || '').trim(),
-          to: String(a.to || '').trim(),
+          from: cleanStationName(a.from),
+          to: cleanStationName(a.to),
           duration: String(a.duration || '').trim()
         }))
       : [];
@@ -547,7 +552,19 @@
       for(let d = 0; d <= 6; d++){
         const k = String(d);
         if(Array.isArray(cfg?.days?.[k])) days[k] = cfg.days[k];
-        if(cfg?.schedules?.[k] && typeof cfg.schedules[k] === 'object') schedules[k] = cfg.schedules[k];
+        if(cfg?.schedules?.[k] && typeof cfg.schedules[k] === 'object'){
+          const cleanedDay = {};
+          Object.entries(cfg.schedules[k]).forEach(([num, duty]) => {
+            if(!duty || typeof duty !== 'object') return;
+            cleanedDay[num] = {
+              ...duty,
+              activities: Array.isArray(duty.activities)
+                ? duty.activities.map(a => a && typeof a === 'object' ? { ...a, from: cleanStationName(a.from), to: cleanStationName(a.to) } : a)
+                : []
+            };
+          });
+          schedules[k] = cleanedDay;
+        }
       }
       const rawCode = cfg?.code ?? cfg?.rosterCode ?? cfg?.prefix;
       const code = (rawCode !== undefined && rawCode !== null)
@@ -723,7 +740,7 @@
         ${ln.aiStatus ? `<div class="status-note ${ln.aiStatus.kind}">${escapeHtml(ln.aiStatus.text)}</div>` : ''}
       </div>
 
-      <details class="sub-accordion">
+      <details class="sub-accordion" data-ddr-accordion ${ln.ddrOpen ? 'open' : ''}>
         <summary>משמרות כוננות DDR (${ln.ddr.length})</summary>
         <div class="ddr-list">
           ${ln.ddr.map((d, di) => `<div class="ddr-row" data-ddr-idx="${di}">
@@ -970,6 +987,11 @@
       });
 
       // DDR editor
+      card.querySelector('[data-ddr-accordion]')?.addEventListener('toggle', e => {
+        const ln = getLn();
+        if(ln) ln.ddrOpen = !!e.currentTarget.open;
+      });
+
       card.querySelectorAll('[data-ddr-idx]').forEach(row => {
         const idx = Number(row.dataset.ddrIdx);
         row.querySelectorAll('[data-ddr-field]').forEach(inp => {
@@ -982,6 +1004,7 @@
         row.querySelector('[data-ddr-del]')?.addEventListener('click', () => {
           const ln = getLn();
           if(!ln) return;
+          ln.ddrOpen = true;
           ln.ddr.splice(idx, 1);
           renderAll();
         });
@@ -989,12 +1012,17 @@
 
       card.querySelector('[data-action="add-ddr"]')?.addEventListener('click', () => {
         const ln = getLn(); if(!ln) return;
+        ln.ddrOpen = true;
         ln.ddr.push({ type: 'DDR', number: '', start: '04:30', end: '12:54' });
         renderAll();
+        const newCard = $('linesContainer')?.querySelector(`.line-card[data-line-uid="${uid}"]`);
+        const newInputs = newCard?.querySelectorAll('[data-ddr-field="number"]');
+        if(newInputs && newInputs.length) newInputs[newInputs.length - 1].focus();
       });
 
       card.querySelector('[data-action="reset-ddr"]')?.addEventListener('click', () => {
         const ln = getLn(); if(!ln) return;
+        ln.ddrOpen = true;
         ln.ddr = cloneDefaultDdr();
         renderAll();
       });
