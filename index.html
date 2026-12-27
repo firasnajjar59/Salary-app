@@ -1652,10 +1652,12 @@
       </div>
 
       <div id="rosterPaneAi" class="roster-pane hidden" role="tabpanel">
-        <p class="note" style="margin:0 0 10px">שימושי לתמונות, צילומי מסך, PDF סרוק או פורמט חדש: העתק את הפרומפט, שלח יחד עם הרוסטר ל-ChatGPT / Gemini, והדבק כאן את ה-JSON שהתקבל.</p>
-        <button type="button" class="primary" id="copyRosterPromptBtn" style="width:100%">📋 העתק פרומפט מוכן ל-AI</button>
+        <p class="note" style="margin:0 0 10px">שימושי לתמונות, צילומי מסך, PDF סרוק או פורמט חדש: לחץ להעתקת הפרומפט, שלח יחד עם הרוסטר ל-ChatGPT / Gemini, והדבק כאן את ה-JSON או העלה את הקובץ שהתקבל.</p>
+        <button type="button" class="primary" id="copyRosterPromptBtn" style="width:100%">📋 העתק פרומפט ל-AI בלחיצה אחת</button>
+        <div id="rosterPromptCopyStatus" class="note" style="margin-top:6px"></div>
         <details id="rosterPromptDetails" class="roster-prompt-details">
-          <summary>צפייה / העתקה ידנית של הפרומפט</summary>
+          <summary>צפייה בתוכן הפרומפט</summary>
+          <button type="button" class="secondary" id="copyRosterPromptInnerBtn" style="width:100%;margin-top:8px">📋 העתק את כל הפרומפט</button>
           <pre id="rosterPromptPreview" class="roster-prompt-pre"></pre>
         </details>
 

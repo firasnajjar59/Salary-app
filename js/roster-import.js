@@ -289,8 +289,10 @@
 2. חלץ כל יום עבודה שבו מופיע קוד משמרת (למשל DD4, L3_DD3, L4_DD14, DDR1, DDR11). דלג על ימים ריקים או ימי חופש ללא קוד.
 3. התאם לכל קוד את התאריך המלא בפורמט YYYY-MM-DD (לפי החודש והשנה בכותרת הרוסטר; שים לב לתאריכים מסוף החודש הקודם אם יש).
 4. מיפוי קווים (למידע בלבד): ללא קידומת = קו אדום (red), קידומת L3_ = קו צהוב (yellow), קידומת L4_ = קו ירוק (green).
-5. החזר תשובה בפורמט JSON תקין בלבד, ללא טקסט נוסף לפני או אחרי, בדיוק לפי הסכמה הבאה:
+5. החזר את התשובה אך ורק בתוך תיבת קוד (Code Block) של JSON מוכנה להעתקה בלחיצה אחת, או כקובץ .json להורדה (roster.json) — ללא שום הסבר או טקסט נוסף לפני או אחרי.
 
+השתמש בדיוק בסכמה הבאה:
+\`\`\`json
 {
   "driver": "${who}",
   "shifts": [
@@ -298,7 +300,8 @@
     { "date": "2026-12-02", "code": "L3_DD3" },
     { "date": "2026-12-03", "code": "L4_DD14" }
   ]
-}`;
+}
+\`\`\``;
   }
 
   function parseAiRosterJson(rawText){
@@ -896,34 +899,61 @@
     });
 
     // AI Prompt + JSON tab
-    $('copyRosterPromptBtn')?.addEventListener('click', async () => {
+    async function copyTextToClipboard(text){
+      if(navigator.clipboard && typeof navigator.clipboard.writeText === 'function'){
+        try{
+          await navigator.clipboard.writeText(text);
+          return true;
+        }catch(_){}
+      }
+      try{
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        ta.style.fontSize = '16px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      }catch(_){
+        return false;
+      }
+    }
+
+    async function handleCopyRosterPrompt(triggerBtn){
       const name = $('rosterModalDriverName')?.value || $('rosterDriverName')?.value || '';
       const promptText = buildAiRosterPrompt(name);
-      const btn = $('copyRosterPromptBtn');
-      try{
-        if(navigator.clipboard?.writeText){
-          await navigator.clipboard.writeText(promptText);
-        }else{
-          const ta = document.createElement('textarea');
-          ta.value = promptText;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
+      const ok = await copyTextToClipboard(promptText);
+      const statusEl = $('rosterPromptCopyStatus');
+      if(ok){
+        if(triggerBtn){
+          const orig = triggerBtn.dataset.origLabel || triggerBtn.textContent;
+          triggerBtn.dataset.origLabel = orig;
+          triggerBtn.textContent = '✓ הפרומפט הועתק!';
+          setTimeout(() => { triggerBtn.textContent = orig; }, 2400);
         }
-        if(btn){
-          const orig = btn.textContent;
-          btn.textContent = '✓ הפרומפט הועתק!';
-          setTimeout(() => { btn.textContent = orig; }, 2200);
+        if(statusEl){
+          statusEl.textContent = '✓ הפרומפט הועתק ללוח — הדבק ב-ChatGPT / Gemini יחד עם קובץ או צילום הרוסטר.';
+          statusEl.className = 'note roster-status-ok';
         }
-      }catch(_){
+      }else{
         const det = $('rosterPromptDetails');
         if(det) det.open = true;
-        alert('לא ניתן להעתיק אוטומטית — פתחתי את הפרומפט למטה להעתקה ידנית.');
+        if(statusEl){
+          statusEl.textContent = 'הדפדפן חסם העתקה אוטומטית — הפרומפט נפתח למטה להעתקה.';
+          statusEl.className = 'note roster-status-err';
+        }
       }
-    });
+    }
+
+    $('copyRosterPromptBtn')?.addEventListener('click', e => handleCopyRosterPrompt(e.currentTarget));
+    $('copyRosterPromptInnerBtn')?.addEventListener('click', e => handleCopyRosterPrompt(e.currentTarget));
 
     $('parseRosterJsonBtn')?.addEventListener('click', () => {
       const status = $('rosterJsonStatus');
