@@ -203,10 +203,53 @@
       <div id="shiftValueResult" class="hidden"></div>
     </div>
 
+    <div id="leaveBalanceSummaryCard" class="card" data-home-widget="leaveBalance">
+      <div class="shift-head" style="margin-bottom:4px">
+        <h2 style="margin:0">יתרת ימי מחלה וחופשה</h2>
+        <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
+      </div>
+      <div id="leaveBalanceSummaryBody"></div>
+    </div>
+
+    <div id="ddStatsSummaryCard" class="card" data-home-widget="ddStats">
+      <details class="summary-rich-accordion" id="ddStatsAccordion" style="margin-top:0;border-top:0;padding-top:0">
+        <summary>
+          <span class="summary-rich-title">איזה DD הכי משתלם?</span>
+          <span class="shift-acc-end">
+            <span class="filter-count" id="ddStatsBadge">דירוג שכר לשעה</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="summary-rich-body" style="padding-top:10px">
+          <div class="dd-stats-controls">
+            <div class="dd-stats-scope" role="group" aria-label="תקופת ניתוח DD">
+              <button type="button" class="dd-stats-scope-btn active" data-dd-stats-scope="month">החודש</button>
+              <button type="button" class="dd-stats-scope-btn" data-dd-stats-scope="all">כל הזמן</button>
+            </div>
+            <select id="ddStatsSort" class="dd-stats-sort" aria-label="מיון DD">
+              <option value="hourly">הכי גבוה לשעה (₪/ש׳)</option>
+              <option value="avgPay">ממוצע שכר למשמרת</option>
+              <option value="extraMin">שעות נוספות ולילה</option>
+              <option value="count">הכי שכיח</option>
+            </select>
+          </div>
+          <div id="ddStatsBody"></div>
+        </div>
+      </details>
+    </div>
+
     <div id="dashboardEmptyState" class="card dashboard-empty hidden">כל הרכיבים במסך הראשי מוסתרים. אפשר להפעיל אותם מחדש דרך הגדרות ← מסך ראשי.</div>
   </section>
 
   <section id="shifts" class="hidden">
+    <div class="card shift-tools-card">
+      <div class="shift-tools-grid">
+        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה לחודש שלם</button>
+        <button class="secondary" id="openRosterImportBtn" type="button" title="ייבוא סידור עבודה מרוסטר PDF או JSON">📋 ייבוא מרוסטר</button>
+        <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
+        <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
+      </div>
+    </div>
     <div class="card shift-filter-card">
       <div class="shift-filter-head">
         <h2 style="margin:0">המשמרות שלי</h2>
@@ -217,11 +260,6 @@
           </button>
           <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
         </div>
-      </div>
-      <div id="bulkTopBar" class="bulk-top-bar hidden" aria-live="polite">
-        <span><strong id="bulkTopCount">0</strong> נבחרו</span>
-        <button type="button" id="bulkTopSelectAll" class="secondary">☑ סמן הכול</button>
-        <button type="button" id="bulkTopClear" class="secondary">בטל סימון</button>
       </div>
       <div style="margin-bottom:10px">
         <div class="search-head-row">
@@ -304,20 +342,19 @@
         </div>
         <div id="shiftViolationChips" class="report-filter-chips"></div>
       </div>
-      <div class="bulk-open-row bulk-open-row-pair">
-        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה לחודש שלם</button>
-        <button class="secondary" id="openRosterImportBtn" type="button" title="ייבוא סידור עבודה מרוסטר PDF או JSON">📋 ייבוא מרוסטר</button>
-      </div>
-      <div class="bulk-open-row-tools">
-        <button class="secondary" id="selectAllShiftsBtn" type="button" title="סמן / בטל סימון של כל המשמרות המוצגות">☑ סמן הכול</button>
-        <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
-        <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
-      </div>
     </div>
     <div class="shift-list-wrap">
       <div id="shiftList" class="shift-list-stack"></div>
     </div>
   </section>
+
+  <div id="bulkTopBar" class="bulk-top-bar hidden" aria-live="polite">
+    <div class="bulk-delete-count"><strong id="bulkTopCount">0</strong> נבחרו</div>
+    <div class="bulk-top-actions">
+      <button type="button" id="bulkTopSelectAll" class="secondary">☑ סמן הכול</button>
+      <button type="button" id="bulkTopClear" class="secondary">בטל סימון</button>
+    </div>
+  </div>
 
   <div id="bulkDeleteBar" class="bulk-delete-bar hidden" aria-live="polite">
     <div class="bulk-delete-count"><strong id="bulkDeleteCount">0</strong> נבחרו</div>
@@ -362,39 +399,6 @@
         <button class="secondary" id="exportPdfBtn" type="button">ייצוא PDF</button>
       </div>
       <div id="breakdown"></div>
-    </div>
-    <div id="leaveBalanceSummaryCard" class="card">
-      <div class="shift-head" style="margin-bottom:4px">
-        <h2 style="margin:0">יתרת ימי מחלה וחופשה</h2>
-        <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
-      </div>
-      <div id="leaveBalanceSummaryBody"></div>
-    </div>
-    <div id="ddStatsSummaryCard" class="card">
-      <details class="summary-rich-accordion" id="ddStatsAccordion" style="margin-top:0;border-top:0;padding-top:0">
-        <summary>
-          <span class="summary-rich-title">איזה DD הכי משתלם?</span>
-          <span class="shift-acc-end">
-            <span class="filter-count" id="ddStatsBadge">דירוג שכר לשעה</span>
-            <span class="shift-acc-chevron" aria-hidden="true"></span>
-          </span>
-        </summary>
-        <div class="summary-rich-body" style="padding-top:10px">
-          <div class="dd-stats-controls">
-            <div class="dd-stats-scope" role="group" aria-label="תקופת ניתוח DD">
-              <button type="button" class="dd-stats-scope-btn active" data-dd-stats-scope="month">החודש</button>
-              <button type="button" class="dd-stats-scope-btn" data-dd-stats-scope="all">כל הזמן</button>
-            </div>
-            <select id="ddStatsSort" class="dd-stats-sort" aria-label="מיון DD">
-              <option value="hourly">הכי גבוה לשעה (₪/ש׳)</option>
-              <option value="avgPay">ממוצע שכר למשמרת</option>
-              <option value="extraMin">שעות נוספות ולילה</option>
-              <option value="count">הכי שכיח</option>
-            </select>
-          </div>
-          <div id="ddStatsBody"></div>
-        </div>
-      </details>
     </div>
     <div class="card">
       <button class="primary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
@@ -1669,6 +1673,7 @@
 
       <div id="rosterPreviewBox" class="roster-preview-box hidden">
         <div id="rosterPreviewSummary" class="roster-preview-summary"></div>
+        <div id="rosterPeriodBanner" class="dd-sync-banner hidden"></div>
         <div id="rosterExistingNotice" class="roster-existing-notice hidden"></div>
         <div class="roster-preview-controls">
           <button type="button" class="secondary" id="rosterSelectNewBtn">בחר רק חדשות</button>

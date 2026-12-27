@@ -503,7 +503,9 @@ const HOME_WIDGETS=[
   {id:'netGoal',label:'יעד שכר נטו'},
   {id:'calendar',label:'לוח שנה'},
   {id:'analytics',label:'השוואה וגרפים'},
-  {id:'shiftValue',label:'כמה שווה לי משמרת?'}
+  {id:'shiftValue',label:'כמה שווה לי משמרת?'},
+  {id:'leaveBalance',label:'יתרת ימי מחלה וחופשה'},
+  {id:'ddStats',label:'איזה DD הכי משתלם?'}
 ];
 let homeLayoutDraft=[];
 
@@ -722,7 +724,7 @@ function renderDdProfitabilityStats(){
   const badge=$('ddStatsBadge');
   if(!body) return;
   const sortMode=$('ddStatsSort')?.value || 'hourly';
-  const month=$('monthFilter')?.value || '';
+  const month=$('monthFilter')?.value || localDateIso().slice(0,7);
   const source=(ddStatsScope==='all' || !month)
     ? shifts.filter(sh=>sh && !isLeaveShift(sh))
     : shifts.filter(sh=>sh && !isLeaveShift(sh) && String(sh.date||'').startsWith(month));
@@ -3555,6 +3557,14 @@ function getFilteredShifts(){
 
 const selectedShiftIds=new Set();
 
+function positionBulkTopBar(){
+  const top=$('bulkTopBar');
+  if(!top || top.classList.contains('hidden')) return;
+  const hdr=document.querySelector('header');
+  const hBottom=hdr ? hdr.getBoundingClientRect().bottom : 0;
+  top.style.top=`${Math.max(8, Math.round(hBottom + 8))}px`;
+}
+
 function updateBulkDeleteBar(){
   // remove IDs that no longer exist
   const existingIds=new Set(shifts.map(sh=>sh.id));
@@ -3563,17 +3573,21 @@ function updateBulkDeleteBar(){
   });
 
   const count=selectedShiftIds.size;
+  const onShiftsTab=!!($('shifts') && !$('shifts').classList.contains('hidden'));
+  const showBars=count>0 && onShiftsTab;
   $('bulkDeleteCount').textContent=String(count);
-  $('bulkDeleteBar').classList.toggle('hidden',count===0);
+  $('bulkDeleteBar').classList.toggle('hidden',!showBars);
   const top=$('bulkTopBar');
   if(top){
-    top.classList.toggle('hidden',count===0);
+    top.classList.toggle('hidden',!showBars);
     const tc=$('bulkTopCount'); if(tc) tc.textContent=String(count);
     const visible=getFilteredShifts();
     const allSel=visible.length>0 && visible.every(sh=>selectedShiftIds.has(sh.id));
     const sa=$('bulkTopSelectAll'); if(sa) sa.textContent=allSel?'בטל סימון מוצגות':'☑ סמן הכול';
+    if(showBars) positionBulkTopBar();
   }
 }
+window.addEventListener('resize',positionBulkTopBar);
 function clearShiftSelection(){
   selectedShiftIds.clear();
   renderShifts();
@@ -8653,6 +8667,7 @@ function renderTodayDashboard(){
   $('dashboardForecastShiftCount').textContent=`${forecastTotals.count} משמרות`;
   renderNetGoalWidget(accruedTotals.gross, forecastTotals.gross);
   renderLeaveBalanceUi();
+  if(typeof renderDdProfitabilityStats==='function') renderDdProfitabilityStats();
   renderDashboardAnalytics();
   renderDashboardCalendar();
   refreshLiveQuickActions();
@@ -8927,6 +8942,7 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
   if(tabId==='todayDashboard' || tabId==='mainDashboard') renderTodayDashboard();
   if(tabId==='summary') renderSummary();
   if(tabId==='payslip') renderPayslipComparison();
+  if(typeof updateBulkDeleteBar==='function') updateBulkDeleteBar();
 
   if(remember && tabId!=='shiftDetailsPage' && tabId!=='dayDetailsPage'){
     try{ sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY,tabId); }catch(e){}
@@ -9061,7 +9077,6 @@ $('clearViolationFilter')?.addEventListener('click',()=>{
   selectedViolationFilters.clear();
   renderShifts();
 });
-$('selectAllShiftsBtn')?.addEventListener('click',selectAllFilteredShifts);
 $('bulkTopSelectAll')?.addEventListener('click',selectAllFilteredShifts);
 $('bulkTopClear')?.addEventListener('click',clearShiftSelection);
 $('bulkExportBtn')?.addEventListener('click',exportSelectedShiftsSummary);

@@ -365,15 +365,21 @@
     return entries.map(([date, info]) => {
       const parsed = typeof info === 'string' ? parseDutyCode(info) : info;
       if(!parsed) return null;
+      const ctx = typeof resolveDdContext === 'function' ? resolveDdContext(date, parsed.line) : null;
       const tpl = resolveDdTemplate(date, parsed.ddType, parsed.ddNumber, parsed.line);
       const leg = legend[parsed.code] || null;
       let start = '', end = '', isSplit = false, source = 'missing', resolvable = false;
+      let ddPeriod = tpl?.ddPeriod || ctx?.period || null;
+      let ddSource = tpl?.ddSource || ctx?.source || 'current';
+      let ddSourceVersion = tpl?.ddSourceVersion || ctx?.tables?.sourceVersion || 0;
+      let outOfPeriod = false;
       if(tpl){
         start = operationalToClock(tpl.start);
         end = operationalToClock(tpl.end);
         isSplit = ddLooksLikeSplit(tpl);
         source = 'dd';
         resolvable = true;
+        outOfPeriod = !!(ddPeriod && (date < ddPeriod.start || date > ddPeriod.end));
       }else if(leg && leg.start && leg.end){
         start = operationalToClock(leg.start);
         end = operationalToClock(leg.end);
@@ -406,6 +412,10 @@
         end,
         isSplit,
         source,
+        ddPeriod,
+        ddSource,
+        ddSourceVersion,
+        outOfPeriod,
         resolvable,
         hasExisting,
         existingSummary,
@@ -563,6 +573,47 @@
         </div>`;
     }
 
+    const periodBanner = $('rosterPeriodBanner');
+    const fallbackLineHe = { red: 'אדום', yellow: 'צהוב', green: 'ירוק' };
+    const lineDisplayHe = ln => {
+      const raw = typeof lineLabel === 'function' ? lineLabel(ln) : ln;
+      return fallbackLineHe[String(raw || '').toLowerCase()] || raw || ln;
+    };
+
+    const ddItems = activePreviewItems.filter(x => x.source === 'dd');
+    const outItems = ddItems.filter(x => x.outOfPeriod);
+    const prevItems = ddItems.filter(x => x.ddSource === 'prev');
+    const versions = [...new Set(ddItems.map(x => x.ddSourceVersion).filter(Boolean))];
+    const verLabel = versions.length ? ` (גרסה ${versions.join('/')})` : '';
+
+    // Group unique periods by label so banner clearly shows e.g. "אדום, צהוב: 01/11/2026–31/12/2026 · ירוק: 17/11/2026–31/12/2026"
+    const periodGroups = new Map();
+    ddItems.forEach(x => {
+      if(!x.ddPeriod) return;
+      const lbl = x.ddPeriod.label || `${x.ddPeriod.startHe}–${x.ddPeriod.endHe}`;
+      if(!periodGroups.has(lbl)) periodGroups.set(lbl, new Set());
+      periodGroups.get(lbl).add(lineDisplayHe(x.line));
+    });
+    const periodsText = [...periodGroups.entries()]
+      .map(([lbl, lnSet]) => periodGroups.size > 1 ? `${[...lnSet].join('/')}: ${lbl}` : lbl)
+      .join(' · ');
+
+    if(periodBanner){
+      if(outItems.length){
+        periodBanner.className = 'dd-sync-banner warn';
+        periodBanner.textContent = `⚠ התראת תוקף DD: הטבלה הזמינה${verLabel} תקפה ל־${periodsText || 'טווח אחר'}. ${outItems.length} ${outItems.length===1?'משמרת היא':'משמרות הן'} מחוץ לתוקף ה-DD — תתבקש לאשר לפני הייבוא, ותוכל לסנכרן בלחיצה אחת כשה-DD החדש יתעדכן.`;
+      }else if(prevItems.length){
+        periodBanner.className = 'dd-sync-banner info';
+        periodBanner.textContent = `ℹ נעשה שימוש אוטומטי בגרסה הקודמת של ה-DD עבור ${prevItems.length} משמרות (${periodsText}).`;
+      }else if(periodsText){
+        periodBanner.className = 'dd-sync-banner info';
+        periodBanner.textContent = `✓ תוקף קובץ ה-DD בשימוש${verLabel}: ${periodsText}.`;
+      }else{
+        periodBanner.className = 'dd-sync-banner hidden';
+        periodBanner.textContent = '';
+      }
+    }
+
     if(noticeEl){
       if(existingCount){
         noticeEl.textContent = `⚠ ב־${existingCount} ${existingCount===1?'תאריך כבר קיימת משמרת':'תאריכים כבר קיימות משמרות'} — הן הוסרו מהסימון כדי לדלג עליהן ולא לדרוס נתונים.`;
@@ -572,14 +623,16 @@
       }
     }
 
-    const fallbackLineHe = { red: 'אדום', yellow: 'צהוב', green: 'ירוק' };
     listEl.innerHTML = activePreviewItems.map((it, idx) => {
-      const rawLn = typeof lineLabel === 'function' ? lineLabel(it.line) : it.line;
-      const lnName = fallbackLineHe[String(rawLn || '').toLowerCase()] || rawLn || it.line;
+      const lnName = lineDisplayHe(it.line);
       let statusBadge = '<span class="roster-status new">חדש</span>';
       if(!it.resolvable) statusBadge = '<span class="roster-status err">לא נמצא ב-DD</span>';
       else if(it.hasExisting) statusBadge = `<span class="roster-status skip" title="קיים: ${escapeHtml(it.existingSummary)}">כבר קיים — ידולג</span>`;
       else if(it.source === 'legend') statusBadge = '<span class="roster-status warn">ממקרא הרוסטר</span>';
+
+      const periodBadge = it.outOfPeriod && it.ddPeriod
+        ? `<span class="roster-status skip" title="תוקף DD: ${escapeHtml(it.ddPeriod.startHe)}–${escapeHtml(it.ddPeriod.endHe)}">מחוץ לתוקף DD</span>`
+        : (it.ddSource === 'prev' ? '<span class="roster-status warn">DD קודם</span>' : '');
 
       const timeText = it.resolvable
         ? `${escapeHtml(it.start)}–${escapeHtml(it.end)}${it.isSplit ? ' · פיצול' : ''}`
@@ -595,7 +648,7 @@
           </div>
           <div class="roster-row-sub">
             <span>${timeText}</span>
-            ${statusBadge}
+            <span style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${periodBadge}${statusBadge}</span>
           </div>
         </div>
       </label>`;
@@ -629,6 +682,21 @@
     if(!toImport.length){
       alert('לא נבחרו משמרות לייבוא.');
       return;
+    }
+
+    const outTargets = toImport.filter(x => x.outOfPeriod);
+    if(outTargets.length){
+      const sample = outTargets[0];
+      const p = sample.ddPeriod;
+      const beforeAfter = p && sample.date < p.start ? 'לפני תאריך ההתחלה' : 'אחרי תאריך הסיום';
+      const verStr = sample.ddSourceVersion ? ` (גרסה ${sample.ddSourceVersion})` : '';
+      const msg = `⚠️ התראת תאריך תוקף DD\n\nקובץ ה־DD הזמין${verStr} תקף מתאריך ${p ? p.startHe : '—'} עד ${p ? p.endHe : '—'}, אך ${outTargets.length} ${outTargets.length===1?'משמרת שנבחרה היא':'משמרות שנבחרו הן'} ${beforeAfter} (למשל ${formatDateHe(sample.date)} · ${sample.code}).\n\nהמשמרות יתווספו לפי טבלת ה־DD הזמינה כרגע, וכאשר ה־DD החדש יתעדכן תוכל לסנכרן אותן בלחיצה אחת דרך "סנכרן DD לחודש".\n\nהאם אתה בטוח שברצונך להמשיך?`;
+      if(!confirm(msg)) return;
+    }
+
+    const legendTargets = toImport.filter(x => x.source === 'legend');
+    if(legendTargets.length){
+      if(!confirm(`⚠️ שים לב: ${legendTargets.length} ${legendTargets.length===1?'משמרת אינה קיימת':'משמרות אינן קיימות'} עדיין בטבלת ה־DD המקומית ותיובא ממקרא הרוסטר (שעות התחלה/סיום ללא פירוט סיבובים).\n\nלהמשיך?`)) return;
     }
 
     let added = 0;
