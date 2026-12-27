@@ -3482,6 +3482,10 @@ function renderShiftViolationFilter(){
   const chipsEl=$('shiftViolationChips');
   const clearBtn=$('clearViolationFilter');
   if(!box || !chipsEl) return;
+  if($('shiftSpecialFilter')?.value!=='hasWarning'){
+    box.classList.add('hidden');
+    return;
+  }
   const month=$('shiftMonthFilter')?.value || '';
   const counts={};
   let anyCount=0;
@@ -3494,10 +3498,11 @@ function renderShiftViolationFilter(){
   [...selectedViolationFilters].forEach(k=>{
     if(k!=='any' && !VIOLATION_LABELS[k]) selectedViolationFilters.delete(k);
   });
-  const items=[{key:'any',label:'כל החריגות',n:anyCount}]
-    .concat(Object.keys(VIOLATION_LABELS).map(k=>({key:k,label:VIOLATION_LABELS[k],n:counts[k]||0})))
+  const items=Object.keys(VIOLATION_LABELS).map(k=>({key:k,label:VIOLATION_LABELS[k],n:counts[k]||0}))
     .filter(it=>it.n>0 || selectedViolationFilters.has(it.key));
-  box.classList.toggle('hidden',!items.length);
+  box.classList.remove('hidden');
+  const cnt=$('shiftViolationCount');
+  if(cnt) cnt.textContent=selectedViolationFilters.size?`(${selectedViolationFilters.size} נבחרו)`:`(הכול · ${anyCount})`;
   if(clearBtn) clearBtn.classList.toggle('hidden',selectedViolationFilters.size===0);
   chipsEl.innerHTML=items.map(it=>{
     const active=selectedViolationFilters.has(it.key);
@@ -3524,11 +3529,9 @@ function getFilteredShifts(){
   return shifts.filter(sh=>{
     const monthOk=ignoreMonth || !month || sh.date.startsWith(month);
     if(!monthOk || !shiftMatchesSpecialFilter(sh,special)) return false;
-    if(selectedViolationFilters.size){
+    if(special==='hasWarning' && selectedViolationFilters.size){
       const codes=shiftViolationCodes(sh);
-      const ok=selectedViolationFilters.has('any')
-        ? codes.length>0
-        : [...selectedViolationFilters].some(k=>codes.includes(k));
+      const ok=[...selectedViolationFilters].some(k=>codes.includes(k));
       if(!ok) return false;
     }
 
@@ -3560,6 +3563,18 @@ function updateBulkDeleteBar(){
   const count=selectedShiftIds.size;
   $('bulkDeleteCount').textContent=String(count);
   $('bulkDeleteBar').classList.toggle('hidden',count===0);
+  const top=$('bulkTopBar');
+  if(top){
+    top.classList.toggle('hidden',count===0);
+    const tc=$('bulkTopCount'); if(tc) tc.textContent=String(count);
+    const visible=getFilteredShifts();
+    const allSel=visible.length>0 && visible.every(sh=>selectedShiftIds.has(sh.id));
+    const sa=$('bulkTopSelectAll'); if(sa) sa.textContent=allSel?'בטל סימון מוצגות':'☑ סמן הכול';
+  }
+}
+function clearShiftSelection(){
+  selectedShiftIds.clear();
+  renderShifts();
 }
 
 function toggleShiftSelection(id,checked){
@@ -9045,6 +9060,8 @@ $('clearViolationFilter')?.addEventListener('click',()=>{
   renderShifts();
 });
 $('selectAllShiftsBtn')?.addEventListener('click',selectAllFilteredShifts);
+$('bulkTopSelectAll')?.addEventListener('click',selectAllFilteredShifts);
+$('bulkTopClear')?.addEventListener('click',clearShiftSelection);
 $('bulkExportBtn')?.addEventListener('click',exportSelectedShiftsSummary);
 $('clearReportTypeFilter')?.addEventListener('click',()=>{
   selectedReportTypeFilters.clear();

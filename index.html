@@ -218,6 +218,11 @@
           <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
         </div>
       </div>
+      <div id="bulkTopBar" class="bulk-top-bar hidden" aria-live="polite">
+        <span><strong id="bulkTopCount">0</strong> נבחרו</span>
+        <button type="button" id="bulkTopSelectAll" class="secondary">☑ סמן הכול</button>
+        <button type="button" id="bulkTopClear" class="secondary">בטל סימון</button>
+      </div>
       <div style="margin-bottom:10px">
         <div class="search-head-row">
           <label for="shiftDdSearch">חיפוש חופשי במשמרות</label>
@@ -294,7 +299,7 @@
       </div>
       <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
         <div class="report-filter-head">
-          <strong>סינון לפי חריגות</strong>
+          <span>איזה חריגות להציג <small id="shiftViolationCount">(הכול)</small></span>
           <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
         </div>
         <div id="shiftViolationChips" class="report-filter-chips"></div>
