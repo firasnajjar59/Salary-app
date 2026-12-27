@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=111">
+  <link rel="stylesheet" href="./css/app.css?v=112">
 </head>
 <body>
 <header>
@@ -203,10 +203,53 @@
       <div id="shiftValueResult" class="hidden"></div>
     </div>
 
+    <div id="leaveBalanceSummaryCard" class="card" data-home-widget="leaveBalance">
+      <div class="shift-head" style="margin-bottom:4px">
+        <h2 style="margin:0">יתרת ימי מחלה וחופשה</h2>
+        <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
+      </div>
+      <div id="leaveBalanceSummaryBody"></div>
+    </div>
+
+    <div id="ddStatsSummaryCard" class="card" data-home-widget="ddStats">
+      <details class="summary-rich-accordion" id="ddStatsAccordion" style="margin-top:0;border-top:0;padding-top:0">
+        <summary>
+          <span class="summary-rich-title">איזה DD הכי משתלם?</span>
+          <span class="shift-acc-end">
+            <span class="filter-count" id="ddStatsBadge">דירוג שכר לשעה</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="summary-rich-body" style="padding-top:10px">
+          <div class="dd-stats-controls">
+            <div class="dd-stats-scope" role="group" aria-label="תקופת ניתוח DD">
+              <button type="button" class="dd-stats-scope-btn active" data-dd-stats-scope="month">החודש</button>
+              <button type="button" class="dd-stats-scope-btn" data-dd-stats-scope="all">כל הזמן</button>
+            </div>
+            <select id="ddStatsSort" class="dd-stats-sort" aria-label="מיון DD">
+              <option value="hourly">הכי גבוה לשעה (₪/ש׳)</option>
+              <option value="avgPay">ממוצע שכר למשמרת</option>
+              <option value="extraMin">שעות נוספות ולילה</option>
+              <option value="count">הכי שכיח</option>
+            </select>
+          </div>
+          <div id="ddStatsBody"></div>
+        </div>
+      </details>
+    </div>
+
     <div id="dashboardEmptyState" class="card dashboard-empty hidden">כל הרכיבים במסך הראשי מוסתרים. אפשר להפעיל אותם מחדש דרך הגדרות ← מסך ראשי.</div>
   </section>
 
   <section id="shifts" class="hidden">
+    <div class="card shift-tools-card">
+      <div class="shift-tools-grid">
+        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה לחודש שלם</button>
+        <button class="secondary" id="openRosterImportBtn" type="button" title="ייבוא סידור עבודה מרוסטר PDF או JSON">📋 ייבוא מרוסטר</button>
+        <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
+        <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
+      </div>
+    </div>
     <div class="card shift-filter-card">
       <div class="shift-filter-head">
         <h2 style="margin:0">המשמרות שלי</h2>
@@ -292,12 +335,12 @@
         </div>
         <div id="shiftReportTypesChips" class="report-filter-chips"></div>
       </div>
-      <div class="bulk-open-row">
-        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה מהירה לחודש שלם</button>
-      </div>
-      <div class="bulk-open-row-tools">
-        <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
-        <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
+      <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
+        <div class="report-filter-head">
+          <span>איזה חריגות להציג <small id="shiftViolationCount">(הכול)</small></span>
+          <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        </div>
+        <div id="shiftViolationChips" class="report-filter-chips"></div>
       </div>
     </div>
     <div class="shift-list-wrap">
@@ -305,9 +348,18 @@
     </div>
   </section>
 
+  <div id="bulkTopBar" class="bulk-top-bar hidden" aria-live="polite">
+    <div class="bulk-delete-count"><strong id="bulkTopCount">0</strong> נבחרו</div>
+    <div class="bulk-top-actions">
+      <button type="button" id="bulkTopSelectAll" class="secondary">☑ סמן הכול</button>
+      <button type="button" id="bulkTopClear" class="secondary">בטל סימון</button>
+    </div>
+  </div>
+
   <div id="bulkDeleteBar" class="bulk-delete-bar hidden" aria-live="polite">
     <div class="bulk-delete-count"><strong id="bulkDeleteCount">0</strong> נבחרו</div>
     <div class="bulk-bar-actions">
+      <button id="bulkExportBtn" class="secondary" type="button">📄 ייצא סיכום</button>
       <button id="bulkEditBtn" class="primary" type="button">ערוך מסומנות</button>
       <button id="bulkDeleteBtn" class="danger" type="button">מחק</button>
     </div>
@@ -347,39 +399,6 @@
         <button class="secondary" id="exportPdfBtn" type="button">ייצוא PDF</button>
       </div>
       <div id="breakdown"></div>
-    </div>
-    <div id="leaveBalanceSummaryCard" class="card">
-      <div class="shift-head" style="margin-bottom:4px">
-        <h2 style="margin:0">יתרת ימי מחלה וחופשה</h2>
-        <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
-      </div>
-      <div id="leaveBalanceSummaryBody"></div>
-    </div>
-    <div id="ddStatsSummaryCard" class="card">
-      <details class="summary-rich-accordion" id="ddStatsAccordion" style="margin-top:0;border-top:0;padding-top:0">
-        <summary>
-          <span class="summary-rich-title">איזה DD הכי משתלם?</span>
-          <span class="shift-acc-end">
-            <span class="filter-count" id="ddStatsBadge">דירוג שכר לשעה</span>
-            <span class="shift-acc-chevron" aria-hidden="true"></span>
-          </span>
-        </summary>
-        <div class="summary-rich-body" style="padding-top:10px">
-          <div class="dd-stats-controls">
-            <div class="dd-stats-scope" role="group" aria-label="תקופת ניתוח DD">
-              <button type="button" class="dd-stats-scope-btn active" data-dd-stats-scope="month">החודש</button>
-              <button type="button" class="dd-stats-scope-btn" data-dd-stats-scope="all">כל הזמן</button>
-            </div>
-            <select id="ddStatsSort" class="dd-stats-sort" aria-label="מיון DD">
-              <option value="hourly">הכי גבוה לשעה (₪/ש׳)</option>
-              <option value="avgPay">ממוצע שכר למשמרת</option>
-              <option value="extraMin">שעות נוספות ולילה</option>
-              <option value="count">הכי שכיח</option>
-            </select>
-          </div>
-          <div id="ddStatsBody"></div>
-        </div>
-      </details>
     </div>
     <div class="card">
       <button class="primary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
@@ -692,6 +711,20 @@
         <button class="secondary" id="editLocalDd" type="button">ערוך עותק מקומי</button>
       </div>
       <div id="ddStatus" class="note" style="margin-top:10px"></div></div>
+      </details>
+    </div>
+    <div class="card settings-accordion">
+      <details>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span><span>רוסטר (סידור עבודה)</span></span></summary>
+        <div class="settings-accordion-body settings-group-body">
+          <h2>זיהוי אוטומטי ברוסטר</h2>
+          <p class="note">הזן את שמך כפי שהוא מופיע בקובץ הרוסטר החודשי (אפשר בכל סדר של פרטי/משפחה). השם נשמר מקומית ובגיבוי ומשמש לאיתור אוטומטי של השורה שלך בייבוא PDF או בפרומפט ל-AI.</p>
+          <div style="margin-bottom:10px">
+            <label for="rosterDriverName">שם הנהג ברוסטר</label>
+            <input id="rosterDriverName" type="text" placeholder="למשל: פראס נגאר" autocomplete="off">
+          </div>
+          <button class="secondary" id="openRosterImportFromSettings" type="button">📋 פתח ייבוא מרוסטר (PDF / AI)</button>
+        </div>
       </details>
     </div>
 
@@ -1586,7 +1619,79 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=111"></script>
+<div id="rosterImportModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="rosterImportBackdrop"></div>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="rosterImportTitle">
+    <div class="modal-header">
+      <h2 id="rosterImportTitle" style="margin:0">ייבוא סידור מרוסטר</h2>
+      <button type="button" class="modal-close" id="closeRosterImport" aria-label="סגור">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="roster-name-box">
+        <label for="rosterModalDriverName">השם שלך ברוסטר (נשמר להגדרות)</label>
+        <input id="rosterModalDriverName" type="text" placeholder="למשל: פראס נגאר" autocomplete="off">
+      </div>
+
+      <div class="bulk-edit-tabs" role="tablist" aria-label="שיטת ייבוא רוסטר" style="margin-bottom:12px">
+        <button type="button" class="bulk-edit-tab active" data-roster-tab="pdf" role="tab" aria-selected="true">📄 קובץ PDF ישירות</button>
+        <button type="button" class="bulk-edit-tab" data-roster-tab="ai" role="tab" aria-selected="false">🤖 פרומפט ל-AI / JSON</button>
+      </div>
+
+      <div id="rosterPanePdf" class="roster-pane" role="tabpanel">
+        <p id="rosterPdfHelpNote" class="note" style="margin:0 0 10px">קריאה מקומית ישירות במכשיר (בלי אינטרנט ובלי API). מיפוי הקווים נלקח אוטומטית מקובץ ה-DD.</p>
+        <input id="rosterPdfFileInput" type="file" accept=".pdf,application/pdf" class="hidden">
+        <button type="button" class="primary" id="rosterPickPdfBtn" style="width:100%">📄 בחר קובץ רוסטר (PDF)</button>
+        <div id="rosterPdfStatus" class="note" style="margin-top:8px"></div>
+
+        <div id="rosterDriverPickerBox" class="roster-driver-picker hidden">
+          <div id="rosterDriverMatchMsg" class="roster-match-banner"></div>
+          <input id="rosterDriverSearch" type="search" placeholder="סנן רשימת נהגים לפי שם או מספר..." autocomplete="off">
+          <select id="rosterDriverSelect" aria-label="בחר נהג מהרוסטר"></select>
+          <button type="button" id="rosterSavePickedNameBtn" class="secondary hidden" style="margin-top:6px;width:100%">💾 שמור שם זה בהגדרות לחודשים הבאים</button>
+        </div>
+      </div>
+
+      <div id="rosterPaneAi" class="roster-pane hidden" role="tabpanel">
+        <p class="note" style="margin:0 0 10px">שימושי לתמונות, צילומי מסך, PDF סרוק או פורמט חדש: לחץ להעתקת הפרומפט, שלח יחד עם הרוסטר ל-ChatGPT / Gemini, והדבק כאן את ה-JSON או העלה את הקובץ שהתקבל.</p>
+        <button type="button" class="primary" id="copyRosterPromptBtn" style="width:100%">📋 העתק פרומפט ל-AI בלחיצה אחת</button>
+        <div id="rosterPromptCopyStatus" class="note" style="margin-top:6px"></div>
+        <details id="rosterPromptDetails" class="roster-prompt-details">
+          <summary>צפייה בתוכן הפרומפט</summary>
+          <button type="button" class="secondary" id="copyRosterPromptInnerBtn" style="width:100%;margin-top:8px">📋 העתק את כל הפרומפט</button>
+          <pre id="rosterPromptPreview" class="roster-prompt-pre"></pre>
+        </details>
+
+        <div style="margin-top:12px">
+          <label for="rosterJsonInput">הדבק את ה-JSON שה-AI החזיר (או העלה קובץ JSON)</label>
+          <textarea id="rosterJsonInput" rows="5" dir="ltr" placeholder='{"driver":"...","shifts":[{"date":"2026-12-01","code":"DD10"}]}'></textarea>
+        </div>
+        <div class="roster-json-actions">
+          <button type="button" class="primary" id="parseRosterJsonBtn">טען לתצוגה מקדימה</button>
+          <input id="rosterJsonFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
+          <button type="button" class="secondary" id="rosterJsonFileBtn">העלה קובץ JSON</button>
+        </div>
+        <div id="rosterJsonStatus" class="note" style="margin-top:8px"></div>
+      </div>
+
+      <div id="rosterPreviewBox" class="roster-preview-box hidden">
+        <div id="rosterPreviewSummary" class="roster-preview-summary"></div>
+        <div id="rosterPeriodBanner" class="dd-sync-banner hidden"></div>
+        <div id="rosterExistingNotice" class="roster-existing-notice hidden"></div>
+        <div class="roster-preview-controls">
+          <button type="button" class="secondary" id="rosterSelectNewBtn">בחר רק חדשות</button>
+          <button type="button" class="secondary" id="rosterUnselectAllBtn">בטל הכול</button>
+        </div>
+        <div id="rosterPreviewList" class="roster-preview-list"></div>
+        <div class="bulk-actions" style="margin-top:12px">
+          <button type="button" class="primary" id="confirmRosterImportBtn" style="width:100%">ייבא משמרות</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/app.js?v=112"></script>
+<script src="./js/roster-import.js?v=112"></script>
 
 
 <script type="module" src="./js/push.js"></script>
