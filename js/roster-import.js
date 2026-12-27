@@ -56,9 +56,9 @@
     const qToks = q.split(' ').filter(Boolean);
     const cToks = c.split(' ').filter(Boolean);
     if(!qToks.length || !cToks.length) return 0;
-    // Same set of words regardless of order (e.g. "אחמד עביד" vs "עביד אחמד")
+    // Same set of words regardless of order (e.g. "פראס נגאר" vs "נגאר פראס")
     if(qToks.length === cToks.length && qToks.every(t => cToks.includes(t))) return 95;
-    // All query words appear as full tokens in candidate (e.g. "חושן עידן" -> "חושן עידן יצחק")
+    // All query words appear as full tokens in candidate
     if(qToks.length >= 2 && qToks.every(t => cToks.includes(t))) return 88;
     // All query words match prefix of distinct tokens
     if(qToks.length >= 2 && qToks.every(t => cToks.some(ct => ct.startsWith(t)))) return 80;
