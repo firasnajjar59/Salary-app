@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=112">
+  <link rel="stylesheet" href="./css/app.css?v=113">
 </head>
 <body>
 <header>
@@ -27,6 +27,25 @@
     </button>
   </div>
 </header>
+<div id="globalMonthBar" class="global-month-bar hidden" aria-label="בחירת חודש לכל האפליקציה">
+  <div class="global-month-inner">
+    <button type="button" id="globalMonthPrevBtn" class="global-month-nav" dir="ltr" aria-label="חודש קודם" title="חודש קודם">›</button>
+    <button type="button" id="globalMonthLabelBtn" class="global-month-title" aria-expanded="false" aria-controls="globalMonthPicker">
+      <span id="globalMonthLabel">דצמבר 2026</span>
+      <span class="cal-title-caret" aria-hidden="true"></span>
+    </button>
+    <button type="button" id="globalMonthNextBtn" class="global-month-nav" dir="ltr" aria-label="חודש הבא" title="חודש הבא">‹</button>
+    <button type="button" id="globalMonthTodayBtn" class="global-month-today hidden">היום</button>
+  </div>
+  <div id="globalMonthPicker" class="global-month-picker hidden" aria-hidden="true">
+    <div class="cal-jump-year-row">
+      <button type="button" id="globalMonthPrevYear" class="calendar-nav" dir="ltr" aria-label="שנה קודמת">›</button>
+      <strong id="globalMonthYearLabel">2026</strong>
+      <button type="button" id="globalMonthNextYear" class="calendar-nav" dir="ltr" aria-label="שנה הבאה">‹</button>
+    </div>
+    <div id="globalMonthGrid" class="cal-jump-months"></div>
+  </div>
+</div>
 <div id="updateBanner" class="card hidden" style="margin:10px auto;max-width:780px">
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
     <div><strong id="updateBannerTitle">גרסה חדשה זמינה</strong><div class="note">אפשר לעדכן בלי למחוק את המשמרות וההגדרות.</div></div>
@@ -271,8 +290,8 @@
         </div>
         <input id="shiftDdSearch" type="search" placeholder="DD, רכבת, סדרן, הערה, דוח, תחנה..." autocomplete="off">
       </div>
-      <div class="grid shift-filter-grid">
-        <div>
+      <div class="grid shift-filter-grid shift-filter-grid-single">
+        <div class="hidden" aria-hidden="true">
           <label>חודש</label>
           <input id="shiftMonthFilter" type="month">
         </div>
@@ -366,13 +385,12 @@
   </div>
 
   <section id="summary" class="hidden">
+    <input id="monthFilter" type="month" class="hidden" aria-hidden="true">
     <div class="card">
-      <h2>סיכום חודשי</h2>
-      <div class="grid">
-        <div><label>חודש</label><input id="monthFilter" type="month"></div>
+      <div class="shift-head" style="margin-bottom:12px">
+        <h2 style="margin:0">סיכום חודשי</h2>
+        <span id="summaryMonthBadge" class="filter-count"></span>
       </div>
-    </div>
-    <div class="card">
       <div class="summary">
         <div class="stat"><strong id="sumHours">0:00</strong><span>סה"כ שעות</span></div>
         <div class="stat"><strong id="sumShifts">0</strong><span>משמרות</span></div>
@@ -411,9 +429,7 @@
         <h2 style="margin:0">השוואה לתלוש</h2>
         <span id="payslipStatus" class="filter-count">טרם הוזן תלוש</span>
       </div>
-      <div class="grid">
-        <div><label>חודש</label><input id="payslipMonth" type="month"></div>
-      </div>
+      <input id="payslipMonth" type="month" class="hidden" aria-hidden="true">
       <p class="note">העמודה "לפי האפליקציה" מחושבת אוטומטית מהמשמרות של החודש. הזן בעמודה השנייה את הנתונים שמופיעים בתלוש.</p>
     </div>
 
@@ -600,11 +616,11 @@
         <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11v3"/><path d="M16 11h4v4h-4a2 2 0 0 1 0-4z"/></svg></span><span>שכר ותעריפים</span></span></summary>
         <div class="settings-accordion-body settings-group-body"><h2>תעריפים</h2>
       <div class="grid">
-        <div><label>שכר בסיס לשעה ₪</label><input id="baseRate" type="number" step="0.01" value="50"></div>
+        <div><label>שכר בסיס לשעה ₪</label><input id="baseRate" type="number" step="0.01" value="55"></div>
         <div><label>נסיעות ליום ₪</label><input id="travelPerDay" type="number" step="0.01" value="16"></div>
         <div><label>תקרת נסיעות חודשית ₪</label><input id="travelMonthlyCap" type="number" step="0.01" min="0" value="315"></div>
-        <div><label>אש״ל ליום ₪</label><input id="perDiemPerDay" type="number" step="0.01" value="0"></div>
-        <div><label>תוספת לילה ביום רגיל %</label><input id="nightPct" type="number" step="1" value="0"></div>
+        <div><label>אש״ל ליום ₪</label><input id="perDiemPerDay" type="number" step="0.01" value="29.25"></div>
+        <div><label>תוספת לילה ביום רגיל %</label><input id="nightPct" type="number" step="1" value="25"></div>
         <div><label>תעריף חג %</label><input id="holidayPct" type="number" step="1" value="150"></div>
       </div>
       <p class="note"><strong>נסיעות:</strong> מחושבות לפי מספר ימי העבודה בחודש, עד לתקרה החודשית שהוגדרה. <strong>שישי:</strong> שעתיים ראשונות 125%, וכל שעה נוספת באותו יום 150%. <strong>שבת:</strong> 225% סופי כולל כל התוספות.</p>
@@ -612,17 +628,17 @@
       <div class="grid">
         <div><label>לילה מתחיל</label><input id="nightStart" type="time" value="22:00"></div>
         <div><label>לילה מסתיים</label><input id="nightEnd" type="time" value="06:00"></div>
-        <div><label>שעות רגילות ליום</label><input id="regularDailyHours" type="number" step="0.1" value="8"></div>
+        <div><label>שעות רגילות ליום</label><input id="regularDailyHours" type="number" step="0.1" value="8.4"></div>
         <div><label>מדרגת 125% - מספר שעות</label><input id="ot125Hours" type="number" step="0.1" value="2"></div>
       </div>
       <p class="note">אחרי מכסת השעות הרגילות: מספר השעות שהוגדר במדרגה הראשונה ישולם ב־125%, וכל היתר ב־150%.</p>
 <h2>תוספות מיוחדות</h2>
       <div class="grid">
-        <div><label>חצי סיבוב ₪</label><input id="halfLoopAmount" type="number" step="0.01" value="0"></div>
-        <div><label>סיבוב מלא ₪</label><input id="fullLoopAmount" type="number" step="0.01" value="0"></div>
-        <div><label>קווי לילה עד 02:00 ₪</label><input id="nightLine2Amount" type="number" step="0.01" value="0"></div>
-        <div><label>קווי לילה עד 03:00 ₪</label><input id="nightLine3Amount" type="number" step="0.01" value="0"></div>
-        <div><label>קווי לילה מעל 03:00 ₪</label><input id="nightLineOver3Amount" type="number" step="0.01" value="0"></div>
+        <div><label>חצי סיבוב ₪</label><input id="halfLoopAmount" type="number" step="0.01" value="80"></div>
+        <div><label>סיבוב מלא ₪</label><input id="fullLoopAmount" type="number" step="0.01" value="200"></div>
+        <div><label>קווי לילה עד 02:00 ₪</label><input id="nightLine2Amount" type="number" step="0.01" value="118"></div>
+        <div><label>קווי לילה עד 03:00 ₪</label><input id="nightLine3Amount" type="number" step="0.01" value="236"></div>
+        <div><label>קווי לילה מעל 03:00 ₪</label><input id="nightLineOver3Amount" type="number" step="0.01" value="295"></div>
       </div>
       <p class="note">התוספות אינן נקבעות לפי שעת הסיום. המשתמש בוחר אותן ידנית בכל משמרת שבה הן מגיעות.</p></div>
       </details>
@@ -657,7 +673,7 @@
       <div class="grid">
         <div><label>נקודות זיכוי</label><input id="creditPoints" type="number" step="0.25" value="2.25"></div>
         <div><label>שווי נקודת זיכוי ₪</label><input id="creditPointValue" type="number" min="0" step="1" placeholder="242"></div>
-        <div><label>פנסיה עובד %</label><input id="pensionPct" type="number" step="0.1" value="6"></div>
+        <div><label>פנסיה עובד %</label><input id="pensionPct" type="number" step="0.1" value="6.5"></div>
         <div><label>שעות בסיס לפנסיה</label><input id="pensionBaseHours" type="number" min="0" step="0.5" value="182" placeholder="182"></div>
         <div><label>קרן השתלמות עובד %</label><input id="studyFundPct" type="number" min="0" step="0.1" value="2.5" placeholder="2.5"></div>
         <div>
@@ -667,7 +683,7 @@
             <option value="gross">לפי כל הברוטו</option>
           </select>
         </div>
-        <div><label>ניכוי ועד %</label><input id="otherDeductPct" type="number" step="0.1" value="0"></div>
+        <div><label>ניכוי ועד %</label><input id="otherDeductPct" type="number" step="0.1" value="0.4"></div>
       </div>
       <p class="note">נקודות הזיכוי וזיכוי מס על פנסיה (סעיף 45א: 35% מההפקדה עד 7% מתקרת 9,700 ₪ לחודש ב־2026) מופחתים אוטומטית ממס ההכנסה. הפנסיה מחושבת לפי הנמוך מבין הברוטו לבין שעות בסיס לפנסיה × שכר שעתי (ברירת מחדל 182 שעות). קרן השתלמות עובד (ברירת מחדל 2.5%) מחושבת לפי שכר בסיס או לפי כל הברוטו בהתאם לבחירה. שווי נקודת זיכוי ריק = 242 ₪ (2026).</p>
       <div style="height:10px"></div>
@@ -1690,8 +1706,8 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=112"></script>
-<script src="./js/roster-import.js?v=112"></script>
+<script src="./js/app.js?v=113"></script>
+<script src="./js/roster-import.js?v=113"></script>
 
 
 <script type="module" src="./js/push.js"></script>
