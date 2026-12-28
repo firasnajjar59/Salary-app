@@ -1717,20 +1717,18 @@ function isHapticsEnabled(){
   const stored=readStoredSettings();
   return stored.hapticsEnabled!==false;
 }
-function getHapticsStrength(){
-  const el=$('hapticsStrength');
-  const v=el ? String(el.value||'') : String(readStoredSettings().hapticsStrength||'');
-  return (v==='soft' || v==='normal' || v==='ultra') ? v : 'ultra';
+function isHapticsAllClicksEnabled(){
+  if(!isHapticsEnabled()) return false;
+  const el=$('hapticsAllClicks');
+  if(el) return !!el.checked;
+  const stored=readStoredSettings();
+  return stored.hapticsAllClicks===true;
 }
-const HAPTIC_PROFILES={
-  ultra:{ tick:2, tap:3, success:[5,22,5], delete:[8,25,8] },
-  soft:{ tick:4, tap:6, success:[8,25,8], delete:[12,30,12] },
-  normal:{ tick:7, tap:10, success:[14,30,14], delete:[20,35,20] }
-};
 let _lastHapticAt=0;
 let _lastExplicitHapticAt=0;
 function hapticFeedback(kind='tap'){
   if(!isHapticsEnabled()) return;
+  if(kind==='tick' && !isHapticsAllClicksEnabled()) return;
   if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
   if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   const now=Date.now();
@@ -1740,12 +1738,11 @@ function hapticFeedback(kind='tap'){
     _lastExplicitHapticAt=now;
   }
   _lastHapticAt=now;
-  const prof=HAPTIC_PROFILES[getHapticsStrength()] || HAPTIC_PROFILES.ultra;
   const pattern=kind==='tick'
-    ? prof.tick
+    ? 6
     : (kind==='success'
-      ? prof.success
-      : (kind==='delete' || kind==='warn' ? prof.delete : prof.tap));
+      ? [12,28,12]
+      : (kind==='delete' || kind==='warn' ? [18,35,18] : 8));
   try{ navigator.vibrate(pattern); }catch(_){}
 }
 window.hapticFeedback=hapticFeedback;
@@ -2289,7 +2286,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsStrength','activeTripNotifEnabled'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','activeTripNotifEnabled'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -9664,20 +9661,19 @@ if(!initialRoute){
 }
 applyRouteObject(initialRoute,{historyMode:'replace'});
 initModalBackGuard();
+const syncHapticsUi=()=>{
+  const mainOn=!!$('hapticsEnabled')?.checked;
+  if($('hapticsAllClicks')) $('hapticsAllClicks').disabled=!mainOn;
+};
+syncHapticsUi();
 $('hapticsEnabled')?.addEventListener('change',()=>{
+  syncHapticsUi();
   saveSettings();
   if($('hapticsEnabled')?.checked) hapticFeedback('tap');
 });
-$('hapticsStrength')?.addEventListener('change',()=>{
+$('hapticsAllClicks')?.addEventListener('change',()=>{
   saveSettings();
-  hapticFeedback('tap');
-});
-$('testHapticsBtn')?.addEventListener('click',()=>{
-  if($('hapticsEnabled') && !$('hapticsEnabled').checked){
-    $('hapticsEnabled').checked=true;
-    saveSettings();
-  }
-  hapticFeedback('tap');
+  if($('hapticsAllClicks')?.checked) hapticFeedback('tick');
 });
 $('activeTripNotifEnabled')?.addEventListener('change',()=>{
   saveSettings();
