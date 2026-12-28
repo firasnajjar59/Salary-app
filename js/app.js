@@ -1717,16 +1717,43 @@ function isHapticsEnabled(){
   const stored=readStoredSettings();
   return stored.hapticsEnabled!==false;
 }
+let _lastHapticAt=0;
+let _lastExplicitHapticAt=0;
 function hapticFeedback(kind='tap'){
   if(!isHapticsEnabled()) return;
   if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
   if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-  const pattern=kind==='success'
-    ? [18,35,18]
-    : (kind==='delete' || kind==='warn' ? [28,45,28] : 14);
+  const now=Date.now();
+  if(kind==='tick'){
+    if(now-_lastExplicitHapticAt<90 || now-_lastHapticAt<45) return;
+  }else{
+    _lastExplicitHapticAt=now;
+  }
+  _lastHapticAt=now;
+  const pattern=kind==='tick'
+    ? 7
+    : (kind==='success'
+      ? [14,30,14]
+      : (kind==='delete' || kind==='warn' ? [22,38,22] : 10));
   try{ navigator.vibrate(pattern); }catch(_){}
 }
 window.hapticFeedback=hapticFeedback;
+
+const HAPTIC_TAP_SELECTOR='button:not(:disabled),summary,[role="button"],a[href],.today-shift-open,.cal-day,.day-shift-row,.live-trip-tap,.roster-row';
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(!t || typeof t.closest!=='function') return;
+  if(t.closest(HAPTIC_TAP_SELECTOR)){
+    hapticFeedback('tick');
+  }
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(!t) return;
+  if(t.matches && t.matches('input[type="checkbox"],input[type="radio"],select')){
+    hapticFeedback('tick');
+  }
+});
 
 function isActiveTripNotifEnabled(){
   const el=$('activeTripNotifEnabled');
