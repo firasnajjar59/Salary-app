@@ -4,8 +4,8 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=112;
-const APP_VERSION_LABEL='2.2';
+const APP_VERSION=113;
+const APP_VERSION_LABEL='2.2.1';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -4208,6 +4208,62 @@ function liveShiftPanelHtml(sh){
     </div>`}
   </div>`;
 }
+
+function liveShiftQuickBarHtml(sh, isLeave=false){
+  if(!sh) return '';
+  if(isLeave){
+    return `<div class="live-quick-bar live-quick-bar-slim" id="liveQuickBar">
+      <button type="button" class="secondary live-quick-edit-btn" style="width:100%" onclick="editShift('${sh.id}')">✏️ עריכת משמרת</button>
+    </div>`;
+  }
+  const loop=sh.extraLoopType||(sh.extraLoop?'full':'none');
+  const night=sh.nightLineType||(sh.nightLine2?'to2':(sh.nightLine3?'to3':'none'));
+  const chip=(field,val,label,active)=>`<button type="button" class="live-quick-chip${active?' active':''}" aria-pressed="${active?'true':'false'}" onclick="toggleLiveShiftExtra('${sh.id}','${field}','${val}')">${active?'✓ ':''}${label}</button>`;
+  return `<div class="live-quick-bar" id="liveQuickBar">
+    <div class="live-quick-bar-head">
+      <span class="live-quick-bar-title">תוספות ועריכה מהירה</span>
+      <button type="button" class="secondary live-quick-edit-btn" onclick="editShift('${sh.id}')">✏️ עריכת משמרת</button>
+    </div>
+    <div class="live-quick-bar-row">
+      <span class="live-quick-row-label">תוספת סיבוב</span>
+      <div class="live-quick-chips live-quick-chips-2">
+        ${chip('extraLoopType','half','חצי סיבוב',loop==='half')}
+        ${chip('extraLoopType','full','סיבוב מלא',loop==='full')}
+      </div>
+    </div>
+    <div class="live-quick-bar-row">
+      <span class="live-quick-row-label">קווי לילה</span>
+      <div class="live-quick-chips live-quick-chips-3">
+        ${chip('nightLineType','to2','עד 02:00',night==='to2')}
+        ${chip('nightLineType','to3','עד 03:00',night==='to3')}
+        ${chip('nightLineType','over3','מעל 03:00',night==='over3')}
+      </div>
+    </div>
+  </div>`;
+}
+
+window.toggleLiveShiftExtra=(shiftId,field,value)=>{
+  const sh=shifts.find(x=>x.id===shiftId);
+  if(!sh || isLeaveShift(sh)) return;
+  if(field!=='extraLoopType' && field!=='nightLineType') return;
+  const cur=field==='extraLoopType'
+    ? (sh.extraLoopType||(sh.extraLoop?'full':'none'))
+    : (sh.nightLineType||(sh.nightLine2?'to2':(sh.nightLine3?'to3':'none')));
+  sh[field]=(cur===value)?'none':value;
+  if(field==='extraLoopType') delete sh.extraLoop;
+  if(field==='nightLineType'){ delete sh.nightLine2; delete sh.nightLine3; }
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  renderTodayDashboard();
+  renderShifts();
+  renderSummary();
+  if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+  if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===sh.id){
+    openShiftDetails(sh.id,{historyMode:'pop'});
+  }
+  window.dispatchEvent(new CustomEvent('salary-shift-changed',{
+    detail:{action:'upsert',shiftId:sh.id}
+  }));
+};
 
 function quickActionsHtml(sh){
   return `<div class="shift-quick-actions">
@@ -8622,6 +8678,8 @@ function renderTodayDashboard(){
         <div class="today-status">${escapeHtml(shiftStatusText(sh))}${escapeHtml(extraTodayNote)}</div>
         ${todayWarningsHtml}
       </div>
+
+      ${liveShiftQuickBarHtml(sh,isLeave)}
 
       <div class="today-sections-stack">
         <div class="today-info-card">

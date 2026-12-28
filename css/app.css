@@ -5524,3 +5524,97 @@ html[data-theme=dark] .bulk-top-bar{background:var(--card)!important;border-colo
 .roster-status.skip{background:#fff7ed;color:#9a3412}
 .roster-status.warn{background:#eff6ff;color:#1d4ed8}
 .roster-status.err{background:#fef2f2;color:#991b1b}
+
+/* v2.2.1 — Live Shift Compact Quick Bar (extra loops, night lines & edit) */
+.live-quick-bar{
+  margin:10px 0 12px;
+  padding:11px 12px;
+  border-radius:16px;
+  border:1px solid var(--line,var(--border));
+  background:var(--card);
+  color:var(--text);
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+.live-quick-bar-slim{
+  padding:8px 10px;
+}
+.live-quick-bar-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.live-quick-bar-title{
+  font-size:12.5px;
+  font-weight:800;
+  color:var(--muted);
+}
+.live-quick-edit-btn{
+  width:auto!important;
+  min-height:32px!important;
+  padding:5px 11px!important;
+  font-size:12.5px!important;
+  font-weight:750!important;
+  border-radius:10px!important;
+  white-space:nowrap;
+}
+.live-quick-bar-row{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.live-quick-row-label{
+  font-size:11.5px;
+  font-weight:750;
+  color:var(--muted);
+}
+.live-quick-chips{
+  display:grid;
+  gap:6px;
+}
+.live-quick-chips-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.live-quick-chips-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.live-quick-chip{
+  width:100%!important;
+  min-width:0;
+  min-height:36px!important;
+  padding:6px 6px!important;
+  border-radius:11px!important;
+  border:1px solid var(--line,var(--border))!important;
+  background:var(--surface,#f5f5f8)!important;
+  color:var(--text)!important;
+  font-size:12.5px!important;
+  font-weight:750!important;
+  line-height:1.15;
+  text-align:center;
+  cursor:pointer;
+  transition:background .12s ease,border-color .12s ease,color .12s ease,transform .08s ease;
+}
+.live-quick-chip:active{transform:scale(.97)}
+.live-quick-chip.active{
+  background:var(--app-accent)!important;
+  border-color:var(--app-accent)!important;
+  color:#fff!important;
+}
+html[data-theme=dark] .live-quick-bar{
+  background:#242328!important;
+  border-color:#49454f!important;
+  color:#e6e1e5!important;
+}
+html[data-theme=dark] .live-quick-bar-title,
+html[data-theme=dark] .live-quick-row-label{
+  color:#cac4d0!important;
+}
+html[data-theme=dark] .live-quick-chip{
+  background:#2d2b31!important;
+  border-color:#49454f!important;
+  color:#e6e1e5!important;
+}
+html[data-theme=dark] .live-quick-chip.active{
+  background:var(--app-accent)!important;
+  border-color:var(--app-accent)!important;
+  color:#fff!important;
+}
+
