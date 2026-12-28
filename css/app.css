@@ -5618,3 +5618,101 @@ html[data-theme=dark] .live-quick-chip.active{
   color:#fff!important;
 }
 
+/* v2.2.1 — Global Unified Month Bar */
+.global-month-bar{
+  max-width:780px;
+  margin:10px auto 0;
+  padding:0 12px;
+}
+.global-month-bar.hidden{display:none!important}
+.global-month-inner{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 8px;
+  border-radius:14px;
+  border:1px solid var(--line,var(--border));
+  background:var(--card);
+  box-shadow:0 2px 8px rgba(15,23,42,.04);
+}
+.global-month-nav{
+  width:34px!important;
+  min-width:34px;
+  height:34px!important;
+  min-height:34px!important;
+  padding:0!important;
+  border-radius:10px!important;
+  border:1px solid var(--line,var(--border))!important;
+  background:var(--surface,#f5f5f8)!important;
+  color:var(--text)!important;
+  font-size:18px!important;
+  font-weight:800;
+  line-height:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+}
+.global-month-title{
+  flex:1 1 auto;
+  min-width:0;
+  min-height:34px!important;
+  padding:4px 10px!important;
+  border-radius:10px!important;
+  border:0!important;
+  background:transparent!important;
+  color:var(--text)!important;
+  font-size:14.5px!important;
+  font-weight:850!important;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  cursor:pointer;
+}
+.global-month-today{
+  width:auto!important;
+  min-height:32px!important;
+  padding:4px 10px!important;
+  border-radius:999px!important;
+  border:1px solid var(--app-accent)!important;
+  background:var(--app-soft)!important;
+  color:var(--app-accent-text)!important;
+  font-size:12px!important;
+  font-weight:800!important;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.global-month-today.hidden{display:none!important}
+.global-month-picker{
+  margin-top:6px;
+  padding:10px;
+  border-radius:14px;
+  border:1px solid var(--line,var(--border));
+  background:var(--card);
+  box-shadow:0 8px 24px rgba(15,23,42,.12);
+}
+.global-month-picker.hidden{display:none!important}
+#monthFilter.hidden,#payslipMonth.hidden,#shiftMonthFilter.hidden{display:none!important}
+.shift-filter-grid-single{grid-template-columns:1fr!important}
+html[data-theme=dark] .global-month-inner,
+html[data-theme=dark] .global-month-picker{
+  background:#242328!important;
+  border-color:#49454f!important;
+  color:#e6e1e5!important;
+}
+html[data-theme=dark] .global-month-nav{
+  background:#2d2b31!important;
+  border-color:#49454f!important;
+  color:#e6e1e5!important;
+}
+html[data-theme=dark] .global-month-title{
+  color:#e6e1e5!important;
+}
+html[data-theme=dark] .global-month-today{
+  background:#3a3d57!important;
+  color:#e5e7ff!important;
+  border-color:var(--app-accent)!important;
+}
+
+

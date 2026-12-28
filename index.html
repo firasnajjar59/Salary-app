@@ -27,6 +27,25 @@
     </button>
   </div>
 </header>
+<div id="globalMonthBar" class="global-month-bar hidden" aria-label="בחירת חודש לכל האפליקציה">
+  <div class="global-month-inner">
+    <button type="button" id="globalMonthNextBtn" class="global-month-nav" aria-label="חודש הבא" title="חודש הבא">›</button>
+    <button type="button" id="globalMonthLabelBtn" class="global-month-title" aria-expanded="false" aria-controls="globalMonthPicker">
+      <span id="globalMonthLabel">דצמבר 2026</span>
+      <span class="cal-title-caret" aria-hidden="true"></span>
+    </button>
+    <button type="button" id="globalMonthPrevBtn" class="global-month-nav" aria-label="חודש קודם" title="חודש קודם">‹</button>
+    <button type="button" id="globalMonthTodayBtn" class="global-month-today hidden">היום</button>
+  </div>
+  <div id="globalMonthPicker" class="global-month-picker hidden" aria-hidden="true">
+    <div class="cal-jump-year-row">
+      <button type="button" id="globalMonthNextYear" class="calendar-nav" aria-label="שנה הבאה">›</button>
+      <strong id="globalMonthYearLabel">2026</strong>
+      <button type="button" id="globalMonthPrevYear" class="calendar-nav" aria-label="שנה קודמת">‹</button>
+    </div>
+    <div id="globalMonthGrid" class="cal-jump-months"></div>
+  </div>
+</div>
 <div id="updateBanner" class="card hidden" style="margin:10px auto;max-width:780px">
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
     <div><strong id="updateBannerTitle">גרסה חדשה זמינה</strong><div class="note">אפשר לעדכן בלי למחוק את המשמרות וההגדרות.</div></div>
@@ -271,8 +290,8 @@
         </div>
         <input id="shiftDdSearch" type="search" placeholder="DD, רכבת, סדרן, הערה, דוח, תחנה..." autocomplete="off">
       </div>
-      <div class="grid shift-filter-grid">
-        <div>
+      <div class="grid shift-filter-grid shift-filter-grid-single">
+        <div class="hidden" aria-hidden="true">
           <label>חודש</label>
           <input id="shiftMonthFilter" type="month">
         </div>
@@ -366,13 +385,12 @@
   </div>
 
   <section id="summary" class="hidden">
+    <input id="monthFilter" type="month" class="hidden" aria-hidden="true">
     <div class="card">
-      <h2>סיכום חודשי</h2>
-      <div class="grid">
-        <div><label>חודש</label><input id="monthFilter" type="month"></div>
+      <div class="shift-head" style="margin-bottom:12px">
+        <h2 style="margin:0">סיכום חודשי</h2>
+        <span id="summaryMonthBadge" class="filter-count"></span>
       </div>
-    </div>
-    <div class="card">
       <div class="summary">
         <div class="stat"><strong id="sumHours">0:00</strong><span>סה"כ שעות</span></div>
         <div class="stat"><strong id="sumShifts">0</strong><span>משמרות</span></div>
@@ -411,9 +429,7 @@
         <h2 style="margin:0">השוואה לתלוש</h2>
         <span id="payslipStatus" class="filter-count">טרם הוזן תלוש</span>
       </div>
-      <div class="grid">
-        <div><label>חודש</label><input id="payslipMonth" type="month"></div>
-      </div>
+      <input id="payslipMonth" type="month" class="hidden" aria-hidden="true">
       <p class="note">העמודה "לפי האפליקציה" מחושבת אוטומטית מהמשמרות של החודש. הזן בעמודה השנייה את הנתונים שמופיעים בתלוש.</p>
     </div>
 

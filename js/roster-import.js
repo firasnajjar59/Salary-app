@@ -889,7 +889,8 @@ ${schemaExamples}
     // Jump to the primary imported month
     if(monthCounts.size){
       const topMonth = [...monthCounts.entries()].sort((a, b) => b[1] - a[1])[0][0];
-      if($('shiftMonthFilter')) $('shiftMonthFilter').value = topMonth;
+      if(typeof window.setActiveAppMonth === 'function') window.setActiveAppMonth(topMonth, { render: false });
+      else if($('shiftMonthFilter')) $('shiftMonthFilter').value = topMonth;
       if($('shiftSpecialFilter')) $('shiftSpecialFilter').value = 'all';
     }
 

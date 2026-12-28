@@ -2384,23 +2384,23 @@ function openDeepLinkFromUrl(){
 
     if(view==='summary'){
       const month=u.searchParams.get('month');
-      activateTabById('summary');
-      if(month && /^\d{4}-\d{2}$/.test(month)){
-        $('monthFilter').value=month;
-        renderSummary();
+      if(month && /^\d{4}-\d{2}$/.test(month) && typeof setActiveAppMonth==='function'){
+        setActiveAppMonth(month);
       }
+      showAppTab('summary',{historyMode:'replace'});
     }else if(view==='shift'){
       const id=u.searchParams.get('id');
-      activateTabById('shifts');
-      if(id){
-        const sh=shifts.find(x=>x.id===id);
-        if(sh) setTimeout(()=>openShiftDetails(id),50);
+      const sh=id ? shifts.find(x=>x.id===id) : null;
+      if(sh){
+        openShiftDetails(id,{historyMode:'replace'});
+      }else{
+        showAppTab('shifts',{historyMode:'replace'});
       }
     }
 
-    // Keep the normal app URL after handling the deep link.
+    // Keep clean URL without query params while preserving current hash & history state.
     u.search='';
-    history.replaceState({},'',u.toString());
+    history.replaceState(history.state||{},'',u.pathname+u.hash);
   }catch(e){
     console.warn('Deep link handling failed',e);
   }
@@ -4635,10 +4635,10 @@ let currentShiftDetailsId=null;
 
 function closeShiftDetails(){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')){
-    if(history.length>1){
+    if(typeof appHistoryDepth!=='undefined' && appHistoryDepth>0){
       history.back();
     }else{
-      showAppTab('shifts',{remember:true,historyMode:'pop'});
+      showAppTab('shifts',{remember:true,historyMode:'replace'});
     }
     return;
   }
@@ -4961,6 +4961,7 @@ function estimateNet(gross){
 }
 function renderSummary(){
   const month=$('monthFilter').value;
+  if($('summaryMonthBadge')) $('summaryMonthBadge').textContent=month?monthLabelHe(month):'';
   const filtered=month?shifts.filter(s=>s.date.startsWith(month)):shifts;
   const travelInfo=monthlyTravelForShifts(filtered);
   let totals={
@@ -6700,7 +6701,7 @@ function saveMonthlyEntry(){
   }
 
   const month=$('monthlyEntryMonth').value;
-  if(month) $('shiftMonthFilter').value=month;
+  if(month) setActiveAppMonth(month,{render:false});
   $('shiftSpecialFilter').value='all';
   renderShifts();
   renderSummary();
@@ -8328,15 +8329,17 @@ function analyticsTotalsForMonth(ym){
 }
 function renderDashboardAnalytics(){
   const todayIso=localDateIso();
-  const currentYm=todayIso.slice(0,7);
+  const todayYm=todayIso.slice(0,7);
+  const currentYm=getActiveAppMonth();
   const prevYm=previousYm(currentYm);
-  const dayLimit=Number(todayIso.slice(8,10));
-  const currentList=samePeriodList(currentYm,dayLimit);
+  const isCurrentMonth=currentYm===todayYm;
+  const dayLimit=isCurrentMonth ? Number(todayIso.slice(8,10)) : 31;
+  const currentList=isCurrentMonth ? samePeriodList(currentYm,dayLimit) : shifts.filter(sh=>sh.date.startsWith(currentYm));
   const prevDays=new Date(Number(prevYm.slice(0,4)),Number(prevYm.slice(5,7)),0).getDate();
-  const prevList=samePeriodList(prevYm,Math.min(dayLimit,prevDays));
+  const prevList=isCurrentMonth ? samePeriodList(prevYm,Math.min(dayLimit,prevDays)) : shifts.filter(sh=>sh.date.startsWith(prevYm));
   const cur=dashboardTotalsForList(currentList), prev=dashboardTotalsForList(prevList);
   const curNet=estimateNetDetails(cur.gross).net, prevNet=estimateNetDetails(prev.gross).net;
-  $('analyticsPeriodLabel').textContent=`עד יום ${dayLimit}`;
+  $('analyticsPeriodLabel').textContent=isCurrentMonth ? `עד יום ${dayLimit}` : monthLabelHe(currentYm);
   $('compareGross').textContent=currency(cur.gross);
   $('compareHours').textContent=fmtMin(cur.minutes);
   $('compareShifts').textContent=String(cur.count);
@@ -8346,7 +8349,9 @@ function renderDashboardAnalytics(){
   setCompareDelta('compareShiftsDelta',cur.count,prev.count);
   setCompareDelta('compareNetDelta',curNet,prevNet);
   const prevFull=dashboardTotalsForList(shifts.filter(sh=>sh.date.startsWith(prevYm)));
-  $('compareNote').textContent=`ההשוואה היא לאותה נקודה בחודש: ${monthLabelHe(currentYm)} עד יום ${dayLimit} מול ${monthLabelHe(prevYm)} עד יום ${Math.min(dayLimit,prevDays)}. סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות.`;
+  $('compareNote').textContent=isCurrentMonth
+    ? `ההשוואה היא לאותה נקודה בחודש: ${monthLabelHe(currentYm)} עד יום ${dayLimit} מול ${monthLabelHe(prevYm)} עד יום ${Math.min(dayLimit,prevDays)}. סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות.`
+    : `השוואת חודש מלא: ${monthLabelHe(currentYm)} מול ${monthLabelHe(prevYm)} (סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות).`;
   const rows=historyMonths(currentYm,6).map(ym=>({ym,...analyticsTotalsForMonth(ym)}));
   renderMiniBarChart('grossHistoryChart',rows,'gross',v=>currency(v),currentYm);
   renderMiniBarChart('netHistoryChart',rows,'net',v=>currency(v),currentYm);
@@ -8724,16 +8729,22 @@ function renderTodayDashboard(){
       </div>`;
   }
 
-  const monthShifts=shifts.filter(sh=>sh.date.startsWith(currentYm));
-  const accrued=monthShifts.filter(sh=>sh.date<=todayIso);
+  const selectedYm=getActiveAppMonth();
+  const todayYm=todayIso.slice(0,7);
+  const monthShifts=shifts.filter(sh=>sh.date.startsWith(selectedYm));
+  const accrued=selectedYm<todayYm
+    ? monthShifts
+    : (selectedYm>todayYm ? [] : monthShifts.filter(sh=>sh.date<=todayIso));
   const accruedTotals=dashboardTotalsForList(accrued);
   const forecastTotals=dashboardTotalsForList(monthShifts);
   const forecastNet=estimateNetDetails(forecastTotals.gross).net;
-  $('dashboardMonthLabel').textContent=monthLabelHe(currentYm);
+  $('dashboardMonthLabel').textContent=monthLabelHe(selectedYm);
   $('dashboardAccruedGross').textContent=currency(accruedTotals.gross);
   $('dashboardAccruedMeta').textContent=`${accruedTotals.count} משמרות · ${fmtMin(accruedTotals.minutes)} שעות`;
   $('dashboardForecastGross').textContent=currency(forecastTotals.gross);
-  $('dashboardForecastMeta').textContent=monthShifts.some(sh=>sh.date>todayIso)?'כולל משמרות עתידיות שכבר הוזנו':'לפי המשמרות שהוזנו עד עכשיו';
+  $('dashboardForecastMeta').textContent=selectedYm<todayYm
+    ? 'סיכום מלא לחודש שנבחר'
+    : (monthShifts.some(sh=>sh.date>todayIso)?'כולל משמרות עתידיות שכבר הוזנו':'לפי המשמרות שהוזנו עד עכשיו');
   $('dashboardForecastNet').textContent=currency(forecastNet);
   $('dashboardForecastHours').textContent=fmtMin(forecastTotals.minutes);
   $('dashboardForecastShiftCount').textContent=`${forecastTotals.count} משמרות`;
@@ -8797,13 +8808,8 @@ function renderCalendarJumpPicker(){
     btn.onclick=()=>{
       const chosenYm=btn.dataset.calJumpYm;
       if(!chosenYm) return;
-      dashboardCalendarMonth=chosenYm;
-      const todayIso=localDateIso();
-      dashboardCalendarWeekStart=chosenYm===todayIso.slice(0,7)
-        ? weekStartSundayIso(todayIso)
-        : weekStartSundayIso(`${chosenYm}-01`);
       setCalendarJumpPickerOpen(false);
-      renderDashboardCalendar();
+      setActiveAppMonth(chosenYm);
     };
   });
 }
@@ -8958,52 +8964,282 @@ document.querySelectorAll('[data-cal-view]').forEach(btn=>{
 });
 $('calendarTodayBtn')?.addEventListener('click',()=>{
   const todayIso=localDateIso();
-  dashboardCalendarMonth=todayIso.slice(0,7);
   dashboardCalendarWeekStart=weekStartSundayIso(todayIso);
   setCalendarJumpPickerOpen(false);
-  renderDashboardCalendar();
+  setActiveAppMonth(todayIso.slice(0,7));
 });
 $('calendarPrev').onclick=()=>{
   if(dashboardCalendarView==='week'){
     dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),-7);
-    dashboardCalendarMonth=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+    const weekYm=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+    if(weekYm!==getActiveAppMonth()) setActiveAppMonth(weekYm,{preserveWeek:true});
+    else renderDashboardCalendar();
   }else{
-    dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),-1);
-    dashboardCalendarWeekStart=weekStartSundayIso(`${dashboardCalendarMonth}-01`);
+    setActiveAppMonth(addMonthsToYm(getActiveAppMonth(),-1));
   }
-  renderDashboardCalendar();
 };
 $('calendarNext').onclick=()=>{
   if(dashboardCalendarView==='week'){
     dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),7);
-    dashboardCalendarMonth=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+    const weekYm=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
+    if(weekYm!==getActiveAppMonth()) setActiveAppMonth(weekYm,{preserveWeek:true});
+    else renderDashboardCalendar();
   }else{
-    dashboardCalendarMonth=addMonthsToYm(dashboardCalendarMonth||localDateIso().slice(0,7),1);
-    dashboardCalendarWeekStart=weekStartSundayIso(`${dashboardCalendarMonth}-01`);
+    setActiveAppMonth(addMonthsToYm(getActiveAppMonth(),1));
   }
-  renderDashboardCalendar();
 };
 setInterval(()=>{ if(!$('todayDashboard').classList.contains('hidden') || !$('mainDashboard').classList.contains('hidden')) renderTodayDashboard(); },60000);
 
 $('exportPdfBtn').onclick=exportMonthlyPdf;
 
+/* ---------------- Unified Global Month Controller ---------------- */
+const KEY_ACTIVE_MONTH='salaryApp.activeMonth.v1';
+const MONTH_BAR_TABS=new Set(['mainDashboard','shifts','summary','payslip']);
+let activeAppMonth='';
+let globalMonthPickerOpen=false;
+let globalMonthPickerYear=Number(localDateIso().slice(0,4));
 
+function isValidYm(ym){
+  return /^\d{4}-\d{2}$/.test(String(ym||'').trim());
+}
+function getActiveAppMonth(){
+  if(isValidYm(activeAppMonth)) return activeAppMonth;
+  try{
+    const saved=localStorage.getItem(KEY_ACTIVE_MONTH)||'';
+    if(isValidYm(saved)){ activeAppMonth=saved; return activeAppMonth; }
+  }catch(e){}
+  activeAppMonth=localDateIso().slice(0,7);
+  return activeAppMonth;
+}
+function setGlobalMonthPickerOpen(open){
+  globalMonthPickerOpen=!!open;
+  const picker=$('globalMonthPicker');
+  const btn=$('globalMonthLabelBtn');
+  if(picker){
+    picker.classList.toggle('hidden',!globalMonthPickerOpen);
+    picker.setAttribute('aria-hidden',globalMonthPickerOpen?'false':'true');
+  }
+  if(btn) btn.setAttribute('aria-expanded',globalMonthPickerOpen?'true':'false');
+  if(globalMonthPickerOpen) renderGlobalMonthPicker();
+}
+function renderGlobalMonthPicker(){
+  const ym=getActiveAppMonth();
+  const todayYm=localDateIso().slice(0,7);
+  if($('globalMonthYearLabel')) $('globalMonthYearLabel').textContent=String(globalMonthPickerYear);
+  const grid=$('globalMonthGrid');
+  if(!grid) return;
+  grid.innerHTML=HEBREW_MONTHS.map((name,idx)=>{
+    const mStr=String(idx+1).padStart(2,'0');
+    const candYm=`${globalMonthPickerYear}-${mStr}`;
+    const isActive=candYm===ym;
+    const isCurrent=candYm===todayYm;
+    return `<button type="button" class="cal-jump-month-btn${isActive?' active':''}${isCurrent?' is-current':''}" data-global-ym="${candYm}">${name}</button>`;
+  }).join('');
+  grid.querySelectorAll('[data-global-ym]').forEach(btn=>{
+    btn.onclick=()=>{
+      const chosen=btn.dataset.globalYm;
+      if(!chosen) return;
+      setGlobalMonthPickerOpen(false);
+      setActiveAppMonth(chosen);
+    };
+  });
+}
+function updateGlobalMonthBarUi(tabId=currentActiveTab){
+  const bar=$('globalMonthBar');
+  const ym=getActiveAppMonth();
+  const todayYm=localDateIso().slice(0,7);
+  if($('globalMonthLabel')) $('globalMonthLabel').textContent=monthLabelHe(ym);
+  if($('globalMonthTodayBtn')) $('globalMonthTodayBtn').classList.toggle('hidden',ym===todayYm);
+  if($('summaryMonthBadge')) $('summaryMonthBadge').textContent=monthLabelHe(ym);
+  if(bar){
+    const visible=MONTH_BAR_TABS.has(tabId);
+    bar.classList.toggle('hidden',!visible);
+    if(!visible && globalMonthPickerOpen) setGlobalMonthPickerOpen(false);
+  }
+}
+function setActiveAppMonth(ym,{render=true,persist=true,preserveWeek=false}={}){
+  const clean=isValidYm(ym)?String(ym).trim():localDateIso().slice(0,7);
+  activeAppMonth=clean;
+  dashboardCalendarMonth=clean;
+  if(!preserveWeek){
+    const todayIso=localDateIso();
+    dashboardCalendarWeekStart=clean===todayIso.slice(0,7)
+      ? weekStartSundayIso(todayIso)
+      : weekStartSundayIso(`${clean}-01`);
+  }
+  if($('shiftMonthFilter')) $('shiftMonthFilter').value=clean;
+  if($('monthFilter')) $('monthFilter').value=clean;
+  if($('payslipMonth')) $('payslipMonth').value=clean;
+  if(persist){
+    try{ localStorage.setItem(KEY_ACTIVE_MONTH,clean); }catch(e){}
+  }
+  updateGlobalMonthBarUi();
+  if(render){
+    renderShifts();
+    renderSummary();
+    renderPayslipComparison();
+    renderTodayDashboard();
+  }
+}
+window.setActiveAppMonth=setActiveAppMonth;
+window.getActiveAppMonth=getActiveAppMonth;
+
+$('globalMonthPrevBtn')?.addEventListener('click',()=>{
+  setGlobalMonthPickerOpen(false);
+  setActiveAppMonth(addMonthsToYm(getActiveAppMonth(),-1));
+});
+$('globalMonthNextBtn')?.addEventListener('click',()=>{
+  setGlobalMonthPickerOpen(false);
+  setActiveAppMonth(addMonthsToYm(getActiveAppMonth(),1));
+});
+$('globalMonthTodayBtn')?.addEventListener('click',()=>{
+  setGlobalMonthPickerOpen(false);
+  setActiveAppMonth(localDateIso().slice(0,7));
+});
+$('globalMonthLabelBtn')?.addEventListener('click',()=>{
+  const ym=getActiveAppMonth();
+  globalMonthPickerYear=Number(ym.slice(0,4))||Number(localDateIso().slice(0,4));
+  setGlobalMonthPickerOpen(!globalMonthPickerOpen);
+});
+$('globalMonthPrevYear')?.addEventListener('click',()=>{ globalMonthPickerYear--; renderGlobalMonthPicker(); });
+$('globalMonthNextYear')?.addEventListener('click',()=>{ globalMonthPickerYear++; renderGlobalMonthPicker(); });
+document.addEventListener('click',e=>{
+  if(!globalMonthPickerOpen) return;
+  const bar=$('globalMonthBar');
+  if(bar && !bar.contains(e.target)) setGlobalMonthPickerOpen(false);
+});
+
+/* ---------------- Hash Router, History & Reload Persistence ---------------- */
 const ACTIVE_TAB_SESSION_KEY='salaryApp.activeTab.v1';
+const LAST_ROUTE_SESSION_KEY='salaryApp.lastRoute.v1';
 const APP_TABS=['mainDashboard','todayDashboard','shifts','summary','payslip','settings','shiftDetailsPage','dayDetailsPage'];
+const TAB_TO_HASH={
+  mainDashboard:'#home',
+  todayDashboard:'#today',
+  shifts:'#shifts',
+  summary:'#summary',
+  payslip:'#payslip',
+  settings:'#settings'
+};
+const HASH_TO_TAB={
+  '#home':'mainDashboard',
+  '#today':'todayDashboard',
+  '#shifts':'shifts',
+  '#summary':'summary',
+  '#payslip':'payslip',
+  '#settings':'settings'
+};
+let currentActiveTab='mainDashboard';
+let currentRouteKey='';
+let appHistoryDepth=0;
+const tabScrollPositions=new Map();
+
+function routeToHash(tabId,shiftId=null,dayDate=null){
+  if(tabId==='shiftDetailsPage' && shiftId) return `#shift/${encodeURIComponent(String(shiftId))}`;
+  if(tabId==='dayDetailsPage' && dayDate) return `#day/${encodeURIComponent(String(dayDate))}`;
+  return TAB_TO_HASH[tabId]||'#home';
+}
+function parseRouteFromHash(rawHash){
+  const h=String(rawHash||'').trim();
+  if(!h || h==='#') return null;
+  if(HASH_TO_TAB[h]) return {tab:HASH_TO_TAB[h]};
+  if(h.startsWith('#shift/')){
+    const id=decodeURIComponent(h.slice(7));
+    if(id) return {tab:'shiftDetailsPage',shiftId:id};
+  }
+  if(h.startsWith('#day/')){
+    const date=decodeURIComponent(h.slice(5));
+    if(/^\d{4}-\d{2}-\d{2}$/.test(date)) return {tab:'dayDetailsPage',dayDate:date};
+  }
+  return null;
+}
+
+const APP_MODAL_IDS=['rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
+function hasAnyOpenAppModal(){
+  return APP_MODAL_IDS.some(id=>{
+    const el=$(id);
+    return !!(el && !el.classList.contains('hidden'));
+  });
+}
+function closeTopOpenAppModal(){
+  if(globalMonthPickerOpen){ setGlobalMonthPickerOpen(false); return true; }
+  const closers=[
+    ['rosterImportModal',()=>window.closeRosterImportModal ? window.closeRosterImportModal() : $('closeRosterImport')?.click()],
+    ['ddSyncModal',()=>closeDdSyncModal()],
+    ['bulkEditModal',()=>closeBulkEditModal()],
+    ['ddPreviewModal',()=>closeDdPreview()],
+    ['tripModal',()=>closeTripModal()],
+    ['reportModal',()=>closeReportModal()],
+    ['approvalModal',()=>closeApprovalModal()],
+    ['personalEventModal',()=>closePersonalEventModal()],
+    ['shiftModal',()=>closeShiftModal()]
+  ];
+  for(const [id,fn] of closers){
+    const el=$(id);
+    if(el && !el.classList.contains('hidden')){
+      try{ fn(); }catch(e){ el.classList.add('hidden'); }
+      return true;
+    }
+  }
+  return false;
+}
+function initModalBackGuard(){
+  let wasOpen=hasAnyOpenAppModal();
+  const obs=new MutationObserver(()=>{
+    const nowOpen=hasAnyOpenAppModal();
+    if(nowOpen && !wasOpen){
+      if(!history.state?.salaryAppModal){
+        const curState=history.state&&history.state.salaryAppTab
+          ? {...history.state,salaryAppModal:true}
+          : {salaryAppTab:currentActiveTab,salaryAppModal:true};
+        try{
+          history.pushState(curState,'',location.pathname+location.search+location.hash);
+          appHistoryDepth++;
+        }catch(e){}
+      }
+    }
+    wasOpen=nowOpen;
+  });
+  APP_MODAL_IDS.forEach(id=>{
+    const el=$(id);
+    if(el) obs.observe(el,{attributes:true,attributeFilter:['class']});
+  });
+}
 
 function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate=null}={}){
   if(!APP_TABS.includes(tabId)) return;
 
-  if(historyMode==='push'){
-    const nextState={salaryAppTab:tabId};
-    if(shiftId) nextState.shiftId=shiftId;
-    if(dayDate) nextState.dayDate=dayDate;
-    const sameTab=history.state?.salaryAppTab===tabId;
-    const sameShift=!shiftId || history.state?.shiftId===shiftId;
-    if(!(sameTab&&sameShift)){
-      try{ history.pushState(nextState,'',location.href); }catch(e){}
-    }
+  // Save scroll position of the tab we are leaving
+  if(currentActiveTab && currentActiveTab!==tabId){
+    tabScrollPositions.set(currentActiveTab, window.scrollY||0);
   }
+
+  const nextHash=routeToHash(tabId,shiftId,dayDate);
+  const nextRouteKey=`${tabId}|${shiftId||''}|${dayDate||''}`;
+  const nextState={salaryAppTab:tabId};
+  if(shiftId) nextState.shiftId=shiftId;
+  if(dayDate) nextState.dayDate=dayDate;
+
+  if(historyMode==='push'){
+    const sameRoute=currentRouteKey===nextRouteKey && location.hash===nextHash;
+    if(!sameRoute){
+      try{
+        if(history.state?.salaryAppModal){
+          history.replaceState(nextState,'',location.pathname+location.search+nextHash);
+        }else{
+          history.pushState(nextState,'',location.pathname+location.search+nextHash);
+          appHistoryDepth++;
+        }
+      }catch(e){}
+    }
+  }else if(historyMode==='replace'){
+    try{
+      history.replaceState(nextState,'',location.pathname+location.search+nextHash);
+    }catch(e){}
+  }
+
+  currentActiveTab=tabId;
+  currentRouteKey=nextRouteKey;
 
   document.querySelectorAll('.tab').forEach(btn=>{
     btn.classList.toggle('active',btn.dataset.tab===tabId);
@@ -9011,37 +9247,81 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
   APP_TABS.forEach(id=>$(id)?.classList.add('hidden'));
   $(tabId)?.classList.remove('hidden');
 
+  updateGlobalMonthBarUi(tabId);
   if(tabId==='todayDashboard' || tabId==='mainDashboard') renderTodayDashboard();
+  if(tabId==='shifts') renderShifts();
   if(tabId==='summary') renderSummary();
   if(tabId==='payslip') renderPayslipComparison();
   if(typeof updateBulkDeleteBar==='function') updateBulkDeleteBar();
 
-  if(remember && tabId!=='shiftDetailsPage' && tabId!=='dayDetailsPage'){
-    try{ sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY,tabId); }catch(e){}
+  if(remember){
+    try{
+      if(tabId!=='shiftDetailsPage' && tabId!=='dayDetailsPage'){
+        sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY,tabId);
+      }
+      sessionStorage.setItem(LAST_ROUTE_SESSION_KEY,JSON.stringify(nextState));
+    }catch(e){}
+  }
+
+  // Restore scroll position on Back/Forward, scroll to top on fresh forward navigation
+  if(historyMode==='pop'){
+    const y=tabScrollPositions.get(tabId)||0;
+    requestAnimationFrame(()=>window.scrollTo({top:y,behavior:'instant'}));
+  }else if(historyMode==='push'){
+    window.scrollTo({top:0,behavior:'instant'});
   }
 }
 
-function setupPwaBackNavigation(){
-  const current=(sessionStorage.getItem(ACTIVE_TAB_SESSION_KEY)||'mainDashboard');
-  try{
-    history.replaceState({salaryAppTab:current},'',location.href);
-  }catch(e){}
+function applyRouteObject(route,{historyMode='pop'}={}){
+  if(!route || !APP_TABS.includes(route.tab)) return false;
+  if(route.tab==='shiftDetailsPage' && route.shiftId){
+    const exists=shifts.some(x=>x.id===route.shiftId);
+    if(exists){
+      openShiftDetails(route.shiftId,{historyMode});
+      return true;
+    }
+    showAppTab('shifts',{remember:true,historyMode:'replace'});
+    return true;
+  }
+  if(route.tab==='dayDetailsPage' && route.dayDate){
+    openDayDetails(route.dayDate,{historyMode});
+    return true;
+  }
+  showAppTab(route.tab,{remember:true,historyMode});
+  return true;
 }
+
 window.addEventListener('popstate',e=>{
-  const tab=e.state?.salaryAppTab;
-  if(tab==='shiftDetailsPage' && e.state?.shiftId){
-    openShiftDetails(e.state.shiftId,{historyMode:'pop'});
+  if(appHistoryDepth>0) appHistoryDepth--;
+  if(closeTopOpenAppModal()){
     return;
   }
-  if(tab==='dayDetailsPage' && e.state?.dayDate){
-    openDayDetails(e.state.dayDate,{historyMode:'pop'});
-    return;
+  const st=e.state;
+  const target=(st && st.salaryAppTab)
+    ? {tab:st.salaryAppTab,shiftId:st.shiftId||null,dayDate:st.dayDate||null}
+    : parseRouteFromHash(location.hash);
+  if(target){
+    const targetKey=`${target.tab}|${target.shiftId||''}|${target.dayDate||''}`;
+    // Skip stale modal sentinel entry if user closed modal via X/Save and then tapped Back
+    if(targetKey===currentRouteKey && appHistoryDepth>0){
+      history.back();
+      return;
+    }
+    applyRouteObject(target,{historyMode:'pop'});
   }
-  if(tab && APP_TABS.includes(tab)) showAppTab(tab,{remember:true,historyMode:'pop'});
 });
-setTimeout(setupPwaBackNavigation,0);
+
+window.addEventListener('hashchange',()=>{
+  const parsed=parseRouteFromHash(location.hash);
+  if(!parsed) return;
+  const key=`${parsed.tab}|${parsed.shiftId||''}|${parsed.dayDate||''}`;
+  if(key!==currentRouteKey){
+    applyRouteObject(parsed,{historyMode:'pop'});
+  }
+});
 
 document.querySelectorAll('.tab').forEach(btn=>btn.onclick=()=>{
+  setGlobalMonthPickerOpen(false);
   showAppTab(btn.dataset.tab);
 });
 
@@ -9049,18 +9329,16 @@ loadSettings();
 const today=new Date();
 const currentDate=localDateIso(today);
 const currentMonth=currentDate.slice(0,7);
-dashboardCalendarMonth=currentMonth;
 $('date').value=currentDate;
-$('monthFilter').value=currentMonth;
 
-const availableShiftMonths=[...new Set(shifts.map(s=>s.date.slice(0,7)))].sort().reverse();
-$('shiftMonthFilter').value=availableShiftMonths.includes(currentMonth)
-  ? currentMonth
-  : (availableShiftMonths[0] || currentMonth);
+const initialMonth=getActiveAppMonth();
+setActiveAppMonth(initialMonth,{render:false,persist:false});
 
 $('shiftDdSearch').addEventListener('input',renderShifts);
 $('shiftSearchAllMonths')?.addEventListener('change',renderShifts);
-$('shiftMonthFilter').addEventListener('change',renderShifts);
+$('shiftMonthFilter').addEventListener('change',()=>{
+  if($('shiftMonthFilter').value) setActiveAppMonth($('shiftMonthFilter').value);
+});
 $('shiftSpecialFilter').addEventListener('change',renderShifts);
 $('shiftSortToggle')?.addEventListener('click',toggleShiftSortOrder);
 $('exportMonthIcsBtn')?.addEventListener('click',exportMonthShiftsToIcs);
@@ -9168,31 +9446,49 @@ $('clearLocationFilter')?.addEventListener('click',()=>{
   selectedLocLineFilter='all';
   renderShifts();
 });
-$('payslipMonth').value=currentMonth;
-$('payslipMonth').addEventListener('change',renderPayslipComparison);
+$('payslipMonth').value=getActiveAppMonth();
+$('payslipMonth').addEventListener('change',()=>{
+  if($('payslipMonth').value) setActiveAppMonth($('payslipMonth').value);
+});
 $('openPayslipFromSummary')?.addEventListener('click',()=>{
-  const m=$('monthFilter')?.value||currentMonth;
-  if($('payslipMonth')) $('payslipMonth').value=m;
-  renderPayslipComparison();
   showAppTab('payslip');
 });
-setTimeout(openDeepLinkFromUrl,0);
 $('savePayslip').addEventListener('click',savePayslipData);
 
 renderShifts(); renderSummary(); renderPayslipComparison(); renderTodayDashboard(); renderLeaveBalanceUi();
 
 /*
   ניווט התחלתי:
-  - ברענון נשארים בעמוד שהיה פתוח באותה הפעלה.
+  - אם יש hash בכתובת (#shifts / #summary / #shift/<id> / #day/<date> וכו') — נשארים בדיוק באותו מסך גם אחרי רענון!
+  - אחרת בודקים sessionStorage מאותה הפעלה.
   - בפתיחה חדשה: אם יש משמרת היום -> "היום", אחרת -> "ראשי".
 */
-let initialTab='';
-try{ initialTab=sessionStorage.getItem(ACTIVE_TAB_SESSION_KEY)||''; }catch(e){}
-if(!APP_TABS.includes(initialTab)){
-  const hasShiftToday=shifts.some(sh=>sh.date===currentDate);
-  initialTab=hasShiftToday?'todayDashboard':'mainDashboard';
+let initialRoute=parseRouteFromHash(location.hash);
+if(!initialRoute){
+  try{
+    const savedRouteRaw=sessionStorage.getItem(LAST_ROUTE_SESSION_KEY);
+    if(savedRouteRaw){
+      const parsed=JSON.parse(savedRouteRaw);
+      if(parsed && APP_TABS.includes(parsed.salaryAppTab)){
+        initialRoute={tab:parsed.salaryAppTab,shiftId:parsed.shiftId||null,dayDate:parsed.dayDate||null};
+      }
+    }
+  }catch(e){}
 }
-showAppTab(initialTab,{remember:false});
+if(!initialRoute){
+  let savedTab='';
+  try{ savedTab=sessionStorage.getItem(ACTIVE_TAB_SESSION_KEY)||''; }catch(e){}
+  if(APP_TABS.includes(savedTab)){
+    initialRoute={tab:savedTab};
+  }
+}
+if(!initialRoute){
+  const hasShiftToday=shifts.some(sh=>sh.date===currentDate);
+  initialRoute={tab:hasShiftToday?'todayDashboard':'mainDashboard'};
+}
+applyRouteObject(initialRoute,{historyMode:'replace'});
+initModalBackGuard();
+setTimeout(openDeepLinkFromUrl,0);
 
 initBiometricLock();
 
