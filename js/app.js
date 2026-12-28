@@ -677,8 +677,8 @@ function renderNetGoalWidget(accruedGross, forecastGross){
     insightHtml=`<div class="goal-insight-pill done">🎉 הצפי החודשי עומד ביעד!${surplus>0?` (+${currency(surplus)} מעל היעד)`:''}</div>`;
   }else{
     const s=getSettings();
-    const base=Number(s.baseRate||50);
-    const regH=Math.max(1,Number(s.regularDailyHours||8));
+    const base=Number(s.baseRate||55);
+    const regH=Math.max(1,Number(s.regularDailyHours||8.4));
     const oneRegGross=regH*base + Number(s.perDiemPerDay||0);
     const oneSatGross=regH*base*2.25 + Number(s.perDiemPerDay||0);
     const margRegNet=Math.max(1,estimateNetDetails(forecastGross+oneRegGross).net - fcNet);
@@ -2495,7 +2495,7 @@ let leavePctManuallyEdited=false;
 
 function buildLeaveDayPlan(dayType, startDate, daysCount, rawPct, manualOverride, excludeId=null){
   const s=getSettings();
-  const regHours=Math.max(0, Number(s.regularDailyHours||8));
+  const regHours=Math.max(0, Number(s.regularDailyHours||8.4));
   const base=Math.max(0, Number(s.baseRate||0));
   const count=Math.max(1, Math.min(30, Math.round(Number(daysCount||1))));
   const priorSick=dayType==='sick' ? consecutivePriorSickDays(startDate, excludeId) : 0;
@@ -2584,7 +2584,7 @@ function updateLeaveShiftUi(){
   const rawPct=pctInput?.value ?? '';
   const plan=buildLeaveDayPlan(dayType, startDate, daysCount, rawPct, leavePctManuallyEdited || isEditing, editingShiftId);
   const s=getSettings();
-  const regHours=Number(s.regularDailyHours||8);
+  const regHours=Number(s.regularDailyHours||8.4);
   const base=Number(s.baseRate||0);
   const fullDayPay=regHours*base;
   const totalPay=plan.reduce((acc,x)=>acc+x.pay,0);
@@ -2682,7 +2682,7 @@ function calcShift(sh){
 
   if(isLeaveShift(sh)){
     const base=Number(s.baseRate||0);
-    const regHours=Math.max(0, Number(s.regularDailyHours||8));
+    const regHours=Math.max(0, Number(s.regularDailyHours||8.4));
     const defaultPct=sh.dayType==='vacation' ? 100 : 0;
     const rawPct=sh.leavePayPct;
     const leavePayPct=(rawPct!==undefined && rawPct!==null && rawPct!=='' && !Number.isNaN(Number(rawPct)))
@@ -3770,7 +3770,7 @@ function renderShifts(){
     const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
     const lineName=lineLabel(shiftLine(sh));
     const nextRest=isLeave?null:nextDayRestInfo(sh);
-    const regHours=Number(getSettings().regularDailyHours||8);
+    const regHours=Number(getSettings().regularDailyHours||8.4);
     return `<article class="shift shift-card" data-shift-id="${escapeHtml(sh.id)}">
       <div class="shift-card-top">
         <input
@@ -4391,7 +4391,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
   // Dynamic Hours breakdown rows (only non-zero items)
   const hourRows=[];
   if(isLeave){
-    const regHours=Number(getSettings().regularDailyHours||8);
+    const regHours=Number(getSettings().regularDailyHours||8.4);
     hourRows.push(['יום עבודה בהגדרות',`${regHours} שע׳`]);
     hourRows.push(['אחוז תשלום',`${c.leavePayPct}%`]);
     hourRows.push(['שעות לתשלום',fmtMin(c.grossMinutes)]);
