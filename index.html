@@ -29,19 +29,19 @@
 </header>
 <div id="globalMonthBar" class="global-month-bar hidden" aria-label="בחירת חודש לכל האפליקציה">
   <div class="global-month-inner">
-    <button type="button" id="globalMonthNextBtn" class="global-month-nav" aria-label="חודש הבא" title="חודש הבא">›</button>
+    <button type="button" id="globalMonthPrevBtn" class="global-month-nav" dir="ltr" aria-label="חודש קודם" title="חודש קודם">›</button>
     <button type="button" id="globalMonthLabelBtn" class="global-month-title" aria-expanded="false" aria-controls="globalMonthPicker">
       <span id="globalMonthLabel">דצמבר 2026</span>
       <span class="cal-title-caret" aria-hidden="true"></span>
     </button>
-    <button type="button" id="globalMonthPrevBtn" class="global-month-nav" aria-label="חודש קודם" title="חודש קודם">‹</button>
+    <button type="button" id="globalMonthNextBtn" class="global-month-nav" dir="ltr" aria-label="חודש הבא" title="חודש הבא">‹</button>
     <button type="button" id="globalMonthTodayBtn" class="global-month-today hidden">היום</button>
   </div>
   <div id="globalMonthPicker" class="global-month-picker hidden" aria-hidden="true">
     <div class="cal-jump-year-row">
-      <button type="button" id="globalMonthNextYear" class="calendar-nav" aria-label="שנה הבאה">›</button>
+      <button type="button" id="globalMonthPrevYear" class="calendar-nav" dir="ltr" aria-label="שנה קודמת">›</button>
       <strong id="globalMonthYearLabel">2026</strong>
-      <button type="button" id="globalMonthPrevYear" class="calendar-nav" aria-label="שנה קודמת">‹</button>
+      <button type="button" id="globalMonthNextYear" class="calendar-nav" dir="ltr" aria-label="שנה הבאה">‹</button>
     </div>
     <div id="globalMonthGrid" class="cal-jump-months"></div>
   </div>
