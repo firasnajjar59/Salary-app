@@ -4,8 +4,8 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=113;
-const APP_VERSION_LABEL='2.2.1';
+const APP_VERSION=114;
+const APP_VERSION_LABEL='2.3';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -1684,7 +1684,9 @@ function startPlannedTripNow(shiftId,tripId){
   if(t.endTime){openTripModal(shiftId,tripId);return;}
   t.startTime=localTimeHm(); t.active=true; t.timingStatus='active'; t.updatedAt=new Date().toISOString();
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('success');
   renderTodayDashboard();renderShifts();refreshLiveQuickActions();
+  syncActiveTripNotification();
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
 }
 window.startPlannedTripNow=startPlannedTripNow;
@@ -1701,10 +1703,107 @@ function finishActiveTripNow(shiftId,tripId){
   t.varianceMinutes=empty?0:(timing.minutes||0);
   t.updatedAt=new Date().toISOString();
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('success');
   renderTodayDashboard(); renderShifts(); refreshLiveQuickActions();
+  syncActiveTripNotification();
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
 }
 window.finishActiveTripNow=finishActiveTripNow;
+
+/* ---------------- Haptics & Active-Trip Persistent Notification ---------------- */
+function isHapticsEnabled(){
+  const el=$('hapticsEnabled');
+  if(el) return !!el.checked;
+  const stored=readStoredSettings();
+  return stored.hapticsEnabled!==false;
+}
+function hapticFeedback(kind='tap'){
+  if(!isHapticsEnabled()) return;
+  if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
+  if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  const pattern=kind==='success'
+    ? [18,35,18]
+    : (kind==='delete' || kind==='warn' ? [28,45,28] : 14);
+  try{ navigator.vibrate(pattern); }catch(_){}
+}
+window.hapticFeedback=hapticFeedback;
+
+function isActiveTripNotifEnabled(){
+  const el=$('activeTripNotifEnabled');
+  if(el) return !!el.checked;
+  const stored=readStoredSettings();
+  return stored.activeTripNotifEnabled!==false;
+}
+
+const ACTIVE_TRIP_NOTIF_TAG='salary-active-trip';
+async function syncActiveTripNotification(){
+  try{
+    if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
+    if(!('serviceWorker' in navigator)) return;
+    const reg=await navigator.serviceWorker.ready;
+    if(!reg) return;
+
+    const rec=activeTripRecord();
+    if(!rec || !isActiveTripNotifEnabled()){
+      if(typeof reg.getNotifications==='function'){
+        const existing=await reg.getNotifications({tag:ACTIVE_TRIP_NOTIF_TAG});
+        existing.forEach(n=>{ try{ n.close(); }catch(_){} });
+      }
+      return;
+    }
+
+    const {shift:sh, trip:t}=rec;
+    const empty=isEmptyTrip(t);
+    const title=`${empty?'🚆 נסיעה ריקה פעילה':'🚆 סיבוב פעיל'} · התחיל ${t.startTime||localTimeHm()}`;
+    const routeText=[t.startPoint,t.endPoint].filter(Boolean).join(' ← ');
+    const rbVal=t.rb||t.plannedRb||'';
+    const parts=[];
+    if(routeText) parts.push(routeText);
+    if(t.plannedEnd) parts.push(`מתוכנן עד ${t.plannedEnd}`);
+    if(rbVal) parts.push(rbVal);
+    if(t.trainNumber) parts.push(`רכבת ${t.trainNumber}`);
+    const body=parts.join(' · ') || 'הקש לסיום סיבוב או עריכה';
+
+    await reg.showNotification(title,{
+      body,
+      icon:'./icon-192.png',
+      badge:'./icon-192.png',
+      tag:ACTIVE_TRIP_NOTIF_TAG,
+      renotify:false,
+      silent:true,
+      requireInteraction:true,
+      data:{
+        kind:'active-trip',
+        shiftId:sh.id,
+        tripId:t.id,
+        url:'./index.html#today'
+      },
+      actions:[
+        {action:'finish-trip',title:'⏹ סיום סיבוב'},
+        {action:'edit-trip',title:'✏️ עריכה'}
+      ]
+    });
+  }catch(err){
+    console.warn('Active trip notification sync skipped:',err?.message||err);
+  }
+}
+window.syncActiveTripNotification=syncActiveTripNotification;
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message',event=>{
+    const msg=event.data;
+    if(!msg || msg.type!=='ACTIVE_TRIP_ACTION') return;
+    const {action,shiftId,tripId}=msg;
+    if(action==='finish-trip' && shiftId && tripId){
+      finishActiveTripNow(shiftId,tripId);
+    }else if(action==='edit-trip' && shiftId && tripId){
+      showAppTab('todayDashboard');
+      openTripModal(shiftId,tripId);
+    }else{
+      showAppTab('todayDashboard');
+    }
+  });
+}
 function currentVisibleAppView(){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) return 'shiftDetails';
   if(!$('todayDashboard')?.classList.contains('hidden')) return 'today';
@@ -1892,6 +1991,8 @@ function saveTrip({startNow=false}={}){
 
   sh.trips=a;
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('success');
+  syncActiveTripNotification();
   const sid=sh.id;
   const returnView=tripReturnView;
   closeTripModal();
@@ -1905,6 +2006,8 @@ function deleteTrip(shiftId,tripId){
   sh.trips=normalizedTrips(sh).filter(x=>x.id!==tripId);
   sh.reports=normalizedReports(sh).map(r=>r.tripId===tripId?{...r,tripId:''}:r);
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('delete');
+  syncActiveTripNotification();
   renderTodayDashboard();renderShifts();openShiftDetails(shiftId);
 }
 function tripStructuredCardContent(sh,t,idx){
@@ -2148,7 +2251,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','activeTripNotifEnabled'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2380,9 +2483,39 @@ function openDeepLinkFromUrl(){
   try{
     const u=new URL(location.href);
     const view=u.searchParams.get('view');
-    if(!view) return;
+    const action=u.searchParams.get('action');
+    const sharedRoster=u.searchParams.get('sharedRoster');
+    if(!view && !action && !sharedRoster) return;
 
-    if(view==='summary'){
+    if(sharedRoster==='1'){
+      showAppTab('shifts',{historyMode:'replace'});
+      setTimeout(()=>{
+        if(typeof window.handleSharedRosterFromCache==='function'){
+          window.handleSharedRosterFromCache();
+        }
+      },60);
+    }else if(action==='addShift'){
+      showAppTab('shifts',{historyMode:'replace'});
+      setTimeout(()=>{
+        if(typeof resetShiftModalForm==='function') resetShiftModalForm(localDateIso());
+        openShiftModal(false);
+      },40);
+    }else if(action==='rosterImport'){
+      showAppTab('shifts',{historyMode:'replace'});
+      setTimeout(()=>{
+        if(typeof window.openRosterImportModal==='function') window.openRosterImportModal();
+      },40);
+    }else if(action==='finishTrip'){
+      const sid=u.searchParams.get('shiftId')||'';
+      const tid=u.searchParams.get('tripId')||'';
+      showAppTab('todayDashboard',{historyMode:'replace'});
+      if(sid && tid) setTimeout(()=>finishActiveTripNow(sid,tid),40);
+    }else if(action==='editTrip'){
+      const sid=u.searchParams.get('shiftId')||'';
+      const tid=u.searchParams.get('tripId')||'';
+      showAppTab('todayDashboard',{historyMode:'replace'});
+      if(sid && tid) setTimeout(()=>openTripModal(sid,tid),40);
+    }else if(view==='summary'){
       const month=u.searchParams.get('month');
       if(month && /^\d{4}-\d{2}$/.test(month) && typeof setActiveAppMonth==='function'){
         setActiveAppMonth(month);
@@ -4253,6 +4386,7 @@ window.toggleLiveShiftExtra=(shiftId,field,value)=>{
   if(field==='extraLoopType') delete sh.extraLoop;
   if(field==='nightLineType'){ delete sh.nightLine2; delete sh.nightLine3; }
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('tap');
   renderTodayDashboard();
   renderShifts();
   renderSummary();
@@ -4707,6 +4841,8 @@ window.deleteShift=(id,{skipConfirm=false}={})=>{
   selectedShiftIds.delete(id);
   shifts=shifts.filter(x=>x.id!==id);
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('delete');
+  syncActiveTripNotification();
   window.dispatchEvent(new CustomEvent('salary-shift-changed',{
     detail:{action:'delete',shiftId:id}
   }));
@@ -7532,6 +7668,8 @@ $('addShift').onclick=()=>{
 
   shifts=dedupeShifts(shifts);
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  hapticFeedback('success');
+  syncActiveTripNotification();
   renderShifts(); renderSummary(); renderTodayDashboard();
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
   if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===data.id){
@@ -9488,7 +9626,16 @@ if(!initialRoute){
 }
 applyRouteObject(initialRoute,{historyMode:'replace'});
 initModalBackGuard();
+$('hapticsEnabled')?.addEventListener('change',()=>{
+  saveSettings();
+  if($('hapticsEnabled')?.checked) hapticFeedback('tap');
+});
+$('activeTripNotifEnabled')?.addEventListener('change',()=>{
+  saveSettings();
+  syncActiveTripNotification();
+});
 setTimeout(openDeepLinkFromUrl,0);
+setTimeout(syncActiveTripNotification,250);
 
 initBiometricLock();
 
