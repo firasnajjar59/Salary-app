@@ -497,7 +497,18 @@
     <input id="hapticsEnabled" type="checkbox" checked style="width:20px;height:20px">
     <strong>📳 רטט עדין בלחיצות ופעולות</strong>
   </label>
-  <p class="note" style="margin:6px 0 0">פידבק רטט עדין כמו מקלדת בכל לחיצה באפליקציה, ורטט מובחן בפעולות מרכזיות כמו סיבוב ושמירה (נתמך ב־Android).</p>
+  <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
+    <div style="flex:1 1 auto">
+      <label for="hapticsStrength">עוצמת רטט</label>
+      <select id="hapticsStrength">
+        <option value="ultra" selected>עדין מאוד (כמו מקלדת)</option>
+        <option value="soft">עדין</option>
+        <option value="normal">רגיל</option>
+      </select>
+    </div>
+    <button type="button" id="testHapticsBtn" class="secondary" style="width:auto;margin-top:18px;white-space:nowrap">בדוק</button>
+  </div>
+  <p class="note" style="margin:6px 0 0">פידבק רטט עדין בכל לחיצה באפליקציה, עם שליטה בעוצמה (נתמך ב־Android).</p>
 </div>
 </div>
 </details>
