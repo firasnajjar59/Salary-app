@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "מחברת",
   "short_name": "מחברת",
   "description": "שעות, שכר ותיעוד משמרות לנהג",
@@ -20,5 +21,58 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "הוספת משמרת",
+      "short_name": "הוסף משמרת",
+      "description": "פתיחה מהירה של טופס הוספת משמרת חדשה",
+      "url": "./index.html?action=addShift#shifts",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "משמרת היום (חי)",
+      "short_name": "היום",
+      "description": "מעבר מהיר למסך המשמרת החיה של היום",
+      "url": "./index.html#today",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "ייבוא מרוסטר",
+      "short_name": "ייבוא רוסטר",
+      "description": "ייבוא סידור עבודה מ־PDF או AI",
+      "url": "./index.html?action=rosterImport#shifts",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "סיכום חודשי",
+      "short_name": "סיכום",
+      "description": "צפייה בסיכום השעות והשכר החודשי",
+      "url": "./index.html#summary",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "share_target": {
+    "action": "./share-roster",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "rosterFile",
+          "accept": [
+            "application/pdf",
+            ".pdf",
+            "image/*",
+            "application/json",
+            ".json",
+            "text/plain"
+          ]
+        }
+      ]
+    }
+  }
 }

@@ -31,7 +31,8 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-const CACHE_NAME = 'notebook-v2.2.1';
+const CACHE_NAME = 'notebook-v2.3';
+const SHARED_ROSTER_CACHE = 'salary-shared-roster-v1';
 const APP_FILES = [
   './',
   './index.html',
@@ -41,9 +42,9 @@ const APP_FILES = [
   './privacy.html',
   './icon-192.png',
   './icon-512.png',
-  './css/app.css?v=113',
-  './js/app.js?v=113',
-  './js/roster-import.js?v=113',
+  './css/app.css?v=114',
+  './js/app.js?v=114',
+  './js/roster-import.js?v=114',
   './js/push.js'
 ];
 
@@ -56,7 +57,11 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter(k => k !== CACHE_NAME && k !== SHARED_ROSTER_CACHE)
+          .map(k => caches.delete(k))
+      )
     ).then(() => self.clients.claim())
   );
 });
@@ -74,10 +79,54 @@ async function networkFirst(request, fallback){
   }
 }
 
+async function handleSharedRosterPost(request){
+  const appBase = self.registration?.scope || (self.location.origin + self.location.pathname.replace(/[^/]*$/, ''));
+  try{
+    const formData = await request.formData();
+    let file = formData.get('rosterFile');
+    if(!(file && typeof file.arrayBuffer === 'function')){
+      for(const [, val] of formData.entries()){
+        if(val && typeof val.arrayBuffer === 'function'){ file = val; break; }
+      }
+    }
+    const text = String(formData.get('text') || '').trim();
+    const title = String(formData.get('title') || '').trim();
+    const cache = await caches.open(SHARED_ROSTER_CACHE);
+    const meta = {
+      name: file && file.name ? String(file.name) : '',
+      type: file && file.type ? String(file.type) : '',
+      text,
+      title,
+      ts: Date.now()
+    };
+    await cache.put(
+      new Request(new URL('./__shared_roster_meta__', appBase).href),
+      new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json; charset=utf-8' } })
+    );
+    if(file && typeof file.arrayBuffer === 'function'){
+      const buf = await file.arrayBuffer();
+      await cache.put(
+        new Request(new URL('./__shared_roster_file__', appBase).href),
+        new Response(buf, { headers: { 'Content-Type': meta.type || 'application/octet-stream' } })
+      );
+    }else{
+      await cache.delete(new Request(new URL('./__shared_roster_file__', appBase).href));
+    }
+  }catch(_){}
+  const redirectUrl = new URL('./index.html?sharedRoster=1#shifts', appBase).href;
+  return Response.redirect(redirectUrl, 303);
+}
+
 self.addEventListener('fetch', event => {
-  if(event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if(url.origin !== self.location.origin) return;
+
+  if(event.request.method === 'POST' && url.pathname.endsWith('/share-roster')){
+    event.respondWith(handleSharedRosterPost(event.request));
+    return;
+  }
+
+  if(event.request.method !== 'GET') return;
 
   if(event.request.mode === 'navigate'){
     event.respondWith(networkFirst(event.request, './index.html'));
@@ -111,10 +160,54 @@ self.addEventListener('message', event => {
 
 
 self.addEventListener('notificationclick', event => {
+  const data = event.notification?.data || {};
+  const action = String(event.action || '').trim();
+  const appBase = self.registration?.scope || (self.location.origin + self.location.pathname.replace(/[^/]*$/, ""));
+
+  // Active-trip mini widget notification with Finish / Edit actions
+  if (data.kind === 'active-trip') {
+    if (action === 'finish-trip') {
+      event.notification.close();
+    }
+    const shiftId = String(data.shiftId || '');
+    const tripId = String(data.tripId || '');
+    const fallbackQuery = action === 'finish-trip'
+      ? `./index.html?action=finishTrip&shiftId=${encodeURIComponent(shiftId)}&tripId=${encodeURIComponent(tripId)}#today`
+      : (action === 'edit-trip'
+        ? `./index.html?action=editTrip&shiftId=${encodeURIComponent(shiftId)}&tripId=${encodeURIComponent(tripId)}#today`
+        : './index.html#today');
+    const fallbackUrl = new URL(fallbackQuery, appBase).href;
+
+    event.waitUntil((async () => {
+      const clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true
+      });
+      const existing = clientList.find(c => c.url && c.url.startsWith(appBase)) || clientList[0];
+      if (existing) {
+        try {
+          existing.postMessage({
+            type: 'ACTIVE_TRIP_ACTION',
+            action: action || 'open',
+            shiftId,
+            tripId
+          });
+        } catch (_) {}
+        if (action !== 'finish-trip' && 'focus' in existing) {
+          try { await existing.focus(); } catch (_) {}
+        }
+        return;
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(fallbackUrl);
+      }
+    })());
+    return;
+  }
+
   event.notification.close();
 
-  const appBase = self.registration?.scope || (self.location.origin + self.location.pathname.replace(/[^/]*$/, ""));
-  const raw = String(event.notification?.data?.url || "").trim();
+  const raw = String(data.url || "").trim();
 
   // No link for this notification: close it and do nothing else.
   if (!raw) {

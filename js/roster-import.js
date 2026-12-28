@@ -941,6 +941,95 @@ ${schemaExamples}
     document.body.classList.remove('modal-open');
   }
 
+  async function processRosterFile(file){
+    if(!file) return;
+    const isImage = (file.type && file.type.startsWith('image/')) || /\.(png|jpe?g|webp|heic|gif|bmp)$/i.test(file.name || '');
+    const isJson = (file.type && /json|text\/plain/i.test(file.type)) || /\.(json|txt)$/i.test(file.name || '');
+
+    if(isImage){
+      setRosterTab('ai');
+      const aiSt = $('rosterAiStatus');
+      if(aiSt){
+        aiSt.textContent = `התקבלה תמונה ("${file.name || 'רוסטר'}") — העתק את הפרומפט למטה, שלח אותו יחד עם התמונה ל-AI, והדבק כאן את ה-JSON.`;
+        aiSt.className = 'note roster-status-ok';
+      }
+      return;
+    }
+    if(isJson){
+      setRosterTab('ai');
+      try{
+        const txt = await file.text();
+        if($('rosterJsonInput')) $('rosterJsonInput').value = txt;
+        $('parseRosterJsonBtn')?.click();
+      }catch(err){
+        const aiSt = $('rosterAiStatus');
+        if(aiSt){ aiSt.textContent = `שגיאה בקריאת הקובץ: ${err?.message || err}`; aiSt.className = 'note roster-status-err'; }
+      }
+      return;
+    }
+
+    setRosterTab('pdf');
+    const status = $('rosterPdfStatus');
+    if(status){ status.textContent = `קורא את "${file.name || 'רוסטר.pdf'}"...`; status.className = 'note'; }
+    activePreviewItems = [];
+    renderRosterPreview();
+    try{
+      const parsed = await extractRosterFromPdfFile(file);
+      if(!parsed.drivers.length){
+        throw new Error('לא זוהו טבלאות רוסטר עם תאריכים ונהגים בקובץ זה. אם הקובץ סרוק או תמונה, עבור ללשונית "פרומפט ל-AI".');
+      }
+      lastParsedPdf = { fileName: file.name || 'roster.pdf', ...parsed };
+      if(status){
+        status.textContent = `✓ נקרא "${file.name || 'רוסטר.pdf'}" — נמצאו ${parsed.drivers.length} נהגים.`;
+        status.className = 'note roster-status-ok';
+      }
+      autoSelectDriverFromSavedName();
+      if(typeof window.hapticFeedback === 'function') window.hapticFeedback('success');
+    }catch(err){
+      lastParsedPdf = null;
+      $('rosterDriverPickerBox')?.classList.add('hidden');
+      if(status){
+        status.textContent = `שגיאה: ${err?.message || err}`;
+        status.className = 'note roster-status-err';
+      }
+    }
+  }
+
+  async function handleSharedRosterFromCache(){
+    if(typeof caches === 'undefined') return false;
+    try{
+      const cache = await caches.open('salary-shared-roster-v1');
+      const base = new URL('./', location.href).href;
+      const metaReq = new Request(new URL('./__shared_roster_meta__', base).href);
+      const fileReq = new Request(new URL('./__shared_roster_file__', base).href);
+      const metaRes = await cache.match(metaReq);
+      if(!metaRes) return false;
+      const meta = await metaRes.json();
+      const fileRes = await cache.match(fileReq);
+      await cache.delete(metaReq);
+      if(fileRes) await cache.delete(fileReq);
+
+      openRosterImportModal();
+      if(fileRes){
+        const blob = await fileRes.blob();
+        const fileName = meta?.name || (meta?.type?.includes('pdf') ? 'shared-roster.pdf' : 'shared-roster');
+        const file = new File([blob], fileName, { type: meta?.type || blob.type || 'application/pdf' });
+        await processRosterFile(file);
+        return true;
+      }
+      if(meta?.text){
+        setRosterTab('ai');
+        if($('rosterJsonInput')) $('rosterJsonInput').value = meta.text;
+        $('parseRosterJsonBtn')?.click();
+        return true;
+      }
+      return true;
+    }catch(err){
+      console.warn('Shared roster load failed', err);
+      return false;
+    }
+  }
+
   function initRosterImport(){
     $('openRosterImportBtn')?.addEventListener('click', openRosterImportModal);
     $('openRosterImportFromSettings')?.addEventListener('click', openRosterImportModal);
@@ -965,28 +1054,8 @@ ${schemaExamples}
     $('rosterPdfFileInput')?.addEventListener('change', async e => {
       const file = e.target.files?.[0];
       if(!file) return;
-      const status = $('rosterPdfStatus');
-      if(status){ status.textContent = `קורא את "${file.name}"...`; status.className = 'note'; }
-      activePreviewItems = [];
-      renderRosterPreview();
       try{
-        const parsed = await extractRosterFromPdfFile(file);
-        if(!parsed.drivers.length){
-          throw new Error('לא זוהו טבלאות רוסטר עם תאריכים ונהגים בקובץ זה. אם הקובץ סרוק או תמונה, עבור ללשונית "פרומפט ל-AI".');
-        }
-        lastParsedPdf = { fileName: file.name, ...parsed };
-        if(status){
-          status.textContent = `✓ נקרא "${file.name}" — נמצאו ${parsed.drivers.length} נהגים.`;
-          status.className = 'note roster-status-ok';
-        }
-        autoSelectDriverFromSavedName();
-      }catch(err){
-        lastParsedPdf = null;
-        $('rosterDriverPickerBox')?.classList.add('hidden');
-        if(status){
-          status.textContent = `שגיאה: ${err?.message || err}`;
-          status.className = 'note roster-status-err';
-        }
+        await processRosterFile(file);
       }finally{
         e.target.value = '';
       }
@@ -1120,14 +1189,20 @@ ${schemaExamples}
     });
   }
 
-  // Expose helpers for testing/debugging
+  // Expose helpers for shortcuts, Share Target, Back-button guard, and testing
+  window.openRosterImportModal = openRosterImportModal;
+  window.closeRosterImportModal = closeRosterImportModal;
+  window.handleSharedRosterFromCache = handleSharedRosterFromCache;
   window.RosterImport = {
     parseRosterPages,
     parseDutyCode,
     scoreDriverNameMatch,
     parseAiRosterJson,
     buildAiRosterPrompt,
-    openRosterImportModal
+    openRosterImportModal,
+    closeRosterImportModal,
+    processRosterFile,
+    handleSharedRosterFromCache
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initRosterImport);

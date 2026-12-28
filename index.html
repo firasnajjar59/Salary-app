@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=113">
+  <link rel="stylesheet" href="./css/app.css?v=114">
 </head>
 <body>
 <header>
@@ -491,7 +491,19 @@
 <button type="button" class="pixel-color pink" data-app-color="pink" onclick="setAppAccentColor('pink')" aria-label="ורוד"></button>
 <button type="button" class="pixel-color purple" data-app-color="purple" onclick="setAppAccentColor('purple')" aria-label="סגול"></button>
 <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button></div>
-<div class="small muted">פלטת צבעים בסגנון Pixel / Material You.</div></div>
+<div class="small muted">פלטת צבעים בסגנון Pixel / Material You.</div>
+<div class="detail-row" style="margin-top:14px">
+  <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
+    <input id="hapticsEnabled" type="checkbox" checked style="width:20px;height:20px">
+    <strong>📳 רטט בפעולות חשובות</strong>
+  </label>
+  <p class="note" style="margin:6px 0 10px">פועל בהתחלת/סיום סיבוב, שמירת ומחיקת משמרת, תוספות מהירות וייבוא רוסטר (נתמך ב־Android).</p>
+  <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:13.5px;color:var(--text)">
+    <input id="hapticsAllClicks" type="checkbox" style="width:18px;height:18px">
+    <span>רטט גם בכל לחיצה באפליקציה</span>
+  </label>
+</div>
+</div>
 </details>
 </div>
 
@@ -788,6 +800,16 @@
           <div id="pushNotificationStatus" class="security-status">בודק מצב התראות...</div>
 
           <div style="height:16px"></div>
+
+          <div class="detail-row">
+            <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
+              <input id="activeTripNotifEnabled" type="checkbox" checked style="width:20px;height:20px">
+              <strong>🚆 התראה קבועה בזמן סיבוב פעיל</strong>
+            </label>
+            <p class="note" style="margin:6px 0 0">כשמתחילים סיבוב, מוצגת התראה קבועה בווילון ההתראות עם כפתורי ״⏹ סיום סיבוב״ ו״✏️ עריכה״ (כפתורים מובנים ב־Android; דורש הרשאת התראות).</p>
+          </div>
+
+          <div style="height:10px"></div>
 
           <div class="detail-row">
             <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
@@ -1706,8 +1728,8 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=113"></script>
-<script src="./js/roster-import.js?v=113"></script>
+<script src="./js/app.js?v=114"></script>
+<script src="./js/roster-import.js?v=114"></script>
 
 
 <script type="module" src="./js/push.js"></script>
