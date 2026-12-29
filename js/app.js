@@ -4,8 +4,8 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=115;
-const APP_VERSION_LABEL='2.4';
+const APP_VERSION=116;
+const APP_VERSION_LABEL='2.4.1';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -1729,7 +1729,6 @@ let _lastExplicitHapticAt=0;
 function hapticFeedback(kind='tap'){
   if(!isHapticsEnabled()) return;
   if(kind==='tick' && !isHapticsAllClicksEnabled()) return;
-  if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
   if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   const now=Date.now();
   if(kind==='tick'){
@@ -1738,6 +1737,8 @@ function hapticFeedback(kind='tap'){
     _lastExplicitHapticAt=now;
   }
   _lastHapticAt=now;
+  if(window.SalaryNativeBridge?.haptic(kind)) return;
+  if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
   const pattern=kind==='tick'
     ? 6
     : (kind==='success'
@@ -1828,6 +1829,10 @@ async function closePreTripNotification(tripId=''){
 }
 
 async function syncActiveTripNotification({alertOnNew=true,forceSilent=false}={}){
+  if(window.SalaryNativeBridge?.isNative()){
+    window.SalaryNativeBridge.syncAll(true);
+    return;
+  }
   try{
     if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
     if(!('serviceWorker' in navigator)) return;
@@ -1887,6 +1892,10 @@ async function syncActiveTripNotification({alertOnNew=true,forceSilent=false}={}
 window.syncActiveTripNotification=syncActiveTripNotification;
 
 async function checkPreTripNotification(){
+  if(window.SalaryNativeBridge?.isNative()){
+    window.SalaryNativeBridge.syncAlarms();
+    return;
+  }
   try{
     if(!isPreTripNotifEnabled()) return;
     if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
@@ -2572,6 +2581,7 @@ function saveSettings(){
   const current=readStoredSettings();
   const next={...current,...getSettings(),homeLayout:normalizeHomeLayout(homeLayoutDraft.length?homeLayoutDraft:current.homeLayout),analyticsChartLayout:normalizeAnalyticsChartLayout(analyticsChartLayoutDraft.length?analyticsChartLayoutDraft:(current.analyticsChartLayout===undefined?defaultAnalyticsChartLayout():current.analyticsChartLayout))};
   localStorage.setItem(KEY_SETTINGS, JSON.stringify(next));
+  window.SalaryNativeBridge?.syncAll();
 }
 function loadSettings(){
   const s=readStoredSettings();
@@ -8968,6 +8978,7 @@ function renderTodayDashboard(){
   const todayIso=localDateIso();
   const currentYm=todayIso.slice(0,7);
   if(!dashboardCalendarMonth) dashboardCalendarMonth=currentYm;
+  window.SalaryNativeBridge?.syncAll();
 
   const todayDate=new Date(todayIso+'T12:00:00');
   $('todayDateLabel').textContent=new Intl.DateTimeFormat('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(todayDate);
@@ -9605,6 +9616,19 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
 window.showAppTab=showAppTab;
 window.getAllShifts=()=>shifts;
 window.calcShift=calcShift;
+window.localDateIso=localDateIso;
+window.activeTripRecord=activeTripRecord;
+window.normalizedTrips=normalizedTrips;
+window.nextUnstartedPlannedTrip=nextUnstartedPlannedTrip;
+window.isEmptyTrip=isEmptyTrip;
+window.hmToMinutes=hmToMinutes;
+window.lineLabelHe=lineLabelHe;
+window.shiftLine=shiftLine;
+window.readStoredSettings=readStoredSettings;
+window.isActiveTripNotifEnabled=isActiveTripNotifEnabled;
+window.isPreTripNotifEnabled=isPreTripNotifEnabled;
+window.openTripModal=openTripModal;
+window.closeTopOpenAppModal=closeTopOpenAppModal;
 
 function applyRouteObject(route,{historyMode='pop'}={}){
   if(!route || !APP_TABS.includes(route.tab)) return false;
