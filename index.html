@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=114">
+  <link rel="stylesheet" href="./css/app.css?v=115">
 </head>
 <body>
 <header>
@@ -419,7 +419,121 @@
       <div id="breakdown"></div>
     </div>
     <div class="card">
-      <button class="primary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
+      <div class="summary-compare-actions">
+        <button class="primary" id="openCompanyCompareFromSummary" type="button" style="width:100%">📋 השוואת דיווח חברה לרישום</button>
+        <button class="secondary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="companyComparePage" class="hidden" aria-labelledby="ccPageTitle">
+    <div class="shift-page-topbar">
+      <button type="button" class="shift-page-back" id="ccBackToSummaryBtn" aria-label="חזרה לסיכום">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="shift-page-heading">
+        <div class="shift-page-eyebrow">סיכום חודשי</div>
+        <h2 id="ccPageTitle">השוואת דיווח חברה לרישום</h2>
+      </div>
+    </div>
+
+    <div class="card">
+      <details id="ccUploadAccordion" class="cc-upload-acc" open>
+        <summary class="cc-upload-summary">
+          <span>📤 העלאת דוח נוכחות מהחברה (PDF / AI)</span>
+          <span class="shift-acc-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="cc-upload-body">
+          <div class="roster-tabs" role="tablist" style="margin-bottom:12px">
+            <button type="button" class="roster-tab active" id="ccTabPdf" role="tab">📄 העלאת PDF</button>
+            <button type="button" class="roster-tab" id="ccTabAi" role="tab">🤖 AI / JSON</button>
+          </div>
+
+          <div id="ccPanePdf">
+            <div id="ccDropzone" class="cc-dropzone">
+              <div class="cc-drop-icon" aria-hidden="true">📄</div>
+              <div class="cc-drop-title">העלה קובץ PDF של דוח נוכחות מהחברה</div>
+              <div class="note" style="margin:4px 0 12px">תומך בחילוץ אוטומטי מגליון מורחב (Synerion). אם הקובץ סרוק, תמונה או פורמט אחר — תעבור אוטומטית לחילוץ בעזרת AI.</div>
+              <input id="ccPdfFileInput" type="file" accept=".pdf,application/pdf,image/*" class="hidden">
+              <button type="button" class="primary" id="ccPickPdfBtn">בחר קובץ דוח חברה</button>
+            </div>
+            <div id="ccPdfStatus" class="note" style="margin-top:8px"></div>
+          </div>
+
+          <div id="ccPaneAi" class="hidden">
+            <p class="note" style="margin:0 0 10px">שימושי לצילומי מסך, PDF סרוק או פורמט דוח חדש: העתק את הפרומפט, שלח אותו עם הדוח ל-ChatGPT / Gemini, והדבק כאן את ה-JSON או העלה את הקובץ שהתקבל.</p>
+            <button type="button" class="primary" id="ccCopyPromptBtn" style="width:100%">📋 העתק פרומפט ל-AI בלחיצה אחת</button>
+            <div id="ccPromptCopyStatus" class="note" style="margin-top:6px"></div>
+            <details class="roster-prompt-details" style="margin-top:8px">
+              <summary>צפייה בתוכן הפרומפט</summary>
+              <button type="button" class="secondary" id="ccCopyPromptInnerBtn" style="width:100%;margin-top:8px">📋 העתק את כל הפרומפט</button>
+              <pre id="ccAiPromptPreview" class="roster-prompt-pre"></pre>
+            </details>
+
+            <div style="margin-top:12px">
+              <label for="ccJsonInput">הדבק את ה-JSON שה-AI החזיר (או העלה קובץ JSON)</label>
+              <textarea id="ccJsonInput" rows="5" dir="ltr" placeholder='{"month":"2026-12","rows":[{"date":"2026-12-01","start":"07:05","end":"14:51","total":7.77,"regular":7.77}]}'></textarea>
+            </div>
+            <div class="roster-json-actions">
+              <button type="button" class="primary" id="ccParseJsonBtn">בדוק והשווה</button>
+              <input id="ccJsonFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
+              <button type="button" class="secondary" id="ccJsonFileBtn">העלה קובץ JSON</button>
+            </div>
+            <div id="ccJsonStatus" class="note" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </details>
+
+      <div id="ccValidationBanner" class="cc-valid-banner hidden" aria-live="polite"></div>
+    </div>
+
+    <div id="ccResultsSection" class="hidden">
+      <div class="card">
+        <div class="shift-head" style="margin-bottom:10px">
+          <h3 style="margin:0">סיכום פערים חודשי</h3>
+          <button type="button" class="secondary" id="ccResetReportBtn" style="padding:6px 10px;font-size:12px">טען דוח חדש</button>
+        </div>
+        <div id="ccTotalsSummary"></div>
+      </div>
+
+      <div class="card cc-filter-card">
+        <div class="shift-head" style="margin-bottom:8px">
+          <h3 style="margin:0">סינון מתקדם</h3>
+          <button type="button" id="ccClearFiltersBtn" class="report-filter-clear hidden">נקה סינון</button>
+        </div>
+
+        <div class="cc-filter-group">
+          <div class="cc-filter-label">לפי סטטוס דיווח</div>
+          <div id="ccStatusChips" class="cc-chips-wrap"></div>
+        </div>
+
+        <div class="cc-filter-group">
+          <div class="cc-filter-label">לפי סוג שעות / שדה (ניתן לבחור כמה)</div>
+          <div id="ccMetricChips" class="cc-chips-wrap"></div>
+        </div>
+
+        <div class="cc-filter-row-bottom">
+          <div class="cc-dir-segment" role="group" aria-label="כיוון הפער">
+            <button type="button" class="cc-dir-btn active" data-cc-dir="any">כל הפערים</button>
+            <button type="button" class="cc-dir-btn" data-cc-dir="short">חוסר בחברה</button>
+            <button type="button" class="cc-dir-btn" data-cc-dir="over">עודף בחברה</button>
+          </div>
+          <input id="ccSearchInput" type="search" placeholder="חפש לפי תאריך, DD, הערה..." aria-label="חיפוש במשמרות">
+        </div>
+      </div>
+
+      <div class="card cc-selection-card" id="ccSelectionBar">
+        <div class="cc-sel-top">
+          <span id="ccSelectedCount" class="cc-sel-count">מוצגות 0 משמרות</span>
+          <div class="cc-sel-btns">
+            <button type="button" class="secondary" id="ccSelectAllFilteredBtn">☑ סמן מסוננות</button>
+            <button type="button" class="secondary" id="ccUnselectAllBtn" disabled>בטל סימון</button>
+          </div>
+        </div>
+        <button type="button" class="primary" id="ccExportPdfBtn" style="width:100%;margin-top:8px">📄 ייצא מסוננות ל-PDF</button>
+      </div>
+
+      <div id="ccRowsList" class="cc-rows-list"></div>
     </div>
   </section>
 
@@ -806,7 +920,17 @@
               <input id="activeTripNotifEnabled" type="checkbox" checked style="width:20px;height:20px">
               <strong>🚆 התראה קבועה בזמן סיבוב פעיל</strong>
             </label>
-            <p class="note" style="margin:6px 0 0">כשמתחילים סיבוב, מוצגת התראה קבועה בווילון ההתראות עם כפתורי ״⏹ סיום סיבוב״ ו״✏️ עריכה״ (כפתורים מובנים ב־Android; דורש הרשאת התראות).</p>
+            <p class="note" style="margin:6px 0 0">כשמתחילים סיבוב, מוצגת התראה קבועה בווילון ההתראות עם כפתורי ״⏹ סיום סיבוב״ ו״✏️ עריכה״. אם נסגרה בטעות בזמן שהסיבוב פעיל — תחזור אוטומטית.</p>
+          </div>
+
+          <div style="height:10px"></div>
+
+          <div class="detail-row">
+            <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
+              <input id="preTripNotifEnabled" type="checkbox" checked style="width:20px;height:20px">
+              <strong>⏰ התראה 10 דקות לפני תחילת סיבוב</strong>
+            </label>
+            <p class="note" style="margin:6px 0 0">כ־10 דקות לפני שעת ההתחלה המתוכננת של הסיבוב הבא במשמרת היום, מופיעה התראה עם כפתור ״▶ התחל סיבוב״ (פעילה כשהאפליקציה פתוחה או ברקע).</p>
           </div>
 
           <div style="height:10px"></div>
@@ -1728,8 +1852,9 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=114"></script>
-<script src="./js/roster-import.js?v=114"></script>
+<script src="./js/app.js?v=115"></script>
+<script src="./js/roster-import.js?v=115"></script>
+<script src="./js/company-compare.js?v=115"></script>
 
 
 <script type="module" src="./js/push.js"></script>

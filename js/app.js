@@ -4,8 +4,8 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=114;
-const APP_VERSION_LABEL='2.3';
+const APP_VERSION=115;
+const APP_VERSION_LABEL='2.4';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -1769,9 +1769,65 @@ function isActiveTripNotifEnabled(){
   const stored=readStoredSettings();
   return stored.activeTripNotifEnabled!==false;
 }
+function isPreTripNotifEnabled(){
+  const el=$('preTripNotifEnabled');
+  if(el) return !!el.checked;
+  const stored=readStoredSettings();
+  return stored.preTripNotifEnabled!==false;
+}
 
 const ACTIVE_TRIP_NOTIF_TAG='salary-active-trip';
-async function syncActiveTripNotification(){
+const PRE_TRIP_NOTIF_SENT_KEY='salaryApp.preTripNotifSent.v1';
+let lastActiveTripNotifId='';
+
+function readPreTripSentMap(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(PRE_TRIP_NOTIF_SENT_KEY)||'{}');
+    return (raw && typeof raw==='object') ? raw : {};
+  }catch(_){ return {}; }
+}
+function writePreTripSentMap(map){
+  try{
+    const now=Date.now();
+    const cleaned={};
+    Object.entries(map||{}).forEach(([k,ts])=>{
+      if(now-Number(ts||0) < 36*3600*1000) cleaned[k]=ts;
+    });
+    localStorage.setItem(PRE_TRIP_NOTIF_SENT_KEY,JSON.stringify(cleaned));
+  }catch(_){}
+}
+
+function plannedTripDateObj(sh,plannedHm){
+  if(!sh?.date || !plannedHm) return null;
+  const [y,m,d]=String(sh.date).split('-').map(Number);
+  const [hh,mm]=String(plannedHm).split(':').map(Number);
+  if(!y||!m||!d||Number.isNaN(hh)||Number.isNaN(mm)) return null;
+  const dt=new Date(y,m-1,d,0,0,0,0);
+  const totalMin=hh*60+mm;
+  dt.setMinutes(totalMin);
+  const shiftStartMin=hmToMinutes(sh.start);
+  if(shiftStartMin!==null && totalMin < shiftStartMin && hh < 12){
+    dt.setDate(dt.getDate()+1);
+  }
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+async function closePreTripNotification(tripId=''){
+  try{
+    if(!('serviceWorker' in navigator)) return;
+    const reg=await navigator.serviceWorker.ready;
+    if(!reg || typeof reg.getNotifications!=='function') return;
+    const list=await reg.getNotifications();
+    list.forEach(n=>{
+      const tag=String(n.tag||'');
+      if(tripId ? tag===`salary-pre-trip-${tripId}` : tag.startsWith('salary-pre-trip-')){
+        try{ n.close(); }catch(_){}
+      }
+    });
+  }catch(_){}
+}
+
+async function syncActiveTripNotification({alertOnNew=true,forceSilent=false}={}){
   try{
     if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
     if(!('serviceWorker' in navigator)) return;
@@ -1780,6 +1836,7 @@ async function syncActiveTripNotification(){
 
     const rec=activeTripRecord();
     if(!rec || !isActiveTripNotifEnabled()){
+      lastActiveTripNotifId='';
       if(typeof reg.getNotifications==='function'){
         const existing=await reg.getNotifications({tag:ACTIVE_TRIP_NOTIF_TAG});
         existing.forEach(n=>{ try{ n.close(); }catch(_){} });
@@ -1788,13 +1845,17 @@ async function syncActiveTripNotification(){
     }
 
     const {shift:sh, trip:t}=rec;
+    closePreTripNotification(t.id);
+    const isFreshTrip=!forceSilent && alertOnNew && lastActiveTripNotifId!==t.id;
+    lastActiveTripNotifId=t.id;
+
     const empty=isEmptyTrip(t);
-    const title=`${empty?'🚆 נסיעה ריקה פעילה':'🚆 סיבוב פעיל'} · התחיל ${t.startTime||localTimeHm()}`;
+    const title=`${empty?'🚆 נסיעה ריקה פעילה':'🚆 סיבוב פעיל'} · ${t.startTime||localTimeHm()}`;
     const routeText=[t.startPoint,t.endPoint].filter(Boolean).join(' ← ');
     const rbVal=t.rb||t.plannedRb||'';
     const parts=[];
     if(routeText) parts.push(routeText);
-    if(t.plannedEnd) parts.push(`מתוכנן עד ${t.plannedEnd}`);
+    if(t.plannedEnd) parts.push(`עד ${t.plannedEnd}`);
     if(rbVal) parts.push(rbVal);
     if(t.trainNumber) parts.push(`רכבת ${t.trainNumber}`);
     const body=parts.join(' · ') || 'הקש לסיום סיבוב או עריכה';
@@ -1802,15 +1863,16 @@ async function syncActiveTripNotification(){
     await reg.showNotification(title,{
       body,
       icon:'./icon-192.png',
-      badge:'./icon-192.png',
+      badge:'./badge-mono-96.png',
       tag:ACTIVE_TRIP_NOTIF_TAG,
-      renotify:false,
-      silent:true,
+      renotify:isFreshTrip,
+      silent:!isFreshTrip,
       requireInteraction:true,
       data:{
         kind:'active-trip',
         shiftId:sh.id,
         tripId:t.id,
+        repostCount:0,
         url:'./index.html#today'
       },
       actions:[
@@ -1824,13 +1886,91 @@ async function syncActiveTripNotification(){
 }
 window.syncActiveTripNotification=syncActiveTripNotification;
 
+async function checkPreTripNotification(){
+  try{
+    if(!isPreTripNotifEnabled()) return;
+    if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
+    if(!('serviceWorker' in navigator)) return;
+    if(activeTripRecord()) return;
+    const reg=await navigator.serviceWorker.ready;
+    if(!reg) return;
+
+    const now=new Date();
+    const todayIso=localDateIso(now);
+    const yesterdayDate=new Date(now.getTime()-86400000);
+    const yesterdayIso=localDateIso(yesterdayDate);
+    const candidateShifts=shifts.filter(sh=>sh && !isLeaveShift(sh) && (sh.date===todayIso || sh.date===yesterdayIso));
+    if(!candidateShifts.length) return;
+
+    const sentMap=readPreTripSentMap();
+    for(const sh of candidateShifts){
+      const next=nextUnstartedPlannedTrip(sh);
+      if(!next || !next.plannedStart) continue;
+      const startDt=plannedTripDateObj(sh,next.plannedStart);
+      if(!startDt) continue;
+      const diffMin=Math.round((startDt.getTime()-now.getTime())/60000);
+      if(diffMin>10 || diffMin<-2) continue;
+
+      const sentKey=`${sh.id}|${next.id}`;
+      if(sentMap[sentKey]) continue;
+
+      const routeText=[next.startPoint,next.endPoint].filter(Boolean).join(' ← ');
+      const rbVal=next.rb||next.plannedRb||'';
+      const title=diffMin>0
+        ? `🚆 סיבוב מתחיל בעוד ${diffMin} דק׳ (${next.plannedStart})`
+        : `🚆 הגיע זמן הסיבוב (${next.plannedStart})`;
+      const parts=[];
+      if(routeText) parts.push(routeText);
+      if(next.plannedEnd) parts.push(`עד ${next.plannedEnd}`);
+      if(rbVal) parts.push(rbVal);
+      const body=parts.join(' · ') || 'הקש כדי להתחיל את הסיבוב המתוכנן';
+
+      await reg.showNotification(title,{
+        body,
+        icon:'./icon-192.png',
+        badge:'./badge-mono-96.png',
+        tag:`salary-pre-trip-${next.id}`,
+        renotify:true,
+        silent:false,
+        requireInteraction:true,
+        data:{
+          kind:'pre-trip',
+          shiftId:sh.id,
+          tripId:next.id,
+          url:'./index.html#today'
+        },
+        actions:[
+          {action:'start-trip',title:'▶ התחל סיבוב'},
+          {action:'open-today',title:'📋 פתח משמרת'}
+        ]
+      });
+
+      sentMap[sentKey]=Date.now();
+      writePreTripSentMap(sentMap);
+      break;
+    }
+  }catch(err){
+    console.warn('Pre-trip notification check skipped:',err?.message||err);
+  }
+}
+window.checkPreTripNotification=checkPreTripNotification;
+
 if('serviceWorker' in navigator){
   navigator.serviceWorker.addEventListener('message',event=>{
     const msg=event.data;
-    if(!msg || msg.type!=='ACTIVE_TRIP_ACTION') return;
+    if(!msg) return;
+    if(msg.type==='ACTIVE_TRIP_DISMISSED'){
+      if(activeTripRecord() && isActiveTripNotifEnabled()){
+        setTimeout(()=>syncActiveTripNotification({alertOnNew:false,forceSilent:true}),300);
+      }
+      return;
+    }
+    if(msg.type!=='ACTIVE_TRIP_ACTION') return;
     const {action,shiftId,tripId}=msg;
     if(action==='finish-trip' && shiftId && tripId){
       finishActiveTripNow(shiftId,tripId);
+    }else if(action==='start-trip' && shiftId && tripId){
+      startPlannedTripNow(shiftId,tripId);
     }else if(action==='edit-trip' && shiftId && tripId){
       showAppTab('todayDashboard');
       openTripModal(shiftId,tripId);
@@ -1839,6 +1979,13 @@ if('serviceWorker' in navigator){
     }
   });
 }
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){
+    if(activeTripRecord()) syncActiveTripNotification({alertOnNew:false,forceSilent:true});
+    checkPreTripNotification();
+  }
+});
 function currentVisibleAppView(){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) return 'shiftDetails';
   if(!$('todayDashboard')?.classList.contains('hidden')) return 'today';
@@ -2286,7 +2433,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','activeTripNotifEnabled'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','activeTripNotifEnabled','preTripNotifEnabled'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2545,6 +2692,11 @@ function openDeepLinkFromUrl(){
       const tid=u.searchParams.get('tripId')||'';
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>finishActiveTripNow(sid,tid),40);
+    }else if(action==='startTrip'){
+      const sid=u.searchParams.get('shiftId')||'';
+      const tid=u.searchParams.get('tripId')||'';
+      showAppTab('todayDashboard',{historyMode:'replace'});
+      if(sid && tid) setTimeout(()=>startPlannedTripNow(sid,tid),40);
     }else if(action==='editTrip'){
       const sid=u.searchParams.get('shiftId')||'';
       const tid=u.searchParams.get('tripId')||'';
@@ -7831,6 +7983,7 @@ setInterval(refreshLiveQuickActions,30000);
 setInterval(()=>{
   const today=$('todayDashboard');
   if(today && !today.classList.contains('hidden')) renderTodayDashboard();
+  checkPreTripNotification();
 },30000);
 
 
@@ -9285,13 +9438,14 @@ document.addEventListener('click',e=>{
 /* ---------------- Hash Router, History & Reload Persistence ---------------- */
 const ACTIVE_TAB_SESSION_KEY='salaryApp.activeTab.v1';
 const LAST_ROUTE_SESSION_KEY='salaryApp.lastRoute.v1';
-const APP_TABS=['mainDashboard','todayDashboard','shifts','summary','payslip','settings','shiftDetailsPage','dayDetailsPage'];
+const APP_TABS=['mainDashboard','todayDashboard','shifts','summary','payslip','companyComparePage','settings','shiftDetailsPage','dayDetailsPage'];
 const TAB_TO_HASH={
   mainDashboard:'#home',
   todayDashboard:'#today',
   shifts:'#shifts',
   summary:'#summary',
   payslip:'#payslip',
+  companyComparePage:'#compare',
   settings:'#settings'
 };
 const HASH_TO_TAB={
@@ -9300,6 +9454,7 @@ const HASH_TO_TAB={
   '#shifts':'shifts',
   '#summary':'summary',
   '#payslip':'payslip',
+  '#compare':'companyComparePage',
   '#settings':'settings'
 };
 let currentActiveTab='mainDashboard';
@@ -9415,7 +9570,8 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
   currentRouteKey=nextRouteKey;
 
   document.querySelectorAll('.tab').forEach(btn=>{
-    btn.classList.toggle('active',btn.dataset.tab===tabId);
+    const isActive=btn.dataset.tab===tabId || (tabId==='companyComparePage' && btn.dataset.tab==='summary');
+    btn.classList.toggle('active',isActive);
   });
   APP_TABS.forEach(id=>$(id)?.classList.add('hidden'));
   $(tabId)?.classList.remove('hidden');
@@ -9425,6 +9581,7 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
   if(tabId==='shifts') renderShifts();
   if(tabId==='summary') renderSummary();
   if(tabId==='payslip') renderPayslipComparison();
+  if(tabId==='companyComparePage' && typeof window.refreshCompanyCompareIfLoaded==='function') window.refreshCompanyCompareIfLoaded();
   if(typeof updateBulkDeleteBar==='function') updateBulkDeleteBar();
 
   if(remember){
@@ -9444,6 +9601,9 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
     window.scrollTo({top:0,behavior:'instant'});
   }
 }
+window.showAppTab=showAppTab;
+window.getAllShifts=()=>shifts;
+window.calcShift=calcShift;
 
 function applyRouteObject(route,{historyMode='pop'}={}){
   if(!route || !APP_TABS.includes(route.tab)) return false;
@@ -9679,8 +9839,15 @@ $('activeTripNotifEnabled')?.addEventListener('change',()=>{
   saveSettings();
   syncActiveTripNotification();
 });
+$('preTripNotifEnabled')?.addEventListener('change',()=>{
+  saveSettings();
+  checkPreTripNotification();
+});
 setTimeout(openDeepLinkFromUrl,0);
-setTimeout(syncActiveTripNotification,250);
+setTimeout(()=>{
+  syncActiveTripNotification({alertOnNew:false,forceSilent:true});
+  checkPreTripNotification();
+},250);
 
 initBiometricLock();
 
