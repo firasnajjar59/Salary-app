@@ -33,10 +33,9 @@
   let currentValidation = null;
   let currentComparison = null;
   let activeSourceTab = 'pdf'; // 'pdf' | 'ai'
-  let activeStatusFilter = 'diffs'; // 'all' | 'diffs' | 'company_short' | 'missing_company' | 'company_over' | 'extra_company' | 'match' | 'pending'
+  let activeStatusTab = 'diffs'; // 'diffs' | 'company_short' | 'match' | 'all'
+  let activeMetricFilter = 'all'; // 'all' | 'missing' | 'extra' | 'times' | 'total' | 'regular' | 'ot125' | 'ot150' | 'sat225' | 'night25' | 'leave' | 'pending'
   let activeDirectionFilter = 'any'; // 'any' | 'short' | 'over'
-  let activeMetricFilters = new Set(); // subset of FILTER_METRIC_CHIPS keys
-  let activeSearchText = '';
   let selectedDates = new Set();
 
   function esc(str){
@@ -1214,60 +1213,43 @@
 
   function getFilteredItems(comparison){
     if(!comparison || !Array.isArray(comparison.items)) return [];
-    const q = activeSearchText.trim().toLowerCase();
 
     return comparison.items.filter(item => {
-      // Status filter
-      if(activeStatusFilter === 'all'){
-        if(item.status === 'pending') return false;
-      }else if(activeStatusFilter === 'diffs'){
-        if(item.status === 'match' || item.status === 'pending') return false;
-      }else if(activeStatusFilter === 'company_short'){
-        if(!item.hasCompanyShort || item.status === 'pending') return false;
-      }else if(activeStatusFilter === 'missing_company'){
+      // Special metric option: trailing unreported days
+      if(activeMetricFilter === 'pending'){
+        return item.status === 'pending';
+      }
+
+      // Status tab filter (never mix pending trailing days unless explicitly chosen in metric select)
+      if(item.status === 'pending') return false;
+      if(activeStatusTab === 'diffs' && item.status === 'match') return false;
+      if(activeStatusTab === 'company_short' && !item.hasCompanyShort) return false;
+      if(activeStatusTab === 'match' && item.status !== 'match') return false;
+
+      // Metric dropdown filter
+      if(activeMetricFilter === 'missing'){
         if(item.status !== 'missing_company') return false;
-      }else if(activeStatusFilter === 'company_over'){
-        if(!item.hasCompanyOver || item.status === 'pending') return false;
-      }else if(activeStatusFilter === 'extra_company'){
+      }else if(activeMetricFilter === 'extra'){
         if(item.status !== 'extra_company') return false;
-      }else if(activeStatusFilter === 'match'){
-        if(item.status !== 'match') return false;
-      }else if(activeStatusFilter === 'pending'){
-        if(item.status !== 'pending') return false;
-      }
-
-      // Metric chips filter (if any selected, item must have diff in at least one selected metric)
-      if(activeMetricFilters.size > 0){
-        const matchedMetric = [...activeMetricFilters].some(mk => {
-          if(!item.metricDiffs.includes(mk)) return false;
-          if(activeDirectionFilter === 'any') return true;
-          if(mk === 'times' || mk === 'leave'){
-            return activeDirectionFilter === 'short' ? item.hasCompanyShort : item.hasCompanyOver;
+      }else if(activeMetricFilter !== 'all'){
+        if(!item.metricDiffs.includes(activeMetricFilter)) return false;
+        if(activeDirectionFilter !== 'any'){
+          if(activeMetricFilter === 'times' || activeMetricFilter === 'leave'){
+            if(activeDirectionFilter === 'short' && !item.hasCompanyShort) return false;
+            if(activeDirectionFilter === 'over' && !item.hasCompanyOver) return false;
+          }else{
+            const md = item.metricDeltas[activeMetricFilter];
+            if(!md) return false;
+            if(activeDirectionFilter === 'short' && md.state !== 'short') return false;
+            if(activeDirectionFilter === 'over' && md.state !== 'over') return false;
           }
-          const md = item.metricDeltas[mk];
-          if(!md) return false;
-          return activeDirectionFilter === 'short' ? md.state === 'short' : md.state === 'over';
-        });
-        if(!matchedMetric) return false;
-      }else if(activeDirectionFilter !== 'any'){
-        if(activeDirectionFilter === 'short' && !item.hasCompanyShort) return false;
-        if(activeDirectionFilter === 'over' && !item.hasCompanyOver) return false;
+        }
+        return true;
       }
 
-      // Search filter
-      if(q){
-        const hay = [
-          item.date,
-          fmtDateShort(item.date),
-          item.dayHe,
-          ...(item.app?.ddLabels || []),
-          item.app?.leaveLabel || '',
-          item.company?.activity || '',
-          item.company?.leaveLabel || '',
-          ...item.reasons
-        ].join(' ').toLowerCase();
-        if(!hay.includes(q)) return false;
-      }
+      // Direction dropdown filter when metric is 'all' / 'missing' / 'extra'
+      if(activeDirectionFilter === 'short' && !item.hasCompanyShort) return false;
+      if(activeDirectionFilter === 'over' && !item.hasCompanyOver) return false;
 
       return true;
     });
@@ -1277,39 +1259,44 @@
 
   function statusBadgeInfo(item){
     switch(item.status){
-      case 'missing_company': return { label: 'חסר דיווח בחברה', cls: 'danger' };
-      case 'extra_company':   return { label: 'דיווח עודף בחברה', cls: 'info' };
-      case 'company_short':
-        return item.hasCompanyOver
-          ? { label: 'חוסר / שינוי חלוקה', cls: 'danger' }
-          : { label: 'חברה בחוסר', cls: 'danger' };
-      case 'company_over':    return { label: 'חברה בעודף', cls: 'info' };
-      case 'time_diff':       return { label: 'שינוי שעות / סוג יום', cls: 'warn' };
-      case 'pending':         return { label: 'טרם דווח בחברה', cls: 'muted' };
-      case 'match':           return { label: 'תקין ותואם', cls: 'ok' };
+      case 'missing_company': return { label: 'חסר דיווח', cls: 'danger' };
+      case 'extra_company':   return { label: 'דווח רק בחברה', cls: 'info' };
+      case 'company_short':   return { label: 'חוסר בחברה', cls: 'danger' };
+      case 'company_over':    return { label: 'עודף בחברה', cls: 'info' };
+      case 'time_diff':       return { label: 'שינוי שעות', cls: 'warn' };
+      case 'pending':         return { label: 'טרם דווח', cls: 'muted' };
+      case 'match':           return { label: 'תקין', cls: 'ok' };
       default:                return { label: item.status, cls: 'muted' };
     }
   }
 
   function activeFilterDescription(){
-    const statusMap = {
-      all: 'כל ימי הדיווח (ללא טרם דווח)',
+    const tabMap = {
       diffs: 'פערים בלבד',
-      company_short: 'דיווח חברה בחוסר',
-      missing_company: 'חסר דיווח בחברה',
-      company_over: 'דיווח חברה בעודף',
-      extra_company: 'דיווח עודף בחברה',
-      match: 'ימים תקינים בלבד',
-      pending: 'ימים שטרם דווחו (סוף חודש)'
+      company_short: 'חוסר בחברה',
+      match: 'תקינים בלבד',
+      all: 'כל ימי הדיווח'
     };
-    const parts = [statusMap[activeStatusFilter] || 'הכול'];
-    if(activeMetricFilters.size > 0){
-      const names = FILTER_METRIC_CHIPS.filter(c => activeMetricFilters.has(c.key)).map(c => c.label);
-      parts.push(`שדות: ${names.join(', ')}`);
+    const metricMap = {
+      all: '',
+      missing: 'חסר דיווח (יום שלם)',
+      extra: 'דיווח חברה בלי רישום שלי',
+      times: 'שעות כניסה/יציאה',
+      total: 'סה"כ שעות',
+      regular: 'רגילות 100%',
+      ot125: 'ש"נ 125%',
+      ot150: 'ש"נ 150%',
+      sat225: 'שבת 225%',
+      night25: 'לילה 25%',
+      leave: 'מחלה/חופשה',
+      pending: 'טרם דווח (סוף חודש)'
+    };
+    const parts = [activeMetricFilter === 'pending' ? 'טרם דווח (סוף חודש)' : (tabMap[activeStatusTab] || 'הכול')];
+    if(activeMetricFilter !== 'all' && activeMetricFilter !== 'pending'){
+      parts.push(metricMap[activeMetricFilter] || activeMetricFilter);
     }
-    if(activeDirectionFilter === 'short') parts.push('כיוון: חוסר בחברה בלבד');
-    if(activeDirectionFilter === 'over') parts.push('כיוון: עודף בחברה בלבד');
-    if(activeSearchText.trim()) parts.push(`חיפוש: "${activeSearchText.trim()}"`);
+    if(activeDirectionFilter === 'short') parts.push('חוסר בחברה בלבד');
+    if(activeDirectionFilter === 'over') parts.push('עודף בחברה בלבד');
     return parts.join(' · ');
   }
 
@@ -1563,7 +1550,9 @@
     const val = validateCompanyReport(report);
     currentValidation = val;
 
-    const banner = el('ccValidationBanner');
+    const uploadCard = el('ccUploadCard');
+    const errBanner = el('ccErrorBanner');
+    const validBanner = el('ccValidationBanner');
     const resultsWrap = el('ccResultsSection');
 
     if(!val.valid){
@@ -1571,25 +1560,26 @@
       currentComparison = null;
       selectedDates.clear();
       saveReportToSession(null);
-      if(banner){
-        banner.className = 'cc-valid-banner error';
-        banner.innerHTML = `
-          <div class="cc-valid-head">❌ לא ניתן לחלץ נתונים תקינים מהקובץ</div>
+      uploadCard?.classList.remove('hidden');
+      resultsWrap?.classList.add('hidden');
+      if(errBanner){
+        errBanner.className = 'cc-valid-banner error';
+        errBanner.innerHTML = `
+          <div class="cc-valid-head">❌ לא ניתן לפענח את הקובץ</div>
           <ul class="cc-valid-list">${val.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>
           <div style="margin-top:8px">
             <button type="button" class="secondary" id="ccFallbackToAiBtn">🤖 עבור לייבוא דרך AI / JSON</button>
           </div>`;
         el('ccFallbackToAiBtn')?.addEventListener('click', () => switchSourceTab('ai'));
       }
-      resultsWrap?.classList.add('hidden');
       return false;
     }
 
+    errBanner?.classList.add('hidden');
     report.month = val.stats.month;
     currentReport = report;
     saveReportToSession(report);
 
-    // Sync active app month to the report's month if different
     if(autoSyncMonth && report.month && typeof window.setActiveAppMonth === 'function'){
       const curM = typeof window.getActiveAppMonth === 'function' ? window.getActiveAppMonth() : '';
       if(curM !== report.month){
@@ -1603,52 +1593,199 @@
     const calcFn = typeof calcShift === 'function' ? calcShift : window.calcShift;
     currentComparison = compareCompanyReportToApp(report, appShifts, calcFn);
 
-    // Default to 'diffs' if there are discrepancies, otherwise 'all'
-    activeStatusFilter = currentComparison.counts.diffs > 0 ? 'diffs' : 'all';
+    activeStatusTab = currentComparison.counts.diffs > 0 ? 'diffs' : 'all';
+    activeMetricFilter = 'all';
     activeDirectionFilter = 'any';
-    activeMetricFilters.clear();
-    activeSearchText = '';
     selectedDates.clear();
-    if(el('ccSearchInput')) el('ccSearchInput').value = '';
+    if(el('ccMetricSelect')) el('ccMetricSelect').value = 'all';
+    if(el('ccDirSelect')) el('ccDirSelect').value = 'any';
 
-    // Render GREEN validation banner!
-    if(banner){
+    // Render sleek 1-block GREEN validation banner with "החלף קובץ" button
+    if(validBanner){
       const st = val.stats;
-      const metaBits = [
-        `תקופה: <strong>${esc(monthLabelHe(st.month))}</strong>`,
-        report.employeeName ? `עובד: <strong>${esc(report.employeeName)}</strong>` : '',
-        `ימי עבודה בדוח: <strong>${st.workDays}</strong>`,
-        st.leaveDays ? `ימי מחלה/חופשה: <strong>${st.leaveDays}</strong>` : '',
-        st.lastReportedDate ? `דיווח חברה מעודכן עד: <strong>${esc(fmtDateShort(st.lastReportedDate))}</strong>` : '',
-        currentComparison.counts.pending > 0 ? `<strong>${currentComparison.counts.pending}</strong> משמרות בסוף החודש טרם דווחו (לא נספרות כחוסר)` : ''
+      const subParts = [
+        monthLabelHe(st.month),
+        report.employeeName || '',
+        st.lastReportedDate ? `מעודכן עד ${fmtDateShort(st.lastReportedDate)}` : '',
+        val.totalsVerified ? 'סיכומים אומתו ✓' : ''
       ].filter(Boolean);
-
-      const verifiedTag = val.totalsVerified
-        ? '<span class="cc-verified-pill">✓ סיכומי הטבלה אומתו בהצלחה</span>'
-        : '';
 
       const warnHtml = val.warnings.length
         ? `<div class="cc-valid-warns">${val.warnings.map(w => `<div>⚠️ ${esc(w)}</div>`).join('')}</div>`
         : '';
 
-      banner.className = 'cc-valid-banner ok';
-      banner.innerHTML = `
-        <div class="cc-valid-head">
-          <span>✅ הקובץ תקין ומוכן להשוואה</span>
-          ${verifiedTag}
+      validBanner.className = 'cc-valid-banner ok';
+      validBanner.innerHTML = `
+        <div class="cc-valid-row">
+          <div class="cc-valid-info">
+            <div class="cc-valid-head">✅ הקובץ תקין</div>
+            <div class="cc-valid-meta">${esc(subParts.join(' · '))}</div>
+          </div>
+          <button type="button" class="cc-change-file-btn" id="ccResetReportBtn">החלף קובץ</button>
         </div>
-        <div class="cc-valid-meta">${metaBits.join(' · ')}</div>
         ${warnHtml}`;
+      el('ccResetReportBtn')?.addEventListener('click', resetLoadedReport);
     }
 
-    // Collapse upload card slightly or keep toggleable; show comparison results immediately!
-    const uploadDetails = el('ccUploadAccordion');
-    if(uploadDetails) uploadDetails.open = false;
-
+    uploadCard?.classList.add('hidden');
     resultsWrap?.classList.remove('hidden');
     renderComparisonUi();
     if(typeof window.hapticFeedback === 'function') window.hapticFeedback('success');
     return true;
+  }
+
+  function resetLoadedReport(){
+    currentReport = null;
+    currentValidation = null;
+    currentComparison = null;
+    selectedDates.clear();
+    saveReportToSession(null);
+    el('ccResultsSection')?.classList.add('hidden');
+    el('ccUploadCard')?.classList.remove('hidden');
+    el('ccErrorBanner')?.classList.add('hidden');
+    el('ccFloatingBar')?.classList.add('hidden');
+  }
+
+  function updateSelectionUi(filteredList){
+    const filtered = filteredList || getFilteredItems(currentComparison);
+    const fSet = new Set(filtered.map(x => x.date));
+    const visibleSelectedCount = [...selectedDates].filter(d => fSet.has(d)).length;
+
+    const listCountEl = el('ccListCount');
+    if(listCountEl){
+      listCountEl.textContent = `מוצגות ${filtered.length} משמרות`;
+    }
+    const expBtn = el('ccExportPdfBtn');
+    if(expBtn){
+      expBtn.disabled = filtered.length === 0;
+      expBtn.textContent = visibleSelectedCount > 0 ? `📄 PDF (${visibleSelectedCount})` : `📄 ייצוא PDF`;
+    }
+    const selAllBtn = el('ccSelectAllFilteredBtn');
+    if(selAllBtn){
+      const allSel = filtered.length > 0 && visibleSelectedCount === filtered.length;
+      selAllBtn.textContent = allSel ? '☐ בטל סימון' : '☑ סמן הכול';
+      selAllBtn.disabled = filtered.length === 0;
+    }
+
+    const floatBar = el('ccFloatingBar');
+    if(floatBar){
+      floatBar.classList.toggle('hidden', visibleSelectedCount === 0);
+      if(el('ccSelectedCount')) el('ccSelectedCount').textContent = String(visibleSelectedCount);
+      if(el('ccExportSelectedBtn')){
+        el('ccExportSelectedBtn').textContent = `📄 ייצא ${visibleSelectedCount} ל־PDF`;
+      }
+    }
+  }
+
+  function renderDayCard(it){
+    const badge = statusBadgeInfo(it);
+    const checked = selectedDates.has(it.date);
+    const ddLabel = (it.app?.ddLabels || []).join(', ');
+    const shortDate = fmtDateShort(it.date).slice(0, 5); // DD/MM
+
+    // Format compact start-end strings (wrapped in LTR bdi for clock ranges)
+    const fmtRangeHtml = (s, e, s2, e2) => {
+      const p1 = `<bdi dir="ltr">${esc(displayClock(s))}–${esc(displayClock(e))}</bdi>`;
+      return s2 ? `${p1} / <bdi dir="ltr">${esc(displayClock(s2))}–${esc(displayClock(e2))}</bdi>` : p1;
+    };
+    const appTimeHtml = it.app
+      ? (it.app.leaveType
+          ? esc(it.app.leaveLabel)
+          : fmtRangeHtml(it.app.start, it.app.end, it.app.start2, it.app.end2))
+      : '—';
+    const compTimeHtml = (it.compReported && it.company)
+      ? (it.company.leaveType && !(it.company.total > 0)
+          ? esc(it.company.leaveLabel)
+          : fmtRangeHtml(it.company.start, it.company.end, it.company.start2, it.company.end2))
+      : (it.status === 'pending' ? 'טרם הוזן' : (it.company?.unexcused ? 'העדרות ללא סיבה' : 'חסר דיווח'));
+
+    let bodyHtml = '';
+
+    if(it.status === 'pending'){
+      bodyHtml = `<div class="cc-card-line muted">
+        <span>שלי: <strong>${appTimeHtml}</strong>${it.app?.total ? ` (${fmtDec(it.app.total)} שע׳)` : ''}</span>
+        <span>טרם דווח בחברה</span>
+      </div>`;
+    }else if(it.status === 'match'){
+      const hrs = it.app?.total || it.company?.total || 0;
+      bodyHtml = `<div class="cc-card-line ok">
+        <span>${appTimeHtml}</span>
+        <span>${hrs > 0 ? `${fmtDec(hrs)} שע׳` : ''} ✓ תואם</span>
+      </div>`;
+    }else if(it.status === 'missing_company'){
+      bodyHtml = `<div class="cc-card-callout danger">
+        <div><strong>שלי:</strong> ${appTimeHtml}${it.app?.total ? ` (${fmtDec(it.app.total)} שע׳)` : ''}</div>
+        <div><strong>חברה:</strong> ${compTimeHtml}</div>
+      </div>`;
+    }else if(it.status === 'extra_company'){
+      bodyHtml = `<div class="cc-card-callout info">
+        <div><strong>חברה:</strong> ${compTimeHtml}${it.company?.total ? ` (${fmtDec(it.company.total)} שע׳)` : ''}</div>
+        <div><strong>שלי:</strong> אין משמרת רשומה באפליקציה</div>
+      </div>`;
+    }else{
+      // Both exist with at least one diff — show clean 1-line times + compact table of ONLY differing rows!
+      const timeDiffCls = it.metricDiffs.includes('times') ? ' diff' : '';
+      const timesRow = `<div class="cc-card-times${timeDiffCls}">
+        <div><span class="cc-tl">שלי</span> <strong>${appTimeHtml}</strong></div>
+        <div><span class="cc-tl">חברה</span> <strong>${compTimeHtml}</strong></div>
+      </div>`;
+
+      const diffRows = [];
+      const okRows = [];
+
+      if(it.metricDiffs.includes('leave')){
+        diffRows.push(`<tr>
+          <td>סוג יום</td>
+          <td>${esc(it.app?.leaveLabel || 'עבודה')}</td>
+          <td>${esc(it.company?.leaveLabel || 'עבודה')}</td>
+          <td class="cc-td-delta warn">שונה</td>
+        </tr>`);
+      }
+
+      METRIC_DEFS.forEach(m => {
+        const md = it.metricDeltas[m.key];
+        if(!md || (md.app === 0 && md.company === 0)) return;
+        const rowHtml = `<tr>
+          <td>${esc(m.short)}</td>
+          <td>${fmtDec(md.app)}</td>
+          <td>${fmtDec(md.company)}</td>
+          <td class="cc-td-delta ${md.state}">${md.state === 'ok' ? '✓' : fmtDelta(md.delta)}</td>
+        </tr>`;
+        if(md.state === 'short' || md.state === 'over') diffRows.push(rowHtml);
+        else okRows.push(rowHtml);
+      });
+
+      const diffTable = diffRows.length
+        ? `<table class="cc-mini-table">
+            <thead><tr><th>רכיב</th><th>שלי</th><th>חברה</th><th>פער</th></tr></thead>
+            <tbody>${diffRows.join('')}</tbody>
+          </table>`
+        : '';
+
+      const moreDetails = okRows.length
+        ? `<details class="cc-more-hours">
+            <summary>שעות תואמות נוספות (${okRows.length})</summary>
+            <table class="cc-mini-table compact">
+              <tbody>${okRows.join('')}</tbody>
+            </table>
+          </details>`
+        : '';
+
+      bodyHtml = timesRow + diffTable + moreDetails;
+    }
+
+    return `<article class="cc-row-card status-${it.status} ${checked ? 'selected' : ''}" data-cc-card-date="${esc(it.date)}">
+      <div class="cc-row-head">
+        <label class="cc-check-wrap">
+          <input type="checkbox" class="cc-row-check" data-cc-check="${esc(it.date)}" ${checked ? 'checked' : ''}>
+          <span class="cc-date-title">${esc(shortDate)}</span>
+          <span class="cc-day-sub">יום ${esc(it.dayHe)}</span>
+          ${ddLabel ? `<span class="cc-dd-tag">${esc(ddLabel)}</span>` : ''}
+        </label>
+        <span class="cc-badge ${badge.cls}">${esc(badge.label)}</span>
+      </div>
+      ${bodyHtml}
+    </article>`;
   }
 
   function renderComparisonUi(){
@@ -1657,127 +1794,97 @@
     const t = comp.totals;
     const c = comp.counts;
 
-    // 1. Totals summary card
+    // 1. Clean 3-number KPI strip (clickable quick filters)
+    const kpiEl = el('ccKpiStrip');
+    if(kpiEl){
+      kpiEl.innerHTML = `
+        <button type="button" class="cc-kpi ${c.diffs ? 'danger' : 'ok'}" data-kpi-tab="diffs">
+          <strong>${c.diffs}</strong>
+          <span>ימים עם פער</span>
+        </button>
+        <button type="button" class="cc-kpi ${c.companyShort ? 'warn' : 'ok'}" data-kpi-tab="company_short">
+          <strong>${c.companyShort}</strong>
+          <span>חוסר בחברה</span>
+        </button>
+        <button type="button" class="cc-kpi ok" data-kpi-tab="match">
+          <strong>${c.match}</strong>
+          <span>תקינים</span>
+        </button>`;
+      kpiEl.querySelectorAll('[data-kpi-tab]').forEach(b => {
+        b.addEventListener('click', () => {
+          activeStatusTab = b.dataset.kpiTab;
+          if(activeMetricFilter === 'pending') activeMetricFilter = 'all';
+          if(el('ccMetricSelect')) el('ccMetricSelect').value = activeMetricFilter;
+          renderComparisonUi();
+        });
+      });
+    }
+
+    // Subtle pending note if trailing days exist
+    const pendingEl = el('ccPendingNote');
+    if(pendingEl){
+      if(c.pending > 0){
+        pendingEl.classList.remove('hidden');
+        pendingEl.innerHTML = `ℹ️ ${c.pending} ימי סוף חודש (אחרי ${esc(fmtDateShort(comp.lastReportedDate))}) טרם דווחו בחברה — לא נספרים כחוסר.`;
+      }else{
+        pendingEl.classList.add('hidden');
+      }
+    }
+
+    // 2. Clean 4-column monthly totals table inside collapsible accordion
     const summaryEl = el('ccTotalsSummary');
     if(summaryEl){
-      const pendingBanner = c.pending > 0
-        ? `<div class="cc-pending-note">ℹ️ <strong>${c.pending} משמרות</strong> מתאריך שאחרי ${esc(fmtDateShort(comp.lastReportedDate))} מסומנות כ״טרם דווח בחברה״ ואינן נספרות כחוסר בסיכום.</div>`
-        : '';
-      const tiles = METRIC_DEFS.map(m => {
-        const av = t.app[m.key];
-        const cv = t.company[m.key];
-        const d = t.delta[m.key];
-        const stateCls = d < -HOUR_TOLERANCE ? 'short' : (d > HOUR_TOLERANCE ? 'over' : 'ok');
-        return `<div class="cc-total-tile ${stateCls}">
-          <div class="cc-total-lbl">${esc(m.label)}</div>
-          <div class="cc-total-pair">
-            <span>רישום <strong>${fmtDec(av)}</strong></span>
-            <span>חברה <strong>${fmtDec(cv)}</strong></span>
-          </div>
-          <div class="cc-total-delta">${Math.abs(d) <= HOUR_TOLERANCE ? '✓ תואם' : `${fmtDelta(d)} שע׳ (${fmtHmFromHours(d)})`}</div>
-        </div>`;
+      const rows = METRIC_DEFS.map(m => {
+        const av = t.app[m.key], cv = t.company[m.key], d = t.delta[m.key];
+        const cls = d < -HOUR_TOLERANCE ? 'short' : (d > HOUR_TOLERANCE ? 'over' : 'ok');
+        return `<tr>
+          <td><strong>${esc(m.label)}</strong></td>
+          <td>${fmtDec(av)}</td>
+          <td>${fmtDec(cv)}</td>
+          <td class="cc-td-delta ${cls}">${Math.abs(d) <= HOUR_TOLERANCE ? '✓' : fmtDelta(d)}</td>
+        </tr>`;
       }).join('');
-
       summaryEl.innerHTML = `
-        <div class="cc-overview-pills">
-          <span class="cc-ov-pill">${c.totalCompared} ימים הושוו</span>
-          <span class="cc-ov-pill ok">✓ ${c.match} תקינים</span>
-          <span class="cc-ov-pill ${c.diffs ? 'danger' : 'ok'}">${c.diffs} פערים</span>
-          ${c.companyShort ? `<span class="cc-ov-pill danger">חברה בחוסר: ${c.companyShort}</span>` : ''}
-          ${c.missingCompany ? `<span class="cc-ov-pill danger">חסר דיווח: ${c.missingCompany}</span>` : ''}
-          ${c.companyOver ? `<span class="cc-ov-pill info">חברה בעודף: ${c.companyOver}</span>` : ''}
-          ${c.pending ? `<span class="cc-ov-pill muted">טרם דווח: ${c.pending}</span>` : ''}
-        </div>
-        ${pendingBanner}
-        <div class="cc-totals-grid">${tiles}</div>`;
+        <table class="cc-mini-table monthly">
+          <thead><tr><th>סוג שעות</th><th>שלי</th><th>חברה</th><th>פער</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
     }
 
-    // 2. Status filter chips
-    const statusChipsEl = el('ccStatusChips');
-    if(statusChipsEl){
-      const statusDefs = [
-        { key: 'diffs',           label: 'פערים בלבד',       count: c.diffs },
-        { key: 'company_short',   label: 'חברה בחוסר',       count: c.companyShort },
-        { key: 'missing_company', label: 'חסר דיווח',        count: c.missingCompany },
-        { key: 'company_over',    label: 'חברה בעודף',       count: c.companyOver },
-        { key: 'extra_company',   label: 'דיווח עודף בלבד',  count: c.extraCompany },
-        { key: 'match',           label: 'תקין',             count: c.match },
-        { key: 'all',             label: 'הכול',             count: c.totalCompared },
-        { key: 'pending',         label: 'טרם דווח (סוף חודש)', count: c.pending }
+    // 3. Clean 4-tab segmented bar
+    const tabsEl = el('ccStatusTabs');
+    if(tabsEl){
+      const tabs = [
+        { key: 'diffs',         label: 'פערים',  count: c.diffs },
+        { key: 'company_short', label: 'חוסר',   count: c.companyShort },
+        { key: 'match',         label: 'תקין',   count: c.match },
+        { key: 'all',           label: 'הכול',   count: c.totalCompared }
       ];
-      statusChipsEl.innerHTML = statusDefs.map(sd => `
-        <button type="button" class="cc-chip ${activeStatusFilter === sd.key ? 'active' : ''}" data-cc-status="${sd.key}">
-          <span>${esc(sd.label)}</span>
-          <span class="cc-chip-count">${sd.count}</span>
+      tabsEl.innerHTML = tabs.map(tb => `
+        <button type="button" class="cc-seg-btn ${activeStatusTab === tb.key && activeMetricFilter !== 'pending' ? 'active' : ''}" data-cc-tab="${tb.key}">
+          ${esc(tb.label)} <span>(${tb.count})</span>
         </button>`).join('');
-      statusChipsEl.querySelectorAll('[data-cc-status]').forEach(btn => {
+      tabsEl.querySelectorAll('[data-cc-tab]').forEach(btn => {
         btn.addEventListener('click', () => {
-          activeStatusFilter = btn.dataset.ccStatus;
+          activeStatusTab = btn.dataset.ccTab;
+          if(activeMetricFilter === 'pending'){
+            activeMetricFilter = 'all';
+            if(el('ccMetricSelect')) el('ccMetricSelect').value = 'all';
+          }
           if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
           renderComparisonUi();
         });
       });
     }
 
-    // 3. Metric filter chips (broad filtering across EVERY field)
-    const metricChipsEl = el('ccMetricChips');
-    if(metricChipsEl){
-      metricChipsEl.innerHTML = FILTER_METRIC_CHIPS.map(mc => {
-        const cnt = comp.items.filter(it => it.status !== 'pending' && it.metricDiffs.includes(mc.key)).length;
-        const on = activeMetricFilters.has(mc.key);
-        return `<button type="button" class="cc-chip metric ${on ? 'active' : ''}" data-cc-metric="${mc.key}">
-          <span>${esc(mc.label)}</span>
-          <span class="cc-chip-count">${cnt}</span>
-        </button>`;
-      }).join('');
-      metricChipsEl.querySelectorAll('[data-cc-metric]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const mk = btn.dataset.ccMetric;
-          if(activeMetricFilters.has(mk)) activeMetricFilters.delete(mk);
-          else activeMetricFilters.add(mk);
-          if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
-          renderComparisonUi();
-        });
-      });
-    }
+    if(el('ccMetricSelect')) el('ccMetricSelect').value = activeMetricFilter;
+    if(el('ccDirSelect')) el('ccDirSelect').value = activeDirectionFilter;
 
-    // Direction pills
-    document.querySelectorAll('[data-cc-dir]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.ccDir === activeDirectionFilter);
-    });
-
-    // Clear filters button
-    const clearFiltersBtn = el('ccClearFiltersBtn');
-    if(clearFiltersBtn){
-      const hasExtra = activeMetricFilters.size > 0 || activeDirectionFilter !== 'any' || activeSearchText.trim() !== '';
-      clearFiltersBtn.classList.toggle('hidden', !hasExtra);
-    }
-
-    // 4. Filtered rows & selection bar
+    // 4. Filter rows & update toolbar + floating selection bar
     const filtered = getFilteredItems(comp);
-    const filteredSet = new Set(filtered.map(it => it.date));
-    const visibleSelectedCount = [...selectedDates].filter(d => filteredSet.has(d)).length;
+    updateSelectionUi(filtered);
 
-    const selBar = el('ccSelectionBar');
-    if(selBar){
-      const countEl = el('ccSelectedCount');
-      if(countEl){
-        countEl.textContent = visibleSelectedCount > 0
-          ? `נבחרו ${visibleSelectedCount} מתוך ${filtered.length} משמרות מסוננות`
-          : `מוצגות ${filtered.length} משמרות`;
-      }
-      const expBtn = el('ccExportPdfBtn');
-      if(expBtn){
-        expBtn.textContent = visibleSelectedCount > 0
-          ? `📄 ייצא נבחרות ל-PDF (${visibleSelectedCount})`
-          : `📄 ייצא מסוננות ל-PDF (${filtered.length})`;
-        expBtn.disabled = filtered.length === 0;
-      }
-      const clearSelBtn = el('ccUnselectAllBtn');
-      if(clearSelBtn) clearSelBtn.disabled = visibleSelectedCount === 0;
-    }
-
-    // 5. Render day comparison cards
+    // 5. Render clean day cards
     const listEl = el('ccRowsList');
     if(!listEl) return;
 
@@ -1788,70 +1895,7 @@
       return;
     }
 
-    listEl.innerHTML = filtered.map(it => {
-      const badge = statusBadgeInfo(it);
-      const checked = selectedDates.has(it.date);
-      const ddLabel = (it.app?.ddLabels || []).join(', ');
-
-      const appTimeText = it.app
-        ? (it.app.leaveType
-            ? esc(it.app.leaveLabel)
-            : `${esc(displayClock(it.app.start))}–${esc(displayClock(it.app.end))}${it.app.start2 ? ` / ${esc(displayClock(it.app.start2))}–${esc(displayClock(it.app.end2))}` : ''}`)
-        : '<span class="muted">אין רישום</span>';
-
-      const compTimeText = it.compReported && it.company
-        ? (it.company.leaveType && !(it.company.total > 0)
-            ? esc(it.company.leaveLabel)
-            : `${esc(displayClock(it.company.start))}–${esc(displayClock(it.company.end))}${it.company.start2 ? ` / ${esc(displayClock(it.company.start2))}–${esc(displayClock(it.company.end2))}` : ''}`)
-        : (it.status === 'pending'
-            ? '<span class="muted">טרם הוזן בדוח</span>'
-            : (it.company?.unexcused ? '<span class="cc-neg">העדרות ללא סיבה</span>' : '<span class="cc-neg">אין דיווח</span>'));
-
-      const metricCells = METRIC_DEFS.map(m => {
-        const md = it.metricDeltas[m.key] || { app: 0, company: 0, delta: 0, state: 'ok' };
-        if(md.app === 0 && md.company === 0) return '';
-        const diffCls = md.state === 'short' ? 'short' : (md.state === 'over' ? 'over' : (md.state === 'pending' ? 'pending' : 'ok'));
-        return `<div class="cc-metric-box ${diffCls}">
-          <div class="cc-metric-name">${esc(m.short)}</div>
-          <div class="cc-metric-nums">
-            <span>ר: <b>${fmtDec(md.app)}</b></span>
-            <span>ח: <b>${fmtDec(md.company)}</b></span>
-          </div>
-          ${md.state === 'short' || md.state === 'over'
-            ? `<div class="cc-metric-delta">${fmtDelta(md.delta)}</div>`
-            : ''}
-        </div>`;
-      }).filter(Boolean).join('');
-
-      const reasonsHtml = it.reasons.length
-        ? `<div class="cc-reasons">${it.reasons.map(r => `<div class="cc-reason-item">• ${esc(r)}</div>`).join('')}</div>`
-        : '';
-
-      return `<article class="cc-row-card status-${it.status} ${checked ? 'selected' : ''}" data-cc-card-date="${esc(it.date)}">
-        <div class="cc-row-head">
-          <label class="cc-check-wrap">
-            <input type="checkbox" class="cc-row-check" data-cc-check="${esc(it.date)}" ${checked ? 'checked' : ''}>
-            <span class="cc-date-title">${esc(fmtDateShort(it.date))}</span>
-            <span class="cc-day-sub">יום ${esc(it.dayHe)}${ddLabel ? ' · ' + esc(ddLabel) : ''}</span>
-          </label>
-          <span class="cc-badge ${badge.cls}">${esc(badge.label)}</span>
-        </div>
-
-        <div class="cc-times-strip">
-          <div class="cc-time-col">
-            <span class="cc-time-lbl">רישום שלי</span>
-            <strong class="cc-time-val">${appTimeText}</strong>
-          </div>
-          <div class="cc-time-col">
-            <span class="cc-time-lbl">דיווח חברה</span>
-            <strong class="cc-time-val">${compTimeText}</strong>
-          </div>
-        </div>
-
-        ${metricCells ? `<div class="cc-metrics-grid">${metricCells}</div>` : ''}
-        ${reasonsHtml}
-      </article>`;
-    }).join('');
+    listEl.innerHTML = filtered.map(renderDayCard).join('');
 
     listEl.querySelectorAll('.cc-row-check').forEach(chk => {
       chk.addEventListener('change', () => {
@@ -1860,21 +1904,7 @@
         else selectedDates.delete(dt);
         chk.closest('.cc-row-card')?.classList.toggle('selected', chk.checked);
         if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
-        // Update selection bar counts without re-rendering whole list
-        const filteredNow = getFilteredItems(comp);
-        const fSet = new Set(filteredNow.map(x => x.date));
-        const cnt = [...selectedDates].filter(d => fSet.has(d)).length;
-        if(el('ccSelectedCount')){
-          el('ccSelectedCount').textContent = cnt > 0
-            ? `נבחרו ${cnt} מתוך ${filteredNow.length} משמרות מסוננות`
-            : `מוצגות ${filteredNow.length} משמרות`;
-        }
-        if(el('ccExportPdfBtn')){
-          el('ccExportPdfBtn').textContent = cnt > 0
-            ? `📄 ייצא נבחרות ל-PDF (${cnt})`
-            : `📄 ייצא מסוננות ל-PDF (${filteredNow.length})`;
-        }
-        if(el('ccUnselectAllBtn')) el('ccUnselectAllBtn').disabled = cnt === 0;
+        updateSelectionUi();
       });
     });
   }
@@ -1886,7 +1916,7 @@
     const isPdf = name.endsWith('.pdf') || file.type === 'application/pdf';
     if(!isPdf){
       if(statusEl){
-        statusEl.textContent = 'קובץ שאינו PDF (כגון תמונה/צילום מסך) — עוברים לחילוץ דרך AI / JSON.';
+        statusEl.textContent = 'קובץ שאינו PDF (תמונה/צילום מסך) — עוברים לחילוץ דרך AI / JSON.';
         statusEl.style.color = 'var(--warn)';
       }
       switchSourceTab('ai');
@@ -1894,22 +1924,20 @@
     }
 
     if(statusEl){
-      statusEl.textContent = `קורא ומפענח את "${file.name}"...`;
+      statusEl.textContent = `מפענח את "${file.name}"...`;
       statusEl.style.color = 'var(--muted)';
     }
     try{
       const report = await extractPdfFile(file);
       const ok = applyLoadedReport(report, { autoSyncMonth: true });
       if(statusEl){
-        statusEl.textContent = ok
-          ? `חולץ בהצלחה: ${file.name}`
-          : 'הקובץ לא פוענח אוטומטית — ניתן להשתמש בלשונית AI / JSON.';
+        statusEl.textContent = ok ? '' : 'הקובץ לא פוענח אוטומטית — אפשר להשתמש בלשונית AI / JSON.';
         statusEl.style.color = ok ? 'var(--ok)' : 'var(--danger)';
       }
     }catch(err){
       console.warn('Company PDF extraction failed:', err);
       if(statusEl){
-        statusEl.textContent = `שגיאה בקריאת ה-PDF (${err?.message || err}). עוברים לייבוא דרך AI / JSON.`;
+        statusEl.textContent = `שגיאה בקריאת ה־PDF (${err?.message || err}). עוברים ל־AI / JSON.`;
         statusEl.style.color = 'var(--danger)';
       }
       switchSourceTab('ai');
@@ -1922,12 +1950,12 @@
       const report = parseCompanyReportJson(raw);
       const ok = applyLoadedReport(report, { autoSyncMonth: true });
       if(statusEl){
-        statusEl.textContent = ok ? 'ה-JSON אומת ונטען להשוואה.' : 'נמצאו שגיאות ב-JSON (ראה למעלה).';
+        statusEl.textContent = ok ? '' : 'נמצאו שגיאות ב־JSON.';
         statusEl.style.color = ok ? 'var(--ok)' : 'var(--danger)';
       }
     }catch(err){
       if(statusEl){
-        statusEl.textContent = `שגיאה בפענוח ה-JSON: ${err?.message || err}`;
+        statusEl.textContent = `שגיאה בפענוח ה־JSON: ${err?.message || err}`;
         statusEl.style.color = 'var(--danger)';
       }
     }
@@ -1939,7 +1967,7 @@
     const statusEl = el('ccPromptCopyStatus');
     const done = () => {
       if(statusEl){
-        statusEl.textContent = '✓ הפרומפט הועתק! שלח אותו יחד עם קובץ הדוח ל-ChatGPT / Gemini והדבק כאן את ה-JSON.';
+        statusEl.textContent = '✓ הפרומפט הועתק! שלח אותו עם הדוח ל־ChatGPT / Gemini והדבק כאן את ה־JSON.';
         statusEl.style.color = 'var(--ok)';
       }
       if(typeof window.hapticFeedback === 'function') window.hapticFeedback('success');
@@ -2004,7 +2032,6 @@
       fileInput.value = '';
     });
 
-    // Drag & drop support on dropzone
     const dz = el('ccDropzone');
     if(dz){
       dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
@@ -2032,37 +2059,31 @@
         handleJsonImportText(txt);
       }catch(err){
         if(el('ccJsonStatus')){
-          el('ccJsonStatus').textContent = 'שגיאה בקריאת קובץ ה-JSON.';
+          el('ccJsonStatus').textContent = 'שגיאה בקריאת קובץ ה־JSON.';
           el('ccJsonStatus').style.color = 'var(--danger)';
         }
       }
       jsonFileInput.value = '';
     });
 
-    document.querySelectorAll('[data-cc-dir]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeDirectionFilter = btn.dataset.ccDir || 'any';
-        if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
-        renderComparisonUi();
-      });
-    });
-
-    el('ccSearchInput')?.addEventListener('input', e => {
-      activeSearchText = e.target.value || '';
+    el('ccMetricSelect')?.addEventListener('change', e => {
+      activeMetricFilter = e.target.value || 'all';
+      if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
       renderComparisonUi();
     });
 
-    el('ccClearFiltersBtn')?.addEventListener('click', () => {
-      activeMetricFilters.clear();
-      activeDirectionFilter = 'any';
-      activeSearchText = '';
-      if(el('ccSearchInput')) el('ccSearchInput').value = '';
+    el('ccDirSelect')?.addEventListener('change', e => {
+      activeDirectionFilter = e.target.value || 'any';
+      if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
       renderComparisonUi();
     });
 
     el('ccSelectAllFilteredBtn')?.addEventListener('click', () => {
       if(!currentComparison) return;
-      getFilteredItems(currentComparison).forEach(it => selectedDates.add(it.date));
+      const filtered = getFilteredItems(currentComparison);
+      const allSel = filtered.length > 0 && filtered.every(it => selectedDates.has(it.date));
+      if(allSel) filtered.forEach(it => selectedDates.delete(it.date));
+      else filtered.forEach(it => selectedDates.add(it.date));
       if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tap');
       renderComparisonUi();
     });
@@ -2074,19 +2095,7 @@
     });
 
     el('ccExportPdfBtn')?.addEventListener('click', exportCompanyComparePdf);
-
-    el('ccResetReportBtn')?.addEventListener('click', () => {
-      currentReport = null;
-      currentValidation = null;
-      currentComparison = null;
-      selectedDates.clear();
-      saveReportToSession(null);
-      el('ccResultsSection')?.classList.add('hidden');
-      const banner = el('ccValidationBanner');
-      if(banner){ banner.className = 'cc-valid-banner hidden'; banner.innerHTML = ''; }
-      const up = el('ccUploadAccordion');
-      if(up) up.open = true;
-    });
+    el('ccExportSelectedBtn')?.addEventListener('click', exportCompanyComparePdf);
 
     // Restore from session if page was reloaded while on #compare
     const saved = loadReportFromSession();
@@ -2114,7 +2123,7 @@
     openCompanyComparePage,
     refreshComparisonIfLoaded,
     applyLoadedReport,
-    getState: () => ({ currentReport, currentValidation, currentComparison, activeStatusFilter, activeDirectionFilter, activeMetricFilters: [...activeMetricFilters], selectedDates: [...selectedDates] })
+    getState: () => ({ currentReport, currentValidation, currentComparison, activeStatusTab, activeMetricFilter, activeDirectionFilter, selectedDates: [...selectedDates] })
   };
 
   if(typeof window !== 'undefined'){

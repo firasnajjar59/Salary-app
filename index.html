@@ -433,107 +433,116 @@
       </button>
       <div class="shift-page-heading">
         <div class="shift-page-eyebrow">סיכום חודשי</div>
-        <h2 id="ccPageTitle">השוואת דיווח חברה לרישום</h2>
+        <h2 id="ccPageTitle">השוואת דיווח חברה</h2>
       </div>
     </div>
 
-    <div class="card">
-      <details id="ccUploadAccordion" class="cc-upload-acc" open>
-        <summary class="cc-upload-summary">
-          <span>📤 העלאת דוח נוכחות מהחברה (PDF / AI)</span>
-          <span class="shift-acc-chevron" aria-hidden="true"></span>
-        </summary>
-        <div class="cc-upload-body">
-          <div class="roster-tabs" role="tablist" style="margin-bottom:12px">
-            <button type="button" class="roster-tab active" id="ccTabPdf" role="tab">📄 העלאת PDF</button>
-            <button type="button" class="roster-tab" id="ccTabAi" role="tab">🤖 AI / JSON</button>
-          </div>
+    <div id="ccUploadCard" class="card">
+      <div class="roster-tabs" role="tablist" style="margin-bottom:12px">
+        <button type="button" class="roster-tab active" id="ccTabPdf" role="tab">📄 העלאת PDF</button>
+        <button type="button" class="roster-tab" id="ccTabAi" role="tab">🤖 AI / JSON</button>
+      </div>
 
-          <div id="ccPanePdf">
-            <div id="ccDropzone" class="cc-dropzone">
-              <div class="cc-drop-icon" aria-hidden="true">📄</div>
-              <div class="cc-drop-title">העלה קובץ PDF של דוח נוכחות מהחברה</div>
-              <div class="note" style="margin:4px 0 12px">תומך בחילוץ אוטומטי מגליון מורחב (Synerion). אם הקובץ סרוק, תמונה או פורמט אחר — תעבור אוטומטית לחילוץ בעזרת AI.</div>
-              <input id="ccPdfFileInput" type="file" accept=".pdf,application/pdf,image/*" class="hidden">
-              <button type="button" class="primary" id="ccPickPdfBtn">בחר קובץ דוח חברה</button>
-            </div>
-            <div id="ccPdfStatus" class="note" style="margin-top:8px"></div>
-          </div>
-
-          <div id="ccPaneAi" class="hidden">
-            <p class="note" style="margin:0 0 10px">שימושי לצילומי מסך, PDF סרוק או פורמט דוח חדש: העתק את הפרומפט, שלח אותו עם הדוח ל-ChatGPT / Gemini, והדבק כאן את ה-JSON או העלה את הקובץ שהתקבל.</p>
-            <button type="button" class="primary" id="ccCopyPromptBtn" style="width:100%">📋 העתק פרומפט ל-AI בלחיצה אחת</button>
-            <div id="ccPromptCopyStatus" class="note" style="margin-top:6px"></div>
-            <details class="roster-prompt-details" style="margin-top:8px">
-              <summary>צפייה בתוכן הפרומפט</summary>
-              <button type="button" class="secondary" id="ccCopyPromptInnerBtn" style="width:100%;margin-top:8px">📋 העתק את כל הפרומפט</button>
-              <pre id="ccAiPromptPreview" class="roster-prompt-pre"></pre>
-            </details>
-
-            <div style="margin-top:12px">
-              <label for="ccJsonInput">הדבק את ה-JSON שה-AI החזיר (או העלה קובץ JSON)</label>
-              <textarea id="ccJsonInput" rows="5" dir="ltr" placeholder='{"month":"2026-12","rows":[{"date":"2026-12-01","start":"07:05","end":"14:51","total":7.77,"regular":7.77}]}'></textarea>
-            </div>
-            <div class="roster-json-actions">
-              <button type="button" class="primary" id="ccParseJsonBtn">בדוק והשווה</button>
-              <input id="ccJsonFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
-              <button type="button" class="secondary" id="ccJsonFileBtn">העלה קובץ JSON</button>
-            </div>
-            <div id="ccJsonStatus" class="note" style="margin-top:8px"></div>
-          </div>
+      <div id="ccPanePdf">
+        <div id="ccDropzone" class="cc-dropzone">
+          <div class="cc-drop-icon" aria-hidden="true">📄</div>
+          <div class="cc-drop-title">העלה דוח נוכחות מהחברה (PDF)</div>
+          <div class="note" style="margin:4px 0 12px">חילוץ אוטומטי מדוח Synerion. אם הקובץ סרוק או תמונה — עוברים אוטומטית ל־AI.</div>
+          <input id="ccPdfFileInput" type="file" accept=".pdf,application/pdf,image/*" class="hidden">
+          <button type="button" class="primary" id="ccPickPdfBtn">בחר קובץ PDF</button>
         </div>
-      </details>
+        <div id="ccPdfStatus" class="note" style="margin-top:8px"></div>
+      </div>
 
-      <div id="ccValidationBanner" class="cc-valid-banner hidden" aria-live="polite"></div>
+      <div id="ccPaneAi" class="hidden">
+        <p class="note" style="margin:0 0 10px">העתק את הפרומפט, שלח עם הדוח ל־ChatGPT / Gemini, והדבק כאן את ה־JSON או העלה את הקובץ.</p>
+        <button type="button" class="primary" id="ccCopyPromptBtn" style="width:100%">📋 העתק פרומפט ל־AI</button>
+        <div id="ccPromptCopyStatus" class="note" style="margin-top:6px"></div>
+        <details class="roster-prompt-details" style="margin-top:8px">
+          <summary>צפייה בתוכן הפרומפט</summary>
+          <button type="button" class="secondary" id="ccCopyPromptInnerBtn" style="width:100%;margin-top:8px">📋 העתק את כל הפרומפט</button>
+          <pre id="ccAiPromptPreview" class="roster-prompt-pre"></pre>
+        </details>
+
+        <div style="margin-top:12px">
+          <label for="ccJsonInput">הדבק JSON מה־AI (או העלה קובץ)</label>
+          <textarea id="ccJsonInput" rows="4" dir="ltr" placeholder='{"month":"2026-12","rows":[{"date":"2026-12-01","start":"07:05","end":"14:51","total":7.77,"regular":7.77}]}'></textarea>
+        </div>
+        <div class="roster-json-actions">
+          <button type="button" class="primary" id="ccParseJsonBtn">בדוק והשווה</button>
+          <input id="ccJsonFileInput" type="file" accept=".json,application/json,text/plain" class="hidden">
+          <button type="button" class="secondary" id="ccJsonFileBtn">העלה JSON</button>
+        </div>
+        <div id="ccJsonStatus" class="note" style="margin-top:8px"></div>
+      </div>
+
+      <div id="ccErrorBanner" class="cc-valid-banner error hidden" aria-live="polite"></div>
     </div>
 
     <div id="ccResultsSection" class="hidden">
-      <div class="card">
-        <div class="shift-head" style="margin-bottom:10px">
-          <h3 style="margin:0">סיכום פערים חודשי</h3>
-          <button type="button" class="secondary" id="ccResetReportBtn" style="padding:6px 10px;font-size:12px">טען דוח חדש</button>
-        </div>
-        <div id="ccTotalsSummary"></div>
+      <div id="ccValidationBanner" class="cc-valid-banner ok" aria-live="polite"></div>
+
+      <div class="card cc-summary-card">
+        <div id="ccKpiStrip" class="cc-kpi-strip"></div>
+        <div id="ccPendingNote" class="cc-pending-note hidden"></div>
+        <details class="cc-totals-acc" id="ccTotalsAcc">
+          <summary>
+            <span>📊 סיכום שעות חודשי</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </summary>
+          <div id="ccTotalsSummary" class="cc-totals-table-wrap"></div>
+        </details>
       </div>
 
       <div class="card cc-filter-card">
-        <div class="shift-head" style="margin-bottom:8px">
-          <h3 style="margin:0">סינון מתקדם</h3>
-          <button type="button" id="ccClearFiltersBtn" class="report-filter-clear hidden">נקה סינון</button>
-        </div>
+        <div id="ccStatusTabs" class="cc-seg-tabs" role="tablist" aria-label="סינון סטטוס"></div>
 
-        <div class="cc-filter-group">
-          <div class="cc-filter-label">לפי סטטוס דיווח</div>
-          <div id="ccStatusChips" class="cc-chips-wrap"></div>
-        </div>
-
-        <div class="cc-filter-group">
-          <div class="cc-filter-label">לפי סוג שעות / שדה (ניתן לבחור כמה)</div>
-          <div id="ccMetricChips" class="cc-chips-wrap"></div>
-        </div>
-
-        <div class="cc-filter-row-bottom">
-          <div class="cc-dir-segment" role="group" aria-label="כיוון הפער">
-            <button type="button" class="cc-dir-btn active" data-cc-dir="any">כל הפערים</button>
-            <button type="button" class="cc-dir-btn" data-cc-dir="short">חוסר בחברה</button>
-            <button type="button" class="cc-dir-btn" data-cc-dir="over">עודף בחברה</button>
+        <div class="cc-select-row">
+          <div class="cc-select-col">
+            <label for="ccMetricSelect">סינון לפי נתון</label>
+            <select id="ccMetricSelect">
+              <option value="all">כל הנתונים</option>
+              <option value="missing">חסר דיווח (יום שלם)</option>
+              <option value="extra">דיווח חברה בלי רישום שלי</option>
+              <option value="times">שעות כניסה / יציאה</option>
+              <option value="total">סה"כ שעות</option>
+              <option value="regular">רגילות 100%</option>
+              <option value="ot125">שעות נוספות 125%</option>
+              <option value="ot150">שעות נוספות 150%</option>
+              <option value="sat225">שבת 225%</option>
+              <option value="night25">שעות לילה 25%</option>
+              <option value="leave">מחלה / חופשה</option>
+              <option value="pending">טרם דווח (סוף חודש)</option>
+            </select>
           </div>
-          <input id="ccSearchInput" type="search" placeholder="חפש לפי תאריך, DD, הערה..." aria-label="חיפוש במשמרות">
-        </div>
-      </div>
-
-      <div class="card cc-selection-card" id="ccSelectionBar">
-        <div class="cc-sel-top">
-          <span id="ccSelectedCount" class="cc-sel-count">מוצגות 0 משמרות</span>
-          <div class="cc-sel-btns">
-            <button type="button" class="secondary" id="ccSelectAllFilteredBtn">☑ סמן מסוננות</button>
-            <button type="button" class="secondary" id="ccUnselectAllBtn" disabled>בטל סימון</button>
+          <div class="cc-select-col">
+            <label for="ccDirSelect">כיוון הפער</label>
+            <select id="ccDirSelect">
+              <option value="any">הכול</option>
+              <option value="short">חוסר בחברה (−)</option>
+              <option value="over">עודף בחברה (+)</option>
+            </select>
           </div>
         </div>
-        <button type="button" class="primary" id="ccExportPdfBtn" style="width:100%;margin-top:8px">📄 ייצא מסוננות ל-PDF</button>
+
+        <div class="cc-list-toolbar">
+          <span id="ccListCount" class="cc-list-count">מוצגות 0 משמרות</span>
+          <div class="cc-toolbar-actions">
+            <button type="button" class="cc-mini-btn" id="ccSelectAllFilteredBtn">☑ סמן הכול</button>
+            <button type="button" class="cc-mini-btn primary" id="ccExportPdfBtn">📄 ייצוא PDF</button>
+          </div>
+        </div>
       </div>
 
       <div id="ccRowsList" class="cc-rows-list"></div>
+
+      <div id="ccFloatingBar" class="cc-floating-bar hidden" aria-live="polite">
+        <div class="cc-float-info"><strong id="ccSelectedCount">0</strong> נבחרו</div>
+        <div class="cc-float-actions">
+          <button type="button" class="secondary" id="ccUnselectAllBtn">בטל</button>
+          <button type="button" class="primary" id="ccExportSelectedBtn">📄 ייצא נבחרות ל־PDF</button>
+        </div>
+      </div>
     </div>
   </section>
 

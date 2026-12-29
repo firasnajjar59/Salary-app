@@ -9575,6 +9575,7 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
   });
   APP_TABS.forEach(id=>$(id)?.classList.add('hidden'));
   $(tabId)?.classList.remove('hidden');
+  document.body.classList.toggle('on-compare-page', tabId==='companyComparePage');
 
   updateGlobalMonthBarUi(tabId);
   if(tabId==='todayDashboard' || tabId==='mainDashboard') renderTodayDashboard();
