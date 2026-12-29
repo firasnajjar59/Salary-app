@@ -24,14 +24,14 @@ messaging.onBackgroundMessage((payload) => {
   self.registration.showNotification(title, {
     body,
     icon: "./icon-192.png",
-    badge: "./icon-192.png",
+    badge: "./badge-mono-96.png",
     data: { url: targetUrl },
     tag: data.tag || data.reminderId || undefined,
     renotify: false
   });
 });
 
-const CACHE_NAME = 'notebook-v2.3';
+const CACHE_NAME = 'notebook-v2.4';
 const SHARED_ROSTER_CACHE = 'salary-shared-roster-v1';
 const APP_FILES = [
   './',
@@ -42,9 +42,11 @@ const APP_FILES = [
   './privacy.html',
   './icon-192.png',
   './icon-512.png',
-  './css/app.css?v=114',
-  './js/app.js?v=114',
-  './js/roster-import.js?v=114',
+  './badge-mono-96.png',
+  './css/app.css?v=115',
+  './js/app.js?v=115',
+  './js/roster-import.js?v=115',
+  './js/company-compare.js?v=115',
   './js/push.js'
 ];
 
@@ -159,18 +161,110 @@ self.addEventListener('message', event => {
 });
 
 
+const finishedActiveTripIds = new Set();
+
+self.addEventListener('notificationclose', event => {
+  const data = event.notification?.data || {};
+  if (data.kind !== 'active-trip') return;
+  const shiftId = String(data.shiftId || '');
+  const tripId = String(data.tripId || '');
+  if (!tripId || finishedActiveTripIds.has(tripId)) return;
+
+  const appBase = self.registration?.scope || (self.location.origin + self.location.pathname.replace(/[^/]*$/, ""));
+  event.waitUntil((async () => {
+    const clientList = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true
+    });
+    const existing = clientList.find(c => c.url && c.url.startsWith(appBase)) || clientList[0];
+    if (existing) {
+      try {
+        existing.postMessage({
+          type: 'ACTIVE_TRIP_DISMISSED',
+          shiftId,
+          tripId
+        });
+      } catch (_) {}
+      return;
+    }
+    // No open window: re-pin silently up to 5 times while trip is active
+    const repostCount = Number(data.repostCount || 0);
+    if (repostCount >= 5) return;
+    const title = event.notification?.title || '🚆 סיבוב פעיל';
+    const body = event.notification?.body || 'הקש לסיום סיבוב או עריכה';
+    await self.registration.showNotification(title, {
+      body,
+      icon: './icon-192.png',
+      badge: './badge-mono-96.png',
+      tag: event.notification?.tag || 'salary-active-trip',
+      renotify: false,
+      silent: true,
+      requireInteraction: true,
+      data: {
+        ...data,
+        repostCount: repostCount + 1
+      },
+      actions: [
+        { action: 'finish-trip', title: '⏹ סיום סיבוב' },
+        { action: 'edit-trip', title: '✏️ עריכה' }
+      ]
+    });
+  })());
+});
+
 self.addEventListener('notificationclick', event => {
   const data = event.notification?.data || {};
   const action = String(event.action || '').trim();
   const appBase = self.registration?.scope || (self.location.origin + self.location.pathname.replace(/[^/]*$/, ""));
 
-  // Active-trip mini widget notification with Finish / Edit actions
-  if (data.kind === 'active-trip') {
-    if (action === 'finish-trip') {
-      event.notification.close();
-    }
+  // Pre-trip (10 minutes before planned trip) notification with Start Trip action
+  if (data.kind === 'pre-trip') {
+    event.notification.close();
     const shiftId = String(data.shiftId || '');
     const tripId = String(data.tripId || '');
+    const fallbackQuery = action === 'start-trip'
+      ? `./index.html?action=startTrip&shiftId=${encodeURIComponent(shiftId)}&tripId=${encodeURIComponent(tripId)}#today`
+      : './index.html#today';
+    const fallbackUrl = new URL(fallbackQuery, appBase).href;
+
+    event.waitUntil((async () => {
+      const clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true
+      });
+      const existing = clientList.find(c => c.url && c.url.startsWith(appBase)) || clientList[0];
+      if (existing) {
+        try {
+          existing.postMessage({
+            type: 'ACTIVE_TRIP_ACTION',
+            action: action || 'open',
+            shiftId,
+            tripId
+          });
+        } catch (_) {}
+        if (action !== 'start-trip' && 'focus' in existing) {
+          try { await existing.focus(); } catch (_) {}
+        }
+        return;
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(fallbackUrl);
+      }
+    })());
+    return;
+  }
+
+  // Active-trip mini widget notification with Finish / Edit actions
+  if (data.kind === 'active-trip') {
+    const shiftId = String(data.shiftId || '');
+    const tripId = String(data.tripId || '');
+    if (action === 'finish-trip') {
+      if (tripId) {
+        finishedActiveTripIds.add(tripId);
+        setTimeout(() => finishedActiveTripIds.delete(tripId), 60000);
+      }
+      event.notification.close();
+    }
     const fallbackQuery = action === 'finish-trip'
       ? `./index.html?action=finishTrip&shiftId=${encodeURIComponent(shiftId)}&tripId=${encodeURIComponent(tripId)}#today`
       : (action === 'edit-trip'

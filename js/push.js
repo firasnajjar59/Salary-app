@@ -454,7 +454,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
             await reg.showNotification(title, {
               body,
               icon:"./icon-192.png",
-              badge:"./icon-192.png",
+              badge:"./badge-mono-96.png",
               data:{url:payload?.data?.url || payload?.data?.deepLink || ""}
             });
           }
