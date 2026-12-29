@@ -72,6 +72,52 @@
     }
   }
 
+  async function getAppVersion(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.getAppVersion !== 'function') return null;
+    try{
+      return await plugin.getAppVersion();
+    }catch(_){
+      return null;
+    }
+  }
+
+  async function checkForUpdate(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.checkForUpdate !== 'function') return null;
+    try{
+      return await plugin.checkForUpdate({});
+    }catch(err){
+      return { hasUpdate: false, error: String(err?.message || err || 'check_failed') };
+    }
+  }
+
+  async function downloadAndInstallApk(url){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.downloadAndInstallApk !== 'function') return { started: false, error: 'unavailable' };
+    try{
+      return await plugin.downloadAndInstallApk(url ? { url } : {});
+    }catch(err){
+      return { started: false, error: String(err?.message || err || 'download_failed') };
+    }
+  }
+
+  async function saveAndShareFile(filename, content, mimeType = 'application/json', opts = {}){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.saveAndShareFile !== 'function') return null;
+    try{
+      return await plugin.saveAndShareFile({
+        filename: String(filename || 'export.json'),
+        content: String(content || ''),
+        mimeType: String(mimeType || 'application/octet-stream'),
+        share: opts.share !== false,
+        saveToDownloads: opts.saveToDownloads !== false
+      });
+    }catch(err){
+      return { ok: false, error: String(err?.message || err || 'save_failed') };
+    }
+  }
+
   function ltrRange(a, b){
     if(!a && !b) return '';
     return `\u2066${a || ''}–${b || ''}\u2069`;
@@ -414,6 +460,119 @@
 
     window.addEventListener('salaryNativeAction', ev => handleNativeAction(ev?.detail));
 
+    let _pendingUpdateInfo = null;
+    let _updateDownloading = false;
+    let _lastUpdateCheckAt = 0;
+
+    function setUpdateProgress(pct, noteText){
+      const wrap = document.getElementById('updateProgressWrap');
+      const fill = document.getElementById('updateProgressFill');
+      const note = document.getElementById('updateBannerNote');
+      const settingsStatus = document.getElementById('nativeAppUpdateStatus');
+      if(wrap){
+        if(pct >= 0) wrap.classList.remove('hidden');
+        else wrap.classList.add('hidden');
+      }
+      if(fill && pct >= 0) fill.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+      if(note && noteText) note.textContent = noteText;
+      if(settingsStatus && noteText) settingsStatus.textContent = noteText;
+    }
+
+    async function runApkInstall(){
+      if(_updateDownloading) return;
+      _updateDownloading = true;
+      const btn = document.getElementById('applyUpdate');
+      const settingsBtn = document.getElementById('installNativeUpdateBtn');
+      if(btn){ btn.disabled = true; btn.textContent = 'מוריד עדכון...'; }
+      if(settingsBtn){ settingsBtn.disabled = true; settingsBtn.textContent = 'מוריד עדכון...'; }
+      setUpdateProgress(4, 'מוריד את העדכון החדש — כל הנתונים והמשמרות יישמרו...');
+      try{
+        const res = await downloadAndInstallApk(_pendingUpdateInfo?.apkUrl || '');
+        if(res?.needsInstallPermission){
+          setUpdateProgress(-1, 'אשר בהגדרות שנפתחו התקנת עדכונים מ״מחברת״, חזור לכאן ולחץ שוב על «עדכן עכשיו».');
+        }else if(res?.started){
+          setUpdateProgress(100, 'העדכון ירד! לחץ «עדכן» בחלון ההתקנה של אנדרואיד.');
+        }else{
+          setUpdateProgress(-1, 'שגיאה בהורדת העדכון. בדוק חיבור אינטרנט ונסה שוב.');
+        }
+      }finally{
+        _updateDownloading = false;
+        if(btn){ btn.disabled = false; btn.textContent = 'עדכן עכשיו'; }
+        if(settingsBtn){ settingsBtn.disabled = false; settingsBtn.textContent = 'הורד והתקן עדכון'; }
+      }
+    }
+
+    async function checkNativeAppUpdate(interactive = false){
+      _lastUpdateCheckAt = Date.now();
+      const statusEl = document.getElementById('nativeAppUpdateStatus');
+      const installBtn = document.getElementById('installNativeUpdateBtn');
+      const checkBtn = document.getElementById('checkNativeUpdateBtn');
+      if(interactive && statusEl) statusEl.textContent = 'בודק אם קיימת גרסה חדשה...';
+      if(interactive && checkBtn) checkBtn.disabled = true;
+      try{
+        const info = await checkForUpdate();
+        if(!info || info.error){
+          if(interactive && statusEl) statusEl.textContent = 'לא ניתן לבדוק עדכונים כרגע (אין חיבור לרשת).';
+          return info;
+        }
+        const verEl = document.getElementById('nativeAppVersionText');
+        if(verEl && info.localVersionName){
+          verEl.textContent = `גרסה מותקנת: v${info.localVersionName} (בנייה ${info.localVersionCode || ''})`;
+        }
+        if(info.hasUpdate){
+          _pendingUpdateInfo = info;
+          const banner = document.getElementById('updateBanner');
+          const title = document.getElementById('updateBannerTitle');
+          const note = document.getElementById('updateBannerNote');
+          const applyBtn = document.getElementById('applyUpdate');
+          if(title) title.textContent = `גרסה ${info.remoteVersionName || ''} זמינה לאנדרואיד`;
+          if(note) note.textContent = info.notes || 'העדכון מותקן על גבי האפליקציה בלי למחוק משמרות והגדרות.';
+          if(applyBtn){
+            applyBtn.textContent = 'עדכן עכשיו';
+            applyBtn.disabled = false;
+            applyBtn.onclick = runApkInstall;
+          }
+          if(banner) banner.classList.remove('hidden');
+          if(statusEl) statusEl.textContent = `זמינה גרסה חדשה v${info.remoteVersionName} (בנייה ${info.remoteVersionCode}).`;
+          if(installBtn){
+            installBtn.classList.remove('hidden');
+            installBtn.onclick = runApkInstall;
+          }
+        }else{
+          if(installBtn) installBtn.classList.add('hidden');
+          if(interactive && statusEl){
+            statusEl.textContent = `האפליקציה מעודכנת לגרסה האחרונה (v${info.localVersionName || ''}).`;
+          }
+        }
+        return info;
+      }finally{
+        if(interactive && checkBtn) checkBtn.disabled = false;
+      }
+    }
+
+    try{
+      if(typeof plugin.addListener === 'function'){
+        plugin.addListener('apkDownloadProgress', (p) => {
+          const pct = Math.max(0, Math.min(100, Number(p?.percent || 0)));
+          setUpdateProgress(pct, `מוריד עדכון... ${pct}%`);
+        });
+      }
+    }catch(_){}
+
+    // Reveal native-only update card in Settings
+    const nativeUpdateCard = document.getElementById('nativeAppUpdateCard');
+    if(nativeUpdateCard){
+      nativeUpdateCard.classList.remove('hidden');
+      getAppVersion().then(v => {
+        const verEl = document.getElementById('nativeAppVersionText');
+        if(verEl && v?.versionName){
+          verEl.textContent = `גרסה מותקנת: v${v.versionName} (בנייה ${v.versionCode || ''})`;
+        }
+      });
+      const checkBtn = document.getElementById('checkNativeUpdateBtn');
+      if(checkBtn) checkBtn.onclick = () => checkNativeAppUpdate(true);
+    }
+
     try{
       const capApp = window.Capacitor?.Plugins?.App;
       if(capApp && typeof capApp.addListener === 'function'){
@@ -431,6 +590,9 @@
           if(isActive){
             consumePending();
             syncAll(true);
+            if(Date.now() - _lastUpdateCheckAt > 30 * 60 * 1000){
+              checkNativeAppUpdate(false);
+            }
           }
         });
       }
@@ -452,6 +614,7 @@
       window.initBiometricLock();
     }
     setTimeout(() => syncAll(true), 350);
+    setTimeout(() => checkNativeAppUpdate(false), 1800);
   }
 
   window.SalaryNativeBridge = {
@@ -460,6 +623,10 @@
     printHtml,
     biometricAvailable,
     biometricAuthenticate,
+    getAppVersion,
+    checkForUpdate,
+    downloadAndInstallApk,
+    saveAndShareFile,
     syncLiveState,
     syncAlarms,
     syncAll,

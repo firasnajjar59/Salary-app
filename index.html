@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=116">
+  <link rel="stylesheet" href="./css/app.css?v=117">
 </head>
 <body>
 <header>
@@ -48,11 +48,14 @@
 </div>
 <div id="updateBanner" class="card hidden" style="margin:10px auto;max-width:780px">
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-    <div><strong id="updateBannerTitle">גרסה חדשה זמינה</strong><div class="note">אפשר לעדכן בלי למחוק את המשמרות וההגדרות.</div></div>
+    <div><strong id="updateBannerTitle">גרסה חדשה זמינה</strong><div id="updateBannerNote" class="note">אפשר לעדכן בלי למחוק את המשמרות וההגדרות.</div></div>
     <div style="display:flex;gap:8px">
       <button class="primary" id="applyUpdate" type="button">עדכן עכשיו</button>
       <button class="secondary" id="dismissUpdate" type="button">אחר כך</button>
     </div>
+  </div>
+  <div id="updateProgressWrap" class="hidden" style="margin-top:10px;height:6px;border-radius:999px;background:rgba(148,163,184,0.25);overflow:hidden">
+    <div id="updateProgressFill" style="height:100%;width:0%;background:var(--app-accent,#2563eb);transition:width .2s ease"></div>
   </div>
 </div>
 
@@ -1071,6 +1074,21 @@
       </details>
     </div>
 
+    <div id="nativeAppUpdateCard" class="card settings-accordion hidden">
+      <details open>
+        <summary>עדכון אפליקציית אנדרואיד</summary>
+        <div class="settings-accordion-body">
+          <div id="nativeAppVersionText" class="note" style="font-weight:700;margin-bottom:6px">גרסה מותקנת: בודק...</div>
+          <p class="note">האפליקציה חתומה במפתח קבוע — כל עדכון מותקן על גבי הקיים ושומר את כל המשמרות וההגדרות בלי מחיקה.</p>
+          <div id="nativeAppUpdateStatus" class="note" style="margin:8px 0"></div>
+          <div class="grid">
+            <button class="secondary" id="checkNativeUpdateBtn" type="button">בדוק עדכון עכשיו</button>
+            <button class="primary hidden" id="installNativeUpdateBtn" type="button">הורד והתקן עדכון</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
     <div class="card settings-accordion">
       <details>
         <summary>גיבוי ושחזור מקומי</summary>
@@ -1868,10 +1886,10 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=116"></script>
-<script src="./js/native-bridge.js?v=116"></script>
-<script src="./js/roster-import.js?v=116"></script>
-<script src="./js/company-compare.js?v=116"></script>
+<script src="./js/app.js?v=117"></script>
+<script src="./js/native-bridge.js?v=117"></script>
+<script src="./js/roster-import.js?v=117"></script>
+<script src="./js/company-compare.js?v=117"></script>
 
 
 <script type="module" src="./js/push.js"></script>

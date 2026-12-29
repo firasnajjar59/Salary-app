@@ -4,8 +4,9 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=116;
-const APP_VERSION_LABEL='2.4.1';
+const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
+const APP_VERSION=117;
+const APP_VERSION_LABEL='2.4.2';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -944,6 +945,12 @@ function downloadIcsEvents(filename, events){
     ...events,
     'END:VCALENDAR'
   ].join('\r\n')+'\r\n';
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.saveAndShareFile==='function'){
+    window.SalaryNativeBridge.saveAndShareFile(filename,body,'text/calendar',{share:true,saveToDownloads:true}).then(res=>{
+      if(res?.ok) hapticFeedback('success');
+    });
+    return;
+  }
   const blob=new Blob([body],{type:'text/calendar;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -6402,10 +6409,19 @@ function ddLineSummaryText(label,lt){
   const thuText=thuOwn>0?String(thuOwn):`${baseCount} (מ־0)`;
   return `${label}: ברירת מחדל (0) ${baseCount} · חמישי ${thuText} · DDR ${(lt?.ddr||[]).length}`;
 }
-async function fetchDdServerPayload(){
-  const r=await fetch(`${DD_SERVER_URL}?v=${Date.now()}`,{cache:'no-store'});
+async function fetchDdJsonRaw(query){
+  if(window.SalaryNativeBridge?.isNative()){
+    try{
+      const remote=await fetch(`${DD_REMOTE_SERVER_URL}?${query}`,{cache:'no-store'});
+      if(remote.ok) return await remote.json();
+    }catch(_){}
+  }
+  const r=await fetch(`${DD_SERVER_URL}?${query}`,{cache:'no-store'});
   if(!r.ok) throw new Error(String(r.status));
-  const raw=await r.json();
+  return await r.json();
+}
+async function fetchDdServerPayload(){
+  const raw=await fetchDdJsonRaw(`v=${Date.now()}`);
   const t=normalizeDdTables(raw);
   const lines=availableLines(t);
   const total=lines.reduce((sum,x)=>{
@@ -6537,9 +6553,7 @@ function closeDdUpdatePrompt(){
 
 async function checkDdServerUpdate(){
   try{
-    const r=await fetch(`${DD_SERVER_URL}?meta=${Date.now()}`,{cache:'no-store'});
-    if(!r.ok) return;
-    const raw=await r.json();
+    const raw=await fetchDdJsonRaw(`meta=${Date.now()}`);
     const remoteVersion=Number(raw.version||0)||0;
     if(!remoteVersion) return;
 
@@ -8292,17 +8306,31 @@ function setupGoogleDriveBackup(){
 function downloadBackupJson(){
   const payload=buildBackupPayload();
   const json=JSON.stringify(payload,null,2);
-  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
   const now=new Date();
   const stamp=[
     now.getFullYear(),
     String(now.getMonth()+1).padStart(2,'0'),
     String(now.getDate()).padStart(2,'0')
   ].join('-');
+  const filename=`salary-app-backup-${stamp}.json`;
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.saveAndShareFile==='function'){
+    window.SalaryNativeBridge.saveAndShareFile(filename,json,'application/json',{share:true,saveToDownloads:true}).then(res=>{
+      if(res?.ok){
+        hapticFeedback('success');
+        if(res.savedToDownloads){
+          alert(`הגיבוי נשמר בתיקיית ההורדות (${res.filename}) ונפתח לשיתוף/שמירה.`);
+        }
+      }else{
+        alert('לא ניתן היה לשמור את קובץ הגיבוי. נסה שוב.');
+      }
+    });
+    return;
+  }
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
   a.href=url;
-  a.download=`salary-app-backup-${stamp}.json`;
+  a.download=filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -9962,6 +9990,7 @@ async function fetchRemoteVersionInfo(){
   }catch(e){ return null; }
 }
 async function checkRemoteVersion(){
+  if(window.SalaryNativeBridge?.isNative()) return null;
   const info=await fetchRemoteVersionInfo();
   if(info && info.version>APP_VERSION) showUpdateBanner(null,info.version,info.displayVersion);
   return info;
