@@ -6128,6 +6128,75 @@ html[data-theme=dark] .cc-kpi.ok strong,
 html[data-theme=dark] .cc-td-delta.ok{color:#86efac}
 html[data-theme=dark] .cc-td-delta.over{color:#93c5fd}
 
+/* Share Destination Picker Modal (Android Native + PWA Share Target) */
+.share-target-sheet{max-width:440px}
+.share-target-file-badge{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 12px;
+  margin-bottom:12px;
+  border-radius:12px;
+  background:rgba(37,99,235,.08);
+  border:1px solid rgba(37,99,235,.2);
+  font-size:13px;
+  font-weight:700;
+  color:var(--text);
+  word-break:break-word;
+}
+html[data-theme=dark] .share-target-file-badge{
+  background:rgba(96,165,250,.14);
+  border-color:rgba(96,165,250,.3);
+}
+.share-target-options{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.share-target-option{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:14px 14px;
+  border-radius:14px;
+  border:1.5px solid var(--line);
+  background:var(--card);
+  color:var(--text);
+  text-align:right;
+  cursor:pointer;
+  transition:transform .12s ease, border-color .15s ease, background .15s ease;
+}
+.share-target-option:active{transform:scale(.985)}
+.share-target-option:hover{border-color:var(--app-accent,#2563eb)}
+.share-target-icon{
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:21px;
+  background:rgba(37,99,235,.1);
+}
+html[data-theme=dark] .share-target-icon{background:rgba(96,165,250,.16)}
+.share-target-copy{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.share-target-copy strong{font-size:15px;font-weight:800;color:var(--text)}
+.share-target-copy small{font-size:12px;line-height:1.35;color:var(--muted);font-weight:500}
+.share-target-arrow{
+  font-size:22px;
+  font-weight:700;
+  color:var(--muted);
+  line-height:1;
+}
+
 
 
 

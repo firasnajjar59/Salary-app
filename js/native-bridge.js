@@ -595,6 +595,50 @@
       if(checkBtn) checkBtn.onclick = () => checkNativeAppUpdate(true);
     }
 
+    function base64ToFile(base64, name, mimeType){
+      const bin = atob(base64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for(let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return new File([bytes], name || 'shared-file', { type: mimeType || 'application/octet-stream' });
+    }
+
+    let _consumingShare = false;
+    async function consumePendingShare(){
+      if(_consumingShare || typeof plugin.consumePendingShare !== 'function') return;
+      _consumingShare = true;
+      try{
+        const res = await plugin.consumePendingShare();
+        if(!res || !res.hasShare) return;
+        let file = null;
+        if(res.base64){
+          const fileName = res.name || (String(res.mimeType||'').includes('pdf') ? 'shared-document.pdf' : 'shared-file');
+          file = base64ToFile(res.base64, fileName, res.mimeType || 'application/pdf');
+        }
+        const payload = {
+          file,
+          text: res.text || '',
+          name: res.name || file?.name || '',
+          mimeType: res.mimeType || file?.type || ''
+        };
+        if(typeof window.openShareDestinationPicker === 'function'){
+          window.openShareDestinationPicker(payload);
+        }else if(window.RosterImport?.importSharedPayload){
+          window.RosterImport.importSharedPayload(payload);
+        }
+      }catch(err){
+        console.warn('consumePendingShare failed:', err);
+      }finally{
+        _consumingShare = false;
+      }
+    }
+
+    try{
+      if(typeof plugin.addListener === 'function'){
+        plugin.addListener('salarySharedFile', () => setTimeout(consumePendingShare, 80));
+      }
+    }catch(_){}
+
     try{
       const capApp = window.Capacitor?.Plugins?.App;
       if(capApp && typeof capApp.addListener === 'function'){
@@ -611,6 +655,7 @@
         capApp.addListener('appStateChange', ({ isActive }) => {
           if(isActive){
             consumePending();
+            consumePendingShare();
             syncAll(true);
             if(Date.now() - _lastUpdateCheckAt > 30 * 60 * 1000){
               checkNativeAppUpdate(false);
@@ -632,6 +677,7 @@
     }
 
     await consumePending();
+    await consumePendingShare();
     if(typeof window.initBiometricLock === 'function'){
       window.initBiometricLock();
     }

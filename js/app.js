@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=118;
-const APP_VERSION_LABEL='2.4.3';
+const APP_VERSION=119;
+const APP_VERSION_LABEL='2.4.4';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -9614,7 +9614,56 @@ function parseRouteFromHash(rawHash){
   return null;
 }
 
-const APP_MODAL_IDS=['rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
+const APP_MODAL_IDS=['shareTargetModal','rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
+let _pendingSharedPayload=null;
+function closeShareDestinationPicker(){
+  _pendingSharedPayload=null;
+  const m=$('shareTargetModal');
+  if(m){ m.classList.add('hidden'); m.setAttribute('aria-hidden','true'); }
+  document.body.classList.remove('modal-open');
+}
+function openShareDestinationPicker(payload){
+  if(!payload || (!payload.file && !payload.text)) return;
+  _pendingSharedPayload=payload;
+  const modal=$('shareTargetModal');
+  if(!modal){
+    window.RosterImport?.importSharedPayload?.(payload);
+    return;
+  }
+  const badge=$('shareTargetFileBadge');
+  if(badge){
+    const displayName=payload.name || payload.file?.name || (payload.text ? 'טקסט משותף' : 'קובץ משותף');
+    const isPdf=/\.pdf$/i.test(displayName) || String(payload.mimeType||payload.file?.type||'').includes('pdf');
+    const isImg=String(payload.mimeType||payload.file?.type||'').startsWith('image/');
+    const icon=isPdf ? '📄' : isImg ? '🖼️' : '📎';
+    badge.textContent=`${icon} ${displayName}`;
+  }
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden','false');
+  document.body.classList.add('modal-open');
+  if(typeof hapticFeedback==='function') hapticFeedback('tap');
+}
+(function wireShareTargetModal(){
+  const closeFn=()=>closeShareDestinationPicker();
+  $('closeShareTargetModal')?.addEventListener('click',closeFn);
+  $('shareTargetBackdrop')?.addEventListener('click',closeFn);
+  $('cancelShareTargetBtn')?.addEventListener('click',closeFn);
+  $('shareTargetRosterBtn')?.addEventListener('click',()=>{
+    const p=_pendingSharedPayload;
+    closeShareDestinationPicker();
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    if(p) window.RosterImport?.importSharedPayload?.(p);
+  });
+  $('shareTargetCompareBtn')?.addEventListener('click',()=>{
+    const p=_pendingSharedPayload;
+    closeShareDestinationPicker();
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    if(p) window.CompanyCompare?.importSharedPayload?.(p);
+  });
+})();
+window.openShareDestinationPicker=openShareDestinationPicker;
+window.closeShareDestinationPicker=closeShareDestinationPicker;
+
 function hasAnyOpenAppModal(){
   return APP_MODAL_IDS.some(id=>{
     const el=$(id);
@@ -9624,6 +9673,7 @@ function hasAnyOpenAppModal(){
 function closeTopOpenAppModal(){
   if(globalMonthPickerOpen){ setGlobalMonthPickerOpen(false); return true; }
   const closers=[
+    ['shareTargetModal',()=>closeShareDestinationPicker()],
     ['rosterImportModal',()=>window.closeRosterImportModal ? window.closeRosterImportModal() : $('closeRosterImport')?.click()],
     ['ddSyncModal',()=>closeDdSyncModal()],
     ['bulkEditModal',()=>closeBulkEditModal()],

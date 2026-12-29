@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=118">
+  <link rel="stylesheet" href="./css/app.css?v=119">
 </head>
 <body>
 <header>
@@ -1886,10 +1886,45 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=118"></script>
-<script src="./js/native-bridge.js?v=118"></script>
-<script src="./js/roster-import.js?v=118"></script>
-<script src="./js/company-compare.js?v=118"></script>
+<div id="shareTargetModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="shareTargetBackdrop"></div>
+  <div class="modal-sheet share-target-sheet" role="dialog" aria-modal="true" aria-labelledby="shareTargetTitle">
+    <div class="modal-header">
+      <h2 id="shareTargetTitle" style="margin:0">קובץ שותף למחברת</h2>
+      <button type="button" class="modal-close" id="closeShareTargetModal" aria-label="סגור">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="shareTargetFileBadge" class="share-target-file-badge"></div>
+      <p class="note" style="margin:0 0 12px">בחר לאן להעביר את הקובץ:</p>
+      <div class="share-target-options">
+        <button type="button" id="shareTargetRosterBtn" class="share-target-option">
+          <span class="share-target-icon" aria-hidden="true">📋</span>
+          <span class="share-target-copy">
+            <strong>ייבוא מרוסטר (סידור עבודה)</strong>
+            <small>חילוץ משמרות הנהג והוספה אוטומטית לחודש</small>
+          </span>
+          <span class="share-target-arrow" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" id="shareTargetCompareBtn" class="share-target-option">
+          <span class="share-target-icon" aria-hidden="true">📊</span>
+          <span class="share-target-copy">
+            <strong>השוואת דיווח חברה</strong>
+            <small>בדיקת פערים מול דוח הנוכחות וייצוא דוח למשאבי אנוש</small>
+          </span>
+          <span class="share-target-arrow" aria-hidden="true">‹</span>
+        </button>
+      </div>
+      <div style="margin-top:12px">
+        <button type="button" class="secondary" id="cancelShareTargetBtn" style="width:100%">ביטול</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/app.js?v=119"></script>
+<script src="./js/native-bridge.js?v=119"></script>
+<script src="./js/roster-import.js?v=119"></script>
+<script src="./js/company-compare.js?v=119"></script>
 
 
 <script type="module" src="./js/push.js"></script>
