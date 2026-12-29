@@ -51,6 +51,32 @@
     }
   }
 
+  async function biometricAvailable(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.biometricCheck !== 'function') return false;
+    try{
+      const res = await plugin.biometricCheck();
+      return !!(res && res.available);
+    }catch(_){
+      return false;
+    }
+  }
+
+  async function biometricAuthenticate(title = 'פתיחת מחברת', subtitle = 'אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד מכשיר'){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.biometricAuthenticate !== 'function') return { ok: false, reason: 'unavailable' };
+    try{
+      return await plugin.biometricAuthenticate({ title, subtitle });
+    }catch(err){
+      return { ok: false, reason: String(err?.message || err || 'cancelled') };
+    }
+  }
+
+  function ltrRange(a, b){
+    if(!a && !b) return '';
+    return `\u2066${a || ''}–${b || ''}\u2069`;
+  }
+
   function buildLiveStateSnapshot(){
     const shiftsList = typeof window.getAllShifts === 'function' ? window.getAllShifts() : [];
     const todayIso = typeof window.localDateIso === 'function'
@@ -61,10 +87,20 @@
       : new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 
     const activeRec = typeof window.activeTripRecord === 'function' ? window.activeTripRecord() : null;
-    let sh = activeRec?.shift || null;
+    const liveNow = typeof window.currentLiveShift === 'function' ? window.currentLiveShift() : null;
+
+    // Exact same priority as #todayDashboard:
+    // 1. Shift with an actively running trip
+    // 2. Shift that is currently live right now (handles 2 shifts on the same day!)
+    // 3. Today's shift that still has an unstarted planned trip
+    // 4. First non-leave shift today / any shift today / overnight yesterday shift with unstarted trip
+    let sh = activeRec?.shift || liveNow || null;
     if(!sh){
-      const todays = shiftsList.filter(x => x && x.date === todayIso && !(x.dayType === 'sick' || x.dayType === 'vacation'));
-      sh = todays[0] || shiftsList.find(x => x && x.date === todayIso) || null;
+      const todays = shiftsList
+        .filter(x => x && x.date === todayIso && !(x.dayType === 'sick' || x.dayType === 'vacation'))
+        .sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+      const withUpcomingTrip = todays.find(x => typeof window.nextUnstartedPlannedTrip === 'function' && window.nextUnstartedPlannedTrip(x));
+      sh = withUpcomingTrip || todays[todays.length - 1] || shiftsList.find(x => x && x.date === todayIso) || null;
     }
     if(!sh){
       const yShift = shiftsList.find(x => x && x.date === yesterdayIso && typeof window.nextUnstartedPlannedTrip === 'function' && window.nextUnstartedPlannedTrip(x));
@@ -99,7 +135,7 @@
     const completedTrips = trips.filter(t => t && t.endTime && !t.active).length;
 
     const ddLabel = sh.ddNumber ? `${String(sh.ddType || 'DD').toUpperCase()}${sh.ddNumber}` : '';
-    const shiftTimes = (sh.start || sh.end) ? `${sh.start || ''}–${sh.end || ''}` : '';
+    const shiftTimes = (sh.start || sh.end) ? ltrRange(sh.start, sh.end) : '';
     const shiftLabel = [ddLabel, shiftTimes].filter(Boolean).join(' · ') || 'משמרת היום';
     const lineLabel = typeof window.lineLabelHe === 'function' && typeof window.shiftLine === 'function'
       ? window.lineLabelHe(window.shiftLine(sh))
@@ -412,6 +448,9 @@
     }
 
     await consumePending();
+    if(typeof window.initBiometricLock === 'function'){
+      window.initBiometricLock();
+    }
     setTimeout(() => syncAll(true), 350);
   }
 
@@ -419,6 +458,8 @@
     isNative,
     haptic,
     printHtml,
+    biometricAvailable,
+    biometricAuthenticate,
     syncLiveState,
     syncAlarms,
     syncAll,

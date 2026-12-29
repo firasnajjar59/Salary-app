@@ -8850,6 +8850,9 @@ function clearAppUnlockSession(){
 });
 
 async function platformAuthSupported(){
+  if(window.SalaryNativeBridge?.isNative()){
+    return await window.SalaryNativeBridge.biometricAvailable();
+  }
   if(!window.PublicKeyCredential||!navigator.credentials||!window.isSecureContext) return false;
   try{
     if(typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function')
@@ -8867,12 +8870,30 @@ function updateBiometricLockUi(message=''){
 
 async function registerBiometricLock(){
   if(!(await platformAuthSupported())){
-    updateBiometricLockUi('המכשיר או הדפדפן אינם תומכים באימות מכשיר דרך WebAuthn.');
-    alert('לא נמצאה תמיכה מתאימה בנעילה ביומטרית בדפדפן הזה.');
+    updateBiometricLockUi(window.SalaryNativeBridge?.isNative()
+      ? 'לא הוגדרה טביעת אצבע או קוד נעילה במכשיר.'
+      : 'המכשיר או הדפדפן אינם תומכים באימות מכשיר דרך WebAuthn.');
+    alert(window.SalaryNativeBridge?.isNative()
+      ? 'יש להגדיר טביעת אצבע, זיהוי פנים או קוד נעילה בהגדרות האבטחה של הטלפון.'
+      : 'לא נמצאה תמיכה מתאימה בנעילה ביומטרית בדפדפן הזה.');
     return;
   }
   updateBiometricLockUi('ממתין לאימות המכשיר...');
   try{
+    if(window.SalaryNativeBridge?.isNative()){
+      const res=await window.SalaryNativeBridge.biometricAuthenticate('הפעלת נעילת מחברת','אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד מכשיר');
+      if(!res?.ok) throw new Error(res?.reason||'cancelled');
+      localStorage.setItem(BIOMETRIC_LOCK_KEY,JSON.stringify({
+        enabled:true,
+        mode:'native',
+        credentialId:'native-android',
+        createdAt:new Date().toISOString()
+      }));
+      startAppUnlockSession();
+      updateBiometricLockUi('הנעילה הביומטרית הופעלה בהצלחה.');
+      hapticFeedback('success');
+      return;
+    }
     const cred=await navigator.credentials.create({publicKey:{
       challenge:randomBytes(32),
       rp:{name:'Salary App'},
@@ -8928,6 +8949,14 @@ async function authenticateBiometricUnlock(isAutomatic=false){
   biometricUnlockInProgress=true;
   setLockScreenMessage('ממתין לטביעת אצבע, זיהוי פנים או קוד המכשיר…',isAutomatic?'פתח באמצעות אימות המכשיר':'ממתין לאימות…');
   try{
+    if(window.SalaryNativeBridge?.isNative()){
+      const res=await window.SalaryNativeBridge.biometricAuthenticate('פתיחת מחברת','אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד המכשיר');
+      if(!res?.ok) throw new Error(res?.reason||'cancelled');
+      startAppUnlockSession();
+      hideAppLock();
+      setLockScreenMessage('');
+      return true;
+    }
     const assertion=await navigator.credentials.get({publicKey:{
       challenge:randomBytes(32),
       allowCredentials:[{type:'public-key',id:b64urlToBytes(config.credentialId),transports:['internal']}],
@@ -9647,6 +9676,8 @@ window.isActiveTripNotifEnabled=isActiveTripNotifEnabled;
 window.isPreTripNotifEnabled=isPreTripNotifEnabled;
 window.openTripModal=openTripModal;
 window.closeTopOpenAppModal=closeTopOpenAppModal;
+window.currentLiveShift=currentLiveShift;
+window.initBiometricLock=initBiometricLock;
 
 function applyRouteObject(route,{historyMode='pop'}={}){
   if(!route || !APP_TABS.includes(route.tab)) return false;
