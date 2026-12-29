@@ -2116,6 +2116,38 @@
     }
   }
 
+  async function importSharedPayload({ file, text } = {}){
+    openCompanyComparePage();
+    if(file){
+      const name = String(file.name || '').toLowerCase();
+      const isJson = name.endsWith('.json') || file.type === 'application/json';
+      if(isJson){
+        switchSourceTab('ai');
+        try{
+          const txt = await file.text();
+          if(el('ccJsonInput')) el('ccJsonInput').value = txt;
+          handleJsonImportText(txt);
+        }catch(_){
+          if(el('ccJsonStatus')){
+            el('ccJsonStatus').textContent = 'שגיאה בקריאת קובץ ה־JSON.';
+            el('ccJsonStatus').style.color = 'var(--danger)';
+          }
+        }
+        return true;
+      }
+      switchSourceTab('pdf');
+      await handlePdfInputFile(file);
+      return true;
+    }
+    if(text){
+      switchSourceTab('ai');
+      if(el('ccJsonInput')) el('ccJsonInput').value = text;
+      handleJsonImportText(text);
+      return true;
+    }
+    return false;
+  }
+
   // Expose API for app.js integration and automated testing
   const api = {
     parseSynerionReportPages,
@@ -2127,6 +2159,7 @@
     openCompanyComparePage,
     refreshComparisonIfLoaded,
     applyLoadedReport,
+    importSharedPayload,
     getState: () => ({ currentReport, currentValidation, currentComparison, activeStatusTab, activeMetricFilter, activeDirectionFilter, selectedDates: [...selectedDates] })
   };
 

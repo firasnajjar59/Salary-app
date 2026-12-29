@@ -995,6 +995,21 @@ ${schemaExamples}
     }
   }
 
+  async function importSharedPayload({ file, text } = {}){
+    openRosterImportModal();
+    if(file){
+      await processRosterFile(file);
+      return true;
+    }
+    if(text){
+      setRosterTab('ai');
+      if($('rosterJsonInput')) $('rosterJsonInput').value = text;
+      $('parseRosterJsonBtn')?.click();
+      return true;
+    }
+    return false;
+  }
+
   async function handleSharedRosterFromCache(){
     if(typeof caches === 'undefined') return false;
     try{
@@ -1009,21 +1024,21 @@ ${schemaExamples}
       await cache.delete(metaReq);
       if(fileRes) await cache.delete(fileReq);
 
-      openRosterImportModal();
+      let file = null;
+      let fileName = meta?.name || '';
+      let mimeType = meta?.type || '';
       if(fileRes){
         const blob = await fileRes.blob();
-        const fileName = meta?.name || (meta?.type?.includes('pdf') ? 'shared-roster.pdf' : 'shared-roster');
-        const file = new File([blob], fileName, { type: meta?.type || blob.type || 'application/pdf' });
-        await processRosterFile(file);
+        fileName = fileName || (mimeType.includes('pdf') ? 'shared-roster.pdf' : 'shared-file');
+        mimeType = mimeType || blob.type || 'application/pdf';
+        file = new File([blob], fileName, { type: mimeType });
+      }
+      const payload = { file, text: meta?.text || '', name: fileName, mimeType };
+      if(typeof window.openShareDestinationPicker === 'function'){
+        window.openShareDestinationPicker(payload);
         return true;
       }
-      if(meta?.text){
-        setRosterTab('ai');
-        if($('rosterJsonInput')) $('rosterJsonInput').value = meta.text;
-        $('parseRosterJsonBtn')?.click();
-        return true;
-      }
-      return true;
+      return await importSharedPayload(payload);
     }catch(err){
       console.warn('Shared roster load failed', err);
       return false;
@@ -1202,6 +1217,7 @@ ${schemaExamples}
     openRosterImportModal,
     closeRosterImportModal,
     processRosterFile,
+    importSharedPayload,
     handleSharedRosterFromCache
   };
 
