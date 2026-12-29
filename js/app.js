@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=117;
-const APP_VERSION_LABEL='2.4.2';
+const APP_VERSION=118;
+const APP_VERSION_LABEL='2.4.3';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -8141,11 +8141,52 @@ function initDriveTokenClient(){
   return true;
 }
 
+async function requestNativeDriveAccess(action,interactive=true){
+  const meta=getDriveBackupMeta();
+  if(interactive) renderCloudBackupStatus('מתחבר ל-Google Drive...');
+  try{
+    const res=await window.SalaryNativeBridge.googleDriveAuth({
+      interactive,
+      forceConsent: action==='connect' && !meta.connected,
+      scope: DRIVE_SCOPE
+    });
+    if(!res || !res.ok || !res.accessToken){
+      if(res?.cancelled){
+        if(interactive) renderCloudBackupStatus('ההתחברות בוטלה');
+        return;
+      }
+      if(interactive){
+        const msg=res?.reason ? `שגיאת הרשאה: ${res.reason}` : 'לא התקבלה הרשאה מ-Google.';
+        renderCloudBackupStatus(msg);
+        alert(msg);
+      }
+      return;
+    }
+    driveAccessToken=res.accessToken;
+    driveTokenExpiresAt=Date.now()+(Number(res.expiresIn||3600)*1000);
+    saveDriveBackupMeta({connected:true});
+    if(action==='backup' || action==='autoBackup' || action==='connect'){
+      await backupToDrive(action==='autoBackup');
+    }else if(action==='restore'){
+      await restoreFromDrive();
+    }else{
+      renderCloudBackupStatus('החיבור הצליח');
+    }
+  }catch(e){
+    console.error('Native Google Drive error',e);
+    renderCloudBackupStatus(e?.message||'פעולת Google Drive נכשלה');
+    if(action!=='autoBackup' && interactive) alert(e?.message||'פעולת Google Drive נכשלה.');
+  }
+}
+
 function requestDriveAccess(action,interactive=true){
   if(driveTokenValid()){
     if(action==='backup' || action==='autoBackup' || action==='connect') return backupToDrive(action==='autoBackup');
     if(action==='restore') return restoreFromDrive();
     return;
+  }
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.googleDriveAuth==='function'){
+    return requestNativeDriveAccess(action,interactive);
   }
   if(!initDriveTokenClient()){
     renderCloudBackupStatus('שירות ההתחברות של Google עדיין נטען');
@@ -8170,6 +8211,7 @@ async function driveFetch(url,options={}){
   const response=await fetch(url,{...options,headers});
   if(response.status===401){
     driveAccessToken=''; driveTokenExpiresAt=0;
+    window.SalaryNativeBridge?.googleDriveClearToken?.(false);
     throw new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב כדי להתחבר מחדש.');
   }
   if(!response.ok){
@@ -8293,6 +8335,10 @@ function setupGoogleDriveBackup(){
   if($('connectDriveBtn')) $('connectDriveBtn').onclick=()=>requestDriveAccess('connect',true);
   if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=()=>requestDriveAccess('backup',true);
   if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=()=>requestDriveAccess('restore',true);
+  if(window.SalaryNativeBridge?.isNative()){
+    setTimeout(maybeRunDailyCloudBackup,1500);
+    return;
+  }
   let tries=0;
   const timer=setInterval(()=>{
     tries++;

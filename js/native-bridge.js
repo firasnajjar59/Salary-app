@@ -118,6 +118,28 @@
     }
   }
 
+  async function googleDriveAuth(opts = {}){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.googleDriveAuth !== 'function') return { ok: false, reason: 'unavailable' };
+    try{
+      return await plugin.googleDriveAuth({
+        interactive: opts.interactive !== false,
+        forceConsent: !!opts.forceConsent,
+        scope: opts.scope || 'https://www.googleapis.com/auth/drive.appdata'
+      });
+    }catch(err){
+      return { ok: false, reason: String(err?.message || err || 'auth_failed') };
+    }
+  }
+
+  async function googleDriveClearToken(full = false){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.googleDriveClearToken !== 'function') return;
+    try{
+      await plugin.googleDriveClearToken({ full: !!full });
+    }catch(_){}
+  }
+
   function ltrRange(a, b){
     if(!a && !b) return '';
     return `\u2066${a || ''}–${b || ''}\u2069`;
@@ -627,6 +649,8 @@
     checkForUpdate,
     downloadAndInstallApk,
     saveAndShareFile,
+    googleDriveAuth,
+    googleDriveClearToken,
     syncLiveState,
     syncAlarms,
     syncAll,
