@@ -625,6 +625,13 @@
     <input id="hapticsAllClicks" type="checkbox" style="width:18px;height:18px">
     <span>רטט גם בכל לחיצה באפליקציה</span>
   </label>
+  <div id="hapticsStrengthWrap" style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <label for="hapticsStrength" style="margin:0;font-size:13px;font-weight:700;color:var(--text)">עוצמת רטט</label>
+      <span id="hapticsStrengthLabel" class="small muted" style="font-weight:800">עדין (3/10)</span>
+    </div>
+    <input id="hapticsStrength" type="range" min="1" max="10" step="1" value="3" style="width:100%;accent-color:var(--app-accent)">
+  </div>
 </div>
 </div>
 </details>

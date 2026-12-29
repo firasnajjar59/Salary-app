@@ -1724,6 +1724,18 @@ function isHapticsAllClicksEnabled(){
   const stored=readStoredSettings();
   return stored.hapticsAllClicks===true;
 }
+function getHapticsStrength(){
+  const el=$('hapticsStrength');
+  const raw=el ? el.value : readStoredSettings().hapticsStrength;
+  const n=Number(raw);
+  return Number.isFinite(n) && n>=1 && n<=10 ? Math.round(n) : 3;
+}
+function hapticsStrengthText(v){
+  if(v<=2) return `עדין מאוד (${v}/10)`;
+  if(v<=4) return `עדין (${v}/10)`;
+  if(v<=7) return `בינוני (${v}/10)`;
+  return `חזק (${v}/10)`;
+}
 let _lastHapticAt=0;
 let _lastExplicitHapticAt=0;
 function hapticFeedback(kind='tap'){
@@ -1737,13 +1749,15 @@ function hapticFeedback(kind='tap'){
     _lastExplicitHapticAt=now;
   }
   _lastHapticAt=now;
-  if(window.SalaryNativeBridge?.haptic(kind)) return;
+  const strength=getHapticsStrength();
+  if(window.SalaryNativeBridge?.haptic(kind,strength)) return;
   if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
+  const scale=Math.max(0.5, strength/5);
   const pattern=kind==='tick'
-    ? 6
+    ? Math.max(3, Math.round(5*scale))
     : (kind==='success'
-      ? [12,28,12]
-      : (kind==='delete' || kind==='warn' ? [18,35,18] : 8));
+      ? [Math.round(10*scale),26,Math.round(10*scale)]
+      : (kind==='delete' || kind==='warn' ? [Math.round(15*scale),32,Math.round(15*scale)] : Math.round(8*scale)));
   try{ navigator.vibrate(pattern); }catch(_){}
 }
 window.hapticFeedback=hapticFeedback;
@@ -2442,7 +2456,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','activeTripNotifEnabled','preTripNotifEnabled'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','hapticsStrength','activeTripNotifEnabled','preTripNotifEnabled'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -4033,6 +4047,7 @@ function exportSelectedShiftsSummary(){
 <div class="note">הסיכום מבוסס על הנתונים שהוזנו באפליקציה. חריגות הן התראות בלבד ואינן ייעוץ משפטי.</div>
 <script>window.onload=()=>{setTimeout(()=>window.print(),250);};<\/script>
 </body></html>`;
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html,'סיכום משמרות')) return;
   const w=window.open('','_blank');
   if(!w){ alert('הדפדפן חסם את חלון הסיכום. יש לאפשר חלונות קופצים ולנסות שוב.'); return; }
   w.document.open(); w.document.write(html); w.document.close();
@@ -4957,6 +4972,7 @@ function exportShiftPdf(id){
 
 
 </body></html>`;
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html,`דוח משמרת ${sh.date||''}`)) return;
   const w=window.open('','_blank'); if(!w){alert('הדפדפן חסם את חלון ה-PDF. יש לאפשר חלונות קופצים ולנסות שוב.');return;} w.document.open();w.document.write(html);w.document.close();
 }
 window.exportShiftPdf=exportShiftPdf;
@@ -6300,6 +6316,7 @@ function exportDdPreviewPdf(){
     <div class="footer-note">תצוגה של DD${escapeHtml(number)} מתוך מחברת</div>
     <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
   </body></html>`;
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html,`DD${number||''}`)) return;
   const w=window.open('','_blank');
   if(!w){alert('הדפדפן חסם את חלון ה-PDF. יש לאפשר חלונות קופצים ולנסות שוב.');return;}
   w.document.open(); w.document.write(html); w.document.close();
@@ -8540,6 +8557,7 @@ function exportMonthlyPdf(){
 </body>
 </html>`;
 
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(reportHtml,`סיכום חודשי ${month||''}`)) return;
   const reportWindow=window.open('','_blank');
   if(!reportWindow){
     alert('הדפדפן חסם את חלון הדוח. יש לאפשר חלונות קופצים ולנסות שוב.');
@@ -9849,6 +9867,8 @@ initModalBackGuard();
 const syncHapticsUi=()=>{
   const mainOn=!!$('hapticsEnabled')?.checked;
   if($('hapticsAllClicks')) $('hapticsAllClicks').disabled=!mainOn;
+  if($('hapticsStrength')) $('hapticsStrength').disabled=!mainOn;
+  if($('hapticsStrengthLabel')) $('hapticsStrengthLabel').textContent=hapticsStrengthText(getHapticsStrength());
 };
 syncHapticsUi();
 $('hapticsEnabled')?.addEventListener('change',()=>{
@@ -9859,6 +9879,15 @@ $('hapticsEnabled')?.addEventListener('change',()=>{
 $('hapticsAllClicks')?.addEventListener('change',()=>{
   saveSettings();
   if($('hapticsAllClicks')?.checked) hapticFeedback('tick');
+});
+$('hapticsStrength')?.addEventListener('input',()=>{
+  syncHapticsUi();
+  hapticFeedback('tap');
+});
+$('hapticsStrength')?.addEventListener('change',()=>{
+  syncHapticsUi();
+  saveSettings();
+  hapticFeedback('tap');
 });
 $('activeTripNotifEnabled')?.addEventListener('change',()=>{
   saveSettings();

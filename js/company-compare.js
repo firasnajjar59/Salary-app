@@ -1496,6 +1496,10 @@
     }
     if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tap');
     const html = buildHrComparisonReportHtml(targetItems, modeLabel);
+    const jobTitle = `השוואת-נוכחות-${currentComparison.month || 'דוח'}`;
+    if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html, jobTitle)){
+      return;
+    }
     const win = window.open('', '_blank');
     if(!win){
       // Fallback: download standalone printable HTML file

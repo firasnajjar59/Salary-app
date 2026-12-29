@@ -20,12 +20,31 @@
   let _lastSyncHash = '';
   let _lastAlarmsHash = '';
   let _permissionsRequested = false;
+  let _lastActionKey = '';
+  let _lastActionAt = 0;
+  let _storageSyncTimer = null;
 
-  function haptic(kind = 'tap'){
+  function haptic(kind = 'tap', strength = 3){
     const plugin = getPlugin();
     if(!plugin || typeof plugin.haptic !== 'function') return false;
+    const clamped = Math.max(1, Math.min(10, Math.round(Number(strength) || 3)));
     try{
-      plugin.haptic({ kind: String(kind || 'tap') }).catch(()=>{});
+      plugin.haptic({ kind: String(kind || 'tap'), strength: clamped }).catch(()=>{});
+      return true;
+    }catch(_){
+      return false;
+    }
+  }
+
+  function printHtml(html, title = 'מחברת — דוח PDF'){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.printHtml !== 'function') return false;
+    try{
+      // Remove auto-window.print script so Android PrintManager controls printing cleanly
+      const cleanHtml = String(html || '').replace(/<script>[\s\S]*?window\.print\(\)[\s\S]*?<\/script>/gi, '');
+      plugin.printHtml({ html: cleanHtml, title: String(title || 'מחברת — דוח PDF') }).catch(err => {
+        console.warn('Native print failed:', err);
+      });
       return true;
     }catch(_){
       return false;
@@ -48,7 +67,6 @@
       sh = todays[0] || shiftsList.find(x => x && x.date === todayIso) || null;
     }
     if(!sh){
-      // Also check overnight shift from yesterday still having unstarted trips
       const yShift = shiftsList.find(x => x && x.date === yesterdayIso && typeof window.nextUnstartedPlannedTrip === 'function' && window.nextUnstartedPlannedTrip(x));
       if(yShift) sh = yShift;
     }
@@ -149,8 +167,8 @@
       : (settings.preTripNotifEnabled !== false);
 
     const now = Date.now();
-    const horizonShift = now + 14 * 86400 * 1000; // 14 days ahead for shifts
-    const horizonTrip = now + 48 * 3600 * 1000;   // 48 hours ahead for planned trips
+    const horizonShift = now + 14 * 86400 * 1000;
+    const horizonTrip = now + 48 * 3600 * 1000;
     const alarms = [];
 
     const parseLocalDateTime = (dateStr, hm, refShiftStartHm = null) => {
@@ -173,7 +191,6 @@
     for(const sh of shiftsList){
       if(!sh || sh.dayType === 'sick' || sh.dayType === 'vacation') continue;
 
-      // 1. Pre-shift reminder
       if(shiftReminderOn && sh.date && sh.start){
         const startDt = parseLocalDateTime(sh.date, sh.start);
         if(startDt){
@@ -196,7 +213,6 @@
         }
       }
 
-      // 2. 10-minute pre-trip reminders for unstarted planned trips
       if(preTripOn){
         const trips = typeof window.normalizedTrips === 'function' ? window.normalizedTrips(sh) : (Array.isArray(sh.trips) ? sh.trips : []);
         for(const t of trips){
@@ -215,7 +231,7 @@
               id: `trip_${sh.id}_${t.id}`,
               kind: 'pre-trip',
               fireAtMs: fireAt,
-              title: `🚆 סיבוב מתחיל בעוד 10 דק׳ (${t.plannedStart})`,
+              title: `סיבוב מתחיל בעוד 10 דק׳ (${t.plannedStart})`,
               body: bodyParts.join(' · ') || 'הקש להתחלת הסיבוב המתוכנן',
               shiftId: String(sh.id || ''),
               tripId: String(t.id || '')
@@ -266,6 +282,29 @@
     return true;
   }
 
+  function scheduleStorageSync(){
+    if(_storageSyncTimer) clearTimeout(_storageSyncTimer);
+    _storageSyncTimer = setTimeout(() => {
+      _storageSyncTimer = null;
+      syncAll(true);
+    }, 45);
+  }
+
+  function installStorageAutoSync(){
+    try{
+      const origSetItem = Storage.prototype.setItem;
+      if(origSetItem.__salaryNativeWrapped) return;
+      const wrapped = function(key, val){
+        origSetItem.call(this, key, val);
+        if(this === window.localStorage && (key === 'salaryApp.shifts.v1' || key === 'salaryApp.settings.v1')){
+          scheduleStorageSync();
+        }
+      };
+      wrapped.__salaryNativeWrapped = true;
+      Storage.prototype.setItem = wrapped;
+    }catch(_){}
+  }
+
   function handleNativeAction(payload){
     if(!payload || typeof payload !== 'object') return;
     const action = String(payload.action || '').trim();
@@ -273,8 +312,24 @@
     const tripId = String(payload.tripId || '').trim();
     if(!action) return;
 
+    // Deduplicate identical actions delivered within 2.5 seconds (prevents double-start alert!)
+    const key = `${action}|${shiftId}|${tripId}`;
+    const now = Date.now();
+    if(key === _lastActionKey && (now - _lastActionAt) < 2500){
+      return;
+    }
+    _lastActionKey = key;
+    _lastActionAt = now;
+
     const run = () => {
       if(action === 'start-trip' && shiftId && tripId){
+        // If this exact trip is already active, just open today cleanly without alert
+        const active = typeof window.activeTripRecord === 'function' ? window.activeTripRecord() : null;
+        if(active && active.shift?.id === shiftId && active.trip?.id === tripId){
+          if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+          syncAll(true);
+          return;
+        }
         if(typeof window.startPlannedTripNow === 'function'){
           window.startPlannedTripNow(shiftId, tripId);
         }
@@ -286,7 +341,6 @@
         if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
         if(typeof window.openTripModal === 'function'){
           window.openTripModal(shiftId, tripId || '');
-          // Focus train number input smoothly so driver can enter train number immediately
           setTimeout(() => {
             const trainInp = document.getElementById('tripTrainNumber');
             if(trainInp){
@@ -297,10 +351,9 @@
       }else if(action === 'open-today'){
         if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
       }
-      setTimeout(() => syncAll(true), 150);
+      setTimeout(() => syncAll(true), 120);
     };
 
-    // Wait briefly if app hasn't finished initial render
     if(document.readyState === 'complete') run();
     else setTimeout(run, 250);
   }
@@ -310,6 +363,7 @@
     if(!plugin) return;
 
     document.documentElement.classList.add('is-native-android');
+    installStorageAutoSync();
 
     if(!_permissionsRequested && typeof plugin.requestPermissions === 'function'){
       _permissionsRequested = true;
@@ -324,7 +378,6 @@
 
     window.addEventListener('salaryNativeAction', ev => handleNativeAction(ev?.detail));
 
-    // Handle Android hardware Back button smoothly with Hash Router & open modals
     try{
       const capApp = window.Capacitor?.Plugins?.App;
       if(capApp && typeof capApp.addListener === 'function'){
@@ -347,9 +400,8 @@
       }
     }catch(_){}
 
-    // Sync on shift/settings events
-    window.addEventListener('salary-shift-changed', () => setTimeout(() => syncAll(true), 120));
-    window.addEventListener('salary-notification-settings-changed', () => setTimeout(() => syncAll(true), 120));
+    window.addEventListener('salary-shift-changed', () => setTimeout(() => syncAll(true), 80));
+    window.addEventListener('salary-notification-settings-changed', () => setTimeout(() => syncAll(true), 80));
 
     async function consumePending(){
       if(typeof plugin.consumePendingAction !== 'function') return;
@@ -360,12 +412,13 @@
     }
 
     await consumePending();
-    setTimeout(() => syncAll(true), 400);
+    setTimeout(() => syncAll(true), 350);
   }
 
   window.SalaryNativeBridge = {
     isNative,
     haptic,
+    printHtml,
     syncLiveState,
     syncAlarms,
     syncAll,
@@ -374,9 +427,9 @@
 
   if(typeof document !== 'undefined'){
     if(document.readyState === 'loading'){
-      document.addEventListener('DOMContentLoaded', () => setTimeout(initNativeBridge, 120));
+      document.addEventListener('DOMContentLoaded', () => setTimeout(initNativeBridge, 100));
     }else{
-      setTimeout(initNativeBridge, 120);
+      setTimeout(initNativeBridge, 100);
     }
   }
 })();
