@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=115">
+  <link rel="stylesheet" href="./css/app.css?v=118">
 </head>
 <body>
 <header>
@@ -48,11 +48,14 @@
 </div>
 <div id="updateBanner" class="card hidden" style="margin:10px auto;max-width:780px">
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-    <div><strong id="updateBannerTitle">גרסה חדשה זמינה</strong><div class="note">אפשר לעדכן בלי למחוק את המשמרות וההגדרות.</div></div>
+    <div><strong id="updateBannerTitle">גרסה חדשה זמינה</strong><div id="updateBannerNote" class="note">אפשר לעדכן בלי למחוק את המשמרות וההגדרות.</div></div>
     <div style="display:flex;gap:8px">
       <button class="primary" id="applyUpdate" type="button">עדכן עכשיו</button>
       <button class="secondary" id="dismissUpdate" type="button">אחר כך</button>
     </div>
+  </div>
+  <div id="updateProgressWrap" class="hidden" style="margin-top:10px;height:6px;border-radius:999px;background:rgba(148,163,184,0.25);overflow:hidden">
+    <div id="updateProgressFill" style="height:100%;width:0%;background:var(--app-accent,#2563eb);transition:width .2s ease"></div>
   </div>
 </div>
 
@@ -625,6 +628,13 @@
     <input id="hapticsAllClicks" type="checkbox" style="width:18px;height:18px">
     <span>רטט גם בכל לחיצה באפליקציה</span>
   </label>
+  <div id="hapticsStrengthWrap" style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <label for="hapticsStrength" style="margin:0;font-size:13px;font-weight:700;color:var(--text)">עוצמת רטט</label>
+      <span id="hapticsStrengthLabel" class="small muted" style="font-weight:800">עדין (3/10)</span>
+    </div>
+    <input id="hapticsStrength" type="range" min="1" max="10" step="1" value="3" style="width:100%;accent-color:var(--app-accent)">
+  </div>
 </div>
 </div>
 </details>
@@ -1060,6 +1070,21 @@
           <div id="cloudBackupStatus" class="note" style="margin-top:10px">Google Drive עדיין לא חובר.</div>
           <p class="note" style="margin-top:8px">לאחר החיבור, האפליקציה מנסה לבצע גיבוי אוטומטי פעם ב-24 שעות כשהיא נפתחת או פעילה. אם Google דורשת הרשאה מחדש, יש ללחוץ על גבה עכשיו.</p>
           <p class="note"><a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a></p>
+        </div>
+      </details>
+    </div>
+
+    <div id="nativeAppUpdateCard" class="card settings-accordion hidden">
+      <details open>
+        <summary>עדכון אפליקציית אנדרואיד</summary>
+        <div class="settings-accordion-body">
+          <div id="nativeAppVersionText" class="note" style="font-weight:700;margin-bottom:6px">גרסה מותקנת: בודק...</div>
+          <p class="note">האפליקציה חתומה במפתח קבוע — כל עדכון מותקן על גבי הקיים ושומר את כל המשמרות וההגדרות בלי מחיקה.</p>
+          <div id="nativeAppUpdateStatus" class="note" style="margin:8px 0"></div>
+          <div class="grid">
+            <button class="secondary" id="checkNativeUpdateBtn" type="button">בדוק עדכון עכשיו</button>
+            <button class="primary hidden" id="installNativeUpdateBtn" type="button">הורד והתקן עדכון</button>
+          </div>
         </div>
       </details>
     </div>
@@ -1861,9 +1886,10 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=115"></script>
-<script src="./js/roster-import.js?v=115"></script>
-<script src="./js/company-compare.js?v=115"></script>
+<script src="./js/app.js?v=118"></script>
+<script src="./js/native-bridge.js?v=118"></script>
+<script src="./js/roster-import.js?v=118"></script>
+<script src="./js/company-compare.js?v=118"></script>
 
 
 <script type="module" src="./js/push.js"></script>

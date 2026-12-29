@@ -4,8 +4,9 @@ const KEY_DD_TABLES='salaryApp.ddTables.v1';
 const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
-const APP_VERSION=115;
-const APP_VERSION_LABEL='2.4';
+const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
+const APP_VERSION=118;
+const APP_VERSION_LABEL='2.4.3';
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -944,6 +945,12 @@ function downloadIcsEvents(filename, events){
     ...events,
     'END:VCALENDAR'
   ].join('\r\n')+'\r\n';
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.saveAndShareFile==='function'){
+    window.SalaryNativeBridge.saveAndShareFile(filename,body,'text/calendar',{share:true,saveToDownloads:true}).then(res=>{
+      if(res?.ok) hapticFeedback('success');
+    });
+    return;
+  }
   const blob=new Blob([body],{type:'text/calendar;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -1724,12 +1731,23 @@ function isHapticsAllClicksEnabled(){
   const stored=readStoredSettings();
   return stored.hapticsAllClicks===true;
 }
+function getHapticsStrength(){
+  const el=$('hapticsStrength');
+  const raw=el ? el.value : readStoredSettings().hapticsStrength;
+  const n=Number(raw);
+  return Number.isFinite(n) && n>=1 && n<=10 ? Math.round(n) : 3;
+}
+function hapticsStrengthText(v){
+  if(v<=2) return `עדין מאוד (${v}/10)`;
+  if(v<=4) return `עדין (${v}/10)`;
+  if(v<=7) return `בינוני (${v}/10)`;
+  return `חזק (${v}/10)`;
+}
 let _lastHapticAt=0;
 let _lastExplicitHapticAt=0;
 function hapticFeedback(kind='tap'){
   if(!isHapticsEnabled()) return;
   if(kind==='tick' && !isHapticsAllClicksEnabled()) return;
-  if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
   if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   const now=Date.now();
   if(kind==='tick'){
@@ -1738,11 +1756,15 @@ function hapticFeedback(kind='tap'){
     _lastExplicitHapticAt=now;
   }
   _lastHapticAt=now;
+  const strength=getHapticsStrength();
+  if(window.SalaryNativeBridge?.haptic(kind,strength)) return;
+  if(typeof navigator==='undefined' || typeof navigator.vibrate!=='function') return;
+  const scale=Math.max(0.5, strength/5);
   const pattern=kind==='tick'
-    ? 6
+    ? Math.max(3, Math.round(5*scale))
     : (kind==='success'
-      ? [12,28,12]
-      : (kind==='delete' || kind==='warn' ? [18,35,18] : 8));
+      ? [Math.round(10*scale),26,Math.round(10*scale)]
+      : (kind==='delete' || kind==='warn' ? [Math.round(15*scale),32,Math.round(15*scale)] : Math.round(8*scale)));
   try{ navigator.vibrate(pattern); }catch(_){}
 }
 window.hapticFeedback=hapticFeedback;
@@ -1828,6 +1850,10 @@ async function closePreTripNotification(tripId=''){
 }
 
 async function syncActiveTripNotification({alertOnNew=true,forceSilent=false}={}){
+  if(window.SalaryNativeBridge?.isNative()){
+    window.SalaryNativeBridge.syncAll(true);
+    return;
+  }
   try{
     if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
     if(!('serviceWorker' in navigator)) return;
@@ -1887,6 +1913,10 @@ async function syncActiveTripNotification({alertOnNew=true,forceSilent=false}={}
 window.syncActiveTripNotification=syncActiveTripNotification;
 
 async function checkPreTripNotification(){
+  if(window.SalaryNativeBridge?.isNative()){
+    window.SalaryNativeBridge.syncAlarms();
+    return;
+  }
   try{
     if(!isPreTripNotifEnabled()) return;
     if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
@@ -2433,7 +2463,7 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'regularDailyHours','ot125Hours','halfLoopAmount','fullLoopAmount','nightLine2Amount','nightLine3Amount','nightLineOver3Amount',
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
-'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','activeTripNotifEnabled','preTripNotifEnabled'];
+'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','hapticsStrength','activeTripNotifEnabled','preTripNotifEnabled'];
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -2572,6 +2602,7 @@ function saveSettings(){
   const current=readStoredSettings();
   const next={...current,...getSettings(),homeLayout:normalizeHomeLayout(homeLayoutDraft.length?homeLayoutDraft:current.homeLayout),analyticsChartLayout:normalizeAnalyticsChartLayout(analyticsChartLayoutDraft.length?analyticsChartLayoutDraft:(current.analyticsChartLayout===undefined?defaultAnalyticsChartLayout():current.analyticsChartLayout))};
   localStorage.setItem(KEY_SETTINGS, JSON.stringify(next));
+  window.SalaryNativeBridge?.syncAll();
 }
 function loadSettings(){
   const s=readStoredSettings();
@@ -4023,6 +4054,7 @@ function exportSelectedShiftsSummary(){
 <div class="note">הסיכום מבוסס על הנתונים שהוזנו באפליקציה. חריגות הן התראות בלבד ואינן ייעוץ משפטי.</div>
 <script>window.onload=()=>{setTimeout(()=>window.print(),250);};<\/script>
 </body></html>`;
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html,'סיכום משמרות')) return;
   const w=window.open('','_blank');
   if(!w){ alert('הדפדפן חסם את חלון הסיכום. יש לאפשר חלונות קופצים ולנסות שוב.'); return; }
   w.document.open(); w.document.write(html); w.document.close();
@@ -4947,6 +4979,7 @@ function exportShiftPdf(id){
 
 
 </body></html>`;
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html,`דוח משמרת ${sh.date||''}`)) return;
   const w=window.open('','_blank'); if(!w){alert('הדפדפן חסם את חלון ה-PDF. יש לאפשר חלונות קופצים ולנסות שוב.');return;} w.document.open();w.document.write(html);w.document.close();
 }
 window.exportShiftPdf=exportShiftPdf;
@@ -6290,6 +6323,7 @@ function exportDdPreviewPdf(){
     <div class="footer-note">תצוגה של DD${escapeHtml(number)} מתוך מחברת</div>
     <script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
   </body></html>`;
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(html,`DD${number||''}`)) return;
   const w=window.open('','_blank');
   if(!w){alert('הדפדפן חסם את חלון ה-PDF. יש לאפשר חלונות קופצים ולנסות שוב.');return;}
   w.document.open(); w.document.write(html); w.document.close();
@@ -6375,10 +6409,19 @@ function ddLineSummaryText(label,lt){
   const thuText=thuOwn>0?String(thuOwn):`${baseCount} (מ־0)`;
   return `${label}: ברירת מחדל (0) ${baseCount} · חמישי ${thuText} · DDR ${(lt?.ddr||[]).length}`;
 }
-async function fetchDdServerPayload(){
-  const r=await fetch(`${DD_SERVER_URL}?v=${Date.now()}`,{cache:'no-store'});
+async function fetchDdJsonRaw(query){
+  if(window.SalaryNativeBridge?.isNative()){
+    try{
+      const remote=await fetch(`${DD_REMOTE_SERVER_URL}?${query}`,{cache:'no-store'});
+      if(remote.ok) return await remote.json();
+    }catch(_){}
+  }
+  const r=await fetch(`${DD_SERVER_URL}?${query}`,{cache:'no-store'});
   if(!r.ok) throw new Error(String(r.status));
-  const raw=await r.json();
+  return await r.json();
+}
+async function fetchDdServerPayload(){
+  const raw=await fetchDdJsonRaw(`v=${Date.now()}`);
   const t=normalizeDdTables(raw);
   const lines=availableLines(t);
   const total=lines.reduce((sum,x)=>{
@@ -6510,9 +6553,7 @@ function closeDdUpdatePrompt(){
 
 async function checkDdServerUpdate(){
   try{
-    const r=await fetch(`${DD_SERVER_URL}?meta=${Date.now()}`,{cache:'no-store'});
-    if(!r.ok) return;
-    const raw=await r.json();
+    const raw=await fetchDdJsonRaw(`meta=${Date.now()}`);
     const remoteVersion=Number(raw.version||0)||0;
     if(!remoteVersion) return;
 
@@ -8100,11 +8141,52 @@ function initDriveTokenClient(){
   return true;
 }
 
+async function requestNativeDriveAccess(action,interactive=true){
+  const meta=getDriveBackupMeta();
+  if(interactive) renderCloudBackupStatus('מתחבר ל-Google Drive...');
+  try{
+    const res=await window.SalaryNativeBridge.googleDriveAuth({
+      interactive,
+      forceConsent: action==='connect' && !meta.connected,
+      scope: DRIVE_SCOPE
+    });
+    if(!res || !res.ok || !res.accessToken){
+      if(res?.cancelled){
+        if(interactive) renderCloudBackupStatus('ההתחברות בוטלה');
+        return;
+      }
+      if(interactive){
+        const msg=res?.reason ? `שגיאת הרשאה: ${res.reason}` : 'לא התקבלה הרשאה מ-Google.';
+        renderCloudBackupStatus(msg);
+        alert(msg);
+      }
+      return;
+    }
+    driveAccessToken=res.accessToken;
+    driveTokenExpiresAt=Date.now()+(Number(res.expiresIn||3600)*1000);
+    saveDriveBackupMeta({connected:true});
+    if(action==='backup' || action==='autoBackup' || action==='connect'){
+      await backupToDrive(action==='autoBackup');
+    }else if(action==='restore'){
+      await restoreFromDrive();
+    }else{
+      renderCloudBackupStatus('החיבור הצליח');
+    }
+  }catch(e){
+    console.error('Native Google Drive error',e);
+    renderCloudBackupStatus(e?.message||'פעולת Google Drive נכשלה');
+    if(action!=='autoBackup' && interactive) alert(e?.message||'פעולת Google Drive נכשלה.');
+  }
+}
+
 function requestDriveAccess(action,interactive=true){
   if(driveTokenValid()){
     if(action==='backup' || action==='autoBackup' || action==='connect') return backupToDrive(action==='autoBackup');
     if(action==='restore') return restoreFromDrive();
     return;
+  }
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.googleDriveAuth==='function'){
+    return requestNativeDriveAccess(action,interactive);
   }
   if(!initDriveTokenClient()){
     renderCloudBackupStatus('שירות ההתחברות של Google עדיין נטען');
@@ -8129,6 +8211,7 @@ async function driveFetch(url,options={}){
   const response=await fetch(url,{...options,headers});
   if(response.status===401){
     driveAccessToken=''; driveTokenExpiresAt=0;
+    window.SalaryNativeBridge?.googleDriveClearToken?.(false);
     throw new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב כדי להתחבר מחדש.');
   }
   if(!response.ok){
@@ -8252,6 +8335,10 @@ function setupGoogleDriveBackup(){
   if($('connectDriveBtn')) $('connectDriveBtn').onclick=()=>requestDriveAccess('connect',true);
   if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=()=>requestDriveAccess('backup',true);
   if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=()=>requestDriveAccess('restore',true);
+  if(window.SalaryNativeBridge?.isNative()){
+    setTimeout(maybeRunDailyCloudBackup,1500);
+    return;
+  }
   let tries=0;
   const timer=setInterval(()=>{
     tries++;
@@ -8265,17 +8352,31 @@ function setupGoogleDriveBackup(){
 function downloadBackupJson(){
   const payload=buildBackupPayload();
   const json=JSON.stringify(payload,null,2);
-  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
   const now=new Date();
   const stamp=[
     now.getFullYear(),
     String(now.getMonth()+1).padStart(2,'0'),
     String(now.getDate()).padStart(2,'0')
   ].join('-');
+  const filename=`salary-app-backup-${stamp}.json`;
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.saveAndShareFile==='function'){
+    window.SalaryNativeBridge.saveAndShareFile(filename,json,'application/json',{share:true,saveToDownloads:true}).then(res=>{
+      if(res?.ok){
+        hapticFeedback('success');
+        if(res.savedToDownloads){
+          alert(`הגיבוי נשמר בתיקיית ההורדות (${res.filename}) ונפתח לשיתוף/שמירה.`);
+        }
+      }else{
+        alert('לא ניתן היה לשמור את קובץ הגיבוי. נסה שוב.');
+      }
+    });
+    return;
+  }
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
   a.href=url;
-  a.download=`salary-app-backup-${stamp}.json`;
+  a.download=filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -8530,6 +8631,7 @@ function exportMonthlyPdf(){
 </body>
 </html>`;
 
+  if(window.SalaryNativeBridge?.printHtml && window.SalaryNativeBridge.printHtml(reportHtml,`סיכום חודשי ${month||''}`)) return;
   const reportWindow=window.open('','_blank');
   if(!reportWindow){
     alert('הדפדפן חסם את חלון הדוח. יש לאפשר חלונות קופצים ולנסות שוב.');
@@ -8822,6 +8924,9 @@ function clearAppUnlockSession(){
 });
 
 async function platformAuthSupported(){
+  if(window.SalaryNativeBridge?.isNative()){
+    return await window.SalaryNativeBridge.biometricAvailable();
+  }
   if(!window.PublicKeyCredential||!navigator.credentials||!window.isSecureContext) return false;
   try{
     if(typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function')
@@ -8839,12 +8944,30 @@ function updateBiometricLockUi(message=''){
 
 async function registerBiometricLock(){
   if(!(await platformAuthSupported())){
-    updateBiometricLockUi('המכשיר או הדפדפן אינם תומכים באימות מכשיר דרך WebAuthn.');
-    alert('לא נמצאה תמיכה מתאימה בנעילה ביומטרית בדפדפן הזה.');
+    updateBiometricLockUi(window.SalaryNativeBridge?.isNative()
+      ? 'לא הוגדרה טביעת אצבע או קוד נעילה במכשיר.'
+      : 'המכשיר או הדפדפן אינם תומכים באימות מכשיר דרך WebAuthn.');
+    alert(window.SalaryNativeBridge?.isNative()
+      ? 'יש להגדיר טביעת אצבע, זיהוי פנים או קוד נעילה בהגדרות האבטחה של הטלפון.'
+      : 'לא נמצאה תמיכה מתאימה בנעילה ביומטרית בדפדפן הזה.');
     return;
   }
   updateBiometricLockUi('ממתין לאימות המכשיר...');
   try{
+    if(window.SalaryNativeBridge?.isNative()){
+      const res=await window.SalaryNativeBridge.biometricAuthenticate('הפעלת נעילת מחברת','אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד מכשיר');
+      if(!res?.ok) throw new Error(res?.reason||'cancelled');
+      localStorage.setItem(BIOMETRIC_LOCK_KEY,JSON.stringify({
+        enabled:true,
+        mode:'native',
+        credentialId:'native-android',
+        createdAt:new Date().toISOString()
+      }));
+      startAppUnlockSession();
+      updateBiometricLockUi('הנעילה הביומטרית הופעלה בהצלחה.');
+      hapticFeedback('success');
+      return;
+    }
     const cred=await navigator.credentials.create({publicKey:{
       challenge:randomBytes(32),
       rp:{name:'Salary App'},
@@ -8900,6 +9023,14 @@ async function authenticateBiometricUnlock(isAutomatic=false){
   biometricUnlockInProgress=true;
   setLockScreenMessage('ממתין לטביעת אצבע, זיהוי פנים או קוד המכשיר…',isAutomatic?'פתח באמצעות אימות המכשיר':'ממתין לאימות…');
   try{
+    if(window.SalaryNativeBridge?.isNative()){
+      const res=await window.SalaryNativeBridge.biometricAuthenticate('פתיחת מחברת','אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד המכשיר');
+      if(!res?.ok) throw new Error(res?.reason||'cancelled');
+      startAppUnlockSession();
+      hideAppLock();
+      setLockScreenMessage('');
+      return true;
+    }
     const assertion=await navigator.credentials.get({publicKey:{
       challenge:randomBytes(32),
       allowCredentials:[{type:'public-key',id:b64urlToBytes(config.credentialId),transports:['internal']}],
@@ -8968,6 +9099,7 @@ function renderTodayDashboard(){
   const todayIso=localDateIso();
   const currentYm=todayIso.slice(0,7);
   if(!dashboardCalendarMonth) dashboardCalendarMonth=currentYm;
+  window.SalaryNativeBridge?.syncAll();
 
   const todayDate=new Date(todayIso+'T12:00:00');
   $('todayDateLabel').textContent=new Intl.DateTimeFormat('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(todayDate);
@@ -9605,6 +9737,21 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
 window.showAppTab=showAppTab;
 window.getAllShifts=()=>shifts;
 window.calcShift=calcShift;
+window.localDateIso=localDateIso;
+window.activeTripRecord=activeTripRecord;
+window.normalizedTrips=normalizedTrips;
+window.nextUnstartedPlannedTrip=nextUnstartedPlannedTrip;
+window.isEmptyTrip=isEmptyTrip;
+window.hmToMinutes=hmToMinutes;
+window.lineLabelHe=lineLabel;
+window.shiftLine=shiftLine;
+window.readStoredSettings=readStoredSettings;
+window.isActiveTripNotifEnabled=isActiveTripNotifEnabled;
+window.isPreTripNotifEnabled=isPreTripNotifEnabled;
+window.openTripModal=openTripModal;
+window.closeTopOpenAppModal=closeTopOpenAppModal;
+window.currentLiveShift=currentLiveShift;
+window.initBiometricLock=initBiometricLock;
 
 function applyRouteObject(route,{historyMode='pop'}={}){
   if(!route || !APP_TABS.includes(route.tab)) return false;
@@ -9825,6 +9972,8 @@ initModalBackGuard();
 const syncHapticsUi=()=>{
   const mainOn=!!$('hapticsEnabled')?.checked;
   if($('hapticsAllClicks')) $('hapticsAllClicks').disabled=!mainOn;
+  if($('hapticsStrength')) $('hapticsStrength').disabled=!mainOn;
+  if($('hapticsStrengthLabel')) $('hapticsStrengthLabel').textContent=hapticsStrengthText(getHapticsStrength());
 };
 syncHapticsUi();
 $('hapticsEnabled')?.addEventListener('change',()=>{
@@ -9835,6 +9984,15 @@ $('hapticsEnabled')?.addEventListener('change',()=>{
 $('hapticsAllClicks')?.addEventListener('change',()=>{
   saveSettings();
   if($('hapticsAllClicks')?.checked) hapticFeedback('tick');
+});
+$('hapticsStrength')?.addEventListener('input',()=>{
+  syncHapticsUi();
+  hapticFeedback('tap');
+});
+$('hapticsStrength')?.addEventListener('change',()=>{
+  syncHapticsUi();
+  saveSettings();
+  hapticFeedback('tap');
 });
 $('activeTripNotifEnabled')?.addEventListener('change',()=>{
   saveSettings();
@@ -9878,6 +10036,7 @@ async function fetchRemoteVersionInfo(){
   }catch(e){ return null; }
 }
 async function checkRemoteVersion(){
+  if(window.SalaryNativeBridge?.isNative()) return null;
   const info=await fetchRemoteVersionInfo();
   if(info && info.version>APP_VERSION) showUpdateBanner(null,info.version,info.displayVersion);
   return info;

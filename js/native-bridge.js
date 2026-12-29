@@ -1,0 +1,667 @@
+/* Android Native Bridge (Capacitor) — transparent no-op on Web/PWA/iOS */
+(function(){
+  'use strict';
+
+  function getPlugin(){
+    try{
+      if(typeof window === 'undefined') return null;
+      const cap = window.Capacitor;
+      if(!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+      return cap.Plugins?.SalaryNative || null;
+    }catch(_){
+      return null;
+    }
+  }
+
+  function isNative(){
+    return !!getPlugin();
+  }
+
+  let _lastSyncHash = '';
+  let _lastAlarmsHash = '';
+  let _permissionsRequested = false;
+  let _lastActionKey = '';
+  let _lastActionAt = 0;
+  let _storageSyncTimer = null;
+
+  function haptic(kind = 'tap', strength = 3){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.haptic !== 'function') return false;
+    const clamped = Math.max(1, Math.min(10, Math.round(Number(strength) || 3)));
+    try{
+      plugin.haptic({ kind: String(kind || 'tap'), strength: clamped }).catch(()=>{});
+      return true;
+    }catch(_){
+      return false;
+    }
+  }
+
+  function printHtml(html, title = 'מחברת — דוח PDF'){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.printHtml !== 'function') return false;
+    try{
+      // Remove auto-window.print script so Android PrintManager controls printing cleanly
+      const cleanHtml = String(html || '').replace(/<script>[\s\S]*?window\.print\(\)[\s\S]*?<\/script>/gi, '');
+      plugin.printHtml({ html: cleanHtml, title: String(title || 'מחברת — דוח PDF') }).catch(err => {
+        console.warn('Native print failed:', err);
+      });
+      return true;
+    }catch(_){
+      return false;
+    }
+  }
+
+  async function biometricAvailable(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.biometricCheck !== 'function') return false;
+    try{
+      const res = await plugin.biometricCheck();
+      return !!(res && res.available);
+    }catch(_){
+      return false;
+    }
+  }
+
+  async function biometricAuthenticate(title = 'פתיחת מחברת', subtitle = 'אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד מכשיר'){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.biometricAuthenticate !== 'function') return { ok: false, reason: 'unavailable' };
+    try{
+      return await plugin.biometricAuthenticate({ title, subtitle });
+    }catch(err){
+      return { ok: false, reason: String(err?.message || err || 'cancelled') };
+    }
+  }
+
+  async function getAppVersion(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.getAppVersion !== 'function') return null;
+    try{
+      return await plugin.getAppVersion();
+    }catch(_){
+      return null;
+    }
+  }
+
+  async function checkForUpdate(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.checkForUpdate !== 'function') return null;
+    try{
+      return await plugin.checkForUpdate({});
+    }catch(err){
+      return { hasUpdate: false, error: String(err?.message || err || 'check_failed') };
+    }
+  }
+
+  async function downloadAndInstallApk(url){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.downloadAndInstallApk !== 'function') return { started: false, error: 'unavailable' };
+    try{
+      return await plugin.downloadAndInstallApk(url ? { url } : {});
+    }catch(err){
+      return { started: false, error: String(err?.message || err || 'download_failed') };
+    }
+  }
+
+  async function saveAndShareFile(filename, content, mimeType = 'application/json', opts = {}){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.saveAndShareFile !== 'function') return null;
+    try{
+      return await plugin.saveAndShareFile({
+        filename: String(filename || 'export.json'),
+        content: String(content || ''),
+        mimeType: String(mimeType || 'application/octet-stream'),
+        share: opts.share !== false,
+        saveToDownloads: opts.saveToDownloads !== false
+      });
+    }catch(err){
+      return { ok: false, error: String(err?.message || err || 'save_failed') };
+    }
+  }
+
+  async function googleDriveAuth(opts = {}){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.googleDriveAuth !== 'function') return { ok: false, reason: 'unavailable' };
+    try{
+      return await plugin.googleDriveAuth({
+        interactive: opts.interactive !== false,
+        forceConsent: !!opts.forceConsent,
+        scope: opts.scope || 'https://www.googleapis.com/auth/drive.appdata'
+      });
+    }catch(err){
+      return { ok: false, reason: String(err?.message || err || 'auth_failed') };
+    }
+  }
+
+  async function googleDriveClearToken(full = false){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.googleDriveClearToken !== 'function') return;
+    try{
+      await plugin.googleDriveClearToken({ full: !!full });
+    }catch(_){}
+  }
+
+  function ltrRange(a, b){
+    if(!a && !b) return '';
+    return `\u2066${a || ''}–${b || ''}\u2069`;
+  }
+
+  function buildLiveStateSnapshot(){
+    const shiftsList = typeof window.getAllShifts === 'function' ? window.getAllShifts() : [];
+    const todayIso = typeof window.localDateIso === 'function'
+      ? window.localDateIso()
+      : new Date().toISOString().slice(0, 10);
+    const yesterdayIso = typeof window.localDateIso === 'function'
+      ? window.localDateIso(new Date(Date.now() - 86400000))
+      : new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+    const activeRec = typeof window.activeTripRecord === 'function' ? window.activeTripRecord() : null;
+    const liveNow = typeof window.currentLiveShift === 'function' ? window.currentLiveShift() : null;
+
+    // Exact same priority as #todayDashboard:
+    // 1. Shift with an actively running trip
+    // 2. Shift that is currently live right now (handles 2 shifts on the same day!)
+    // 3. Today's shift that still has an unstarted planned trip
+    // 4. First non-leave shift today / any shift today / overnight yesterday shift with unstarted trip
+    let sh = activeRec?.shift || liveNow || null;
+    if(!sh){
+      const todays = shiftsList
+        .filter(x => x && x.date === todayIso && !(x.dayType === 'sick' || x.dayType === 'vacation'))
+        .sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+      const withUpcomingTrip = todays.find(x => typeof window.nextUnstartedPlannedTrip === 'function' && window.nextUnstartedPlannedTrip(x));
+      sh = withUpcomingTrip || todays[todays.length - 1] || shiftsList.find(x => x && x.date === todayIso) || null;
+    }
+    if(!sh){
+      const yShift = shiftsList.find(x => x && x.date === yesterdayIso && typeof window.nextUnstartedPlannedTrip === 'function' && window.nextUnstartedPlannedTrip(x));
+      if(yShift) sh = yShift;
+    }
+
+    const activeTripNotifEnabled = typeof window.isActiveTripNotifEnabled === 'function'
+      ? window.isActiveTripNotifEnabled()
+      : true;
+
+    if(!sh){
+      return {
+        hasShift: false,
+        shiftId: '',
+        shiftDate: todayIso,
+        shiftLabel: 'אין משמרת היום',
+        shiftTimes: '',
+        lineLabel: '',
+        activeTrip: null,
+        nextTrip: null,
+        completedTrips: 0,
+        totalTrips: 0,
+        activeTripNotifEnabled
+      };
+    }
+
+    const trips = typeof window.normalizedTrips === 'function' ? window.normalizedTrips(sh) : (Array.isArray(sh.trips) ? sh.trips : []);
+    const active = activeRec && activeRec.shift?.id === sh.id
+      ? activeRec.trip
+      : (trips.find(t => t && t.active && !t.endTime) || null);
+    const next = typeof window.nextUnstartedPlannedTrip === 'function' ? window.nextUnstartedPlannedTrip(sh) : null;
+    const completedTrips = trips.filter(t => t && t.endTime && !t.active).length;
+
+    const ddLabel = sh.ddNumber ? `${String(sh.ddType || 'DD').toUpperCase()}${sh.ddNumber}` : '';
+    const shiftTimes = (sh.start || sh.end) ? ltrRange(sh.start, sh.end) : '';
+    const shiftLabel = [ddLabel, shiftTimes].filter(Boolean).join(' · ') || 'משמרת היום';
+    const lineLabel = typeof window.lineLabelHe === 'function' && typeof window.shiftLine === 'function'
+      ? window.lineLabelHe(window.shiftLine(sh))
+      : '';
+
+    const toEpochMs = (dateStr, hm, shiftStartHm) => {
+      if(!dateStr || !hm) return 0;
+      const [y, m, d] = String(dateStr).split('-').map(Number);
+      const [hh, mm] = String(hm).split(':').map(Number);
+      if(!y || !m || !d || Number.isNaN(hh) || Number.isNaN(mm)) return 0;
+      const dt = new Date(y, m - 1, d, 0, 0, 0, 0);
+      dt.setMinutes(hh * 60 + mm);
+      const sMin = typeof window.hmToMinutes === 'function' ? window.hmToMinutes(shiftStartHm) : null;
+      const tMin = hh * 60 + mm;
+      if(sMin !== null && tMin < sMin && hh < 12){
+        dt.setDate(dt.getDate() + 1);
+      }
+      return dt.getTime();
+    };
+
+    const activeObj = active ? {
+      id: String(active.id || ''),
+      startTime: String(active.startTime || ''),
+      startEpochMs: toEpochMs(sh.date, active.startTime, sh.start),
+      plannedStart: String(active.plannedStart || ''),
+      plannedEnd: String(active.plannedEnd || ''),
+      route: [active.startPoint, active.endPoint].filter(Boolean).join(' ← '),
+      rb: String(active.rb || active.plannedRb || ''),
+      trainNumber: String(active.trainNumber || ''),
+      isEmpty: typeof window.isEmptyTrip === 'function' ? window.isEmptyTrip(active) : false
+    } : null;
+
+    const nextObj = next ? {
+      id: String(next.id || ''),
+      plannedStart: String(next.plannedStart || ''),
+      plannedEnd: String(next.plannedEnd || ''),
+      route: [next.startPoint, next.endPoint].filter(Boolean).join(' ← '),
+      rb: String(next.rb || next.plannedRb || ''),
+      trainNumber: String(next.trainNumber || '')
+    } : null;
+
+    return {
+      hasShift: true,
+      shiftId: String(sh.id || ''),
+      shiftDate: String(sh.date || todayIso),
+      shiftLabel,
+      shiftTimes,
+      lineLabel,
+      activeTrip: activeObj,
+      nextTrip: nextObj,
+      completedTrips,
+      totalTrips: trips.length,
+      activeTripNotifEnabled
+    };
+  }
+
+  function buildUpcomingAlarms(){
+    const shiftsList = typeof window.getAllShifts === 'function' ? window.getAllShifts() : [];
+    const settings = typeof window.readStoredSettings === 'function' ? window.readStoredSettings() : {};
+    const notifPrefs = settings.notificationPreferences || {};
+    const shiftReminderOn = !!notifPrefs.shift?.enabled;
+    const shiftLeadMin = Math.max(1, Number(notifPrefs.shift?.leadMinutes || 60));
+    const preTripOn = typeof window.isPreTripNotifEnabled === 'function'
+      ? window.isPreTripNotifEnabled()
+      : (settings.preTripNotifEnabled !== false);
+
+    const now = Date.now();
+    const horizonShift = now + 14 * 86400 * 1000;
+    const horizonTrip = now + 48 * 3600 * 1000;
+    const alarms = [];
+
+    const parseLocalDateTime = (dateStr, hm, refShiftStartHm = null) => {
+      if(!dateStr || !hm) return null;
+      const [y, m, d] = String(dateStr).split('-').map(Number);
+      const [hh, mm] = String(hm).split(':').map(Number);
+      if(!y || !m || !d || Number.isNaN(hh) || Number.isNaN(mm)) return null;
+      const dt = new Date(y, m - 1, d, 0, 0, 0, 0);
+      const mins = hh * 60 + mm;
+      dt.setMinutes(mins);
+      if(refShiftStartHm){
+        const sMin = typeof window.hmToMinutes === 'function' ? window.hmToMinutes(refShiftStartHm) : null;
+        if(sMin !== null && mins < sMin && hh < 12){
+          dt.setDate(dt.getDate() + 1);
+        }
+      }
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    };
+
+    for(const sh of shiftsList){
+      if(!sh || sh.dayType === 'sick' || sh.dayType === 'vacation') continue;
+
+      if(shiftReminderOn && sh.date && sh.start){
+        const startDt = parseLocalDateTime(sh.date, sh.start);
+        if(startDt){
+          const fireAt = startDt.getTime() - shiftLeadMin * 60000;
+          if(fireAt > now + 5000 && fireAt <= horizonShift){
+            const dd = sh.ddNumber ? `${String(sh.ddType || 'DD').toUpperCase()}${sh.ddNumber}` : '';
+            const leadText = shiftLeadMin < 60
+              ? `${shiftLeadMin} דקות`
+              : (shiftLeadMin === 60 ? 'שעה' : (shiftLeadMin % 60 === 0 ? `${shiftLeadMin / 60} שעות` : `${shiftLeadMin} דקות`));
+            alarms.push({
+              id: `shift_${sh.id}`,
+              kind: 'pre-shift',
+              fireAtMs: fireAt,
+              title: 'תזכורת למשמרת',
+              body: `המשמרת שלך מתחילה בעוד ${leadText}${dd ? ' · ' + dd : ''} · ${sh.start}`,
+              shiftId: String(sh.id || ''),
+              tripId: ''
+            });
+          }
+        }
+      }
+
+      if(preTripOn){
+        const trips = typeof window.normalizedTrips === 'function' ? window.normalizedTrips(sh) : (Array.isArray(sh.trips) ? sh.trips : []);
+        for(const t of trips){
+          if(!t || !t.plannedStart || t.startTime || t.endTime) continue;
+          const tDt = parseLocalDateTime(sh.date, t.plannedStart, sh.start);
+          if(!tDt) continue;
+          const fireAt = tDt.getTime() - 10 * 60000;
+          if(fireAt > now + 5000 && fireAt <= horizonTrip){
+            const route = [t.startPoint, t.endPoint].filter(Boolean).join(' ← ');
+            const rb = t.rb || t.plannedRb || '';
+            const bodyParts = [];
+            if(route) bodyParts.push(route);
+            if(t.plannedEnd) bodyParts.push(`עד ${t.plannedEnd}`);
+            if(rb) bodyParts.push(rb);
+            alarms.push({
+              id: `trip_${sh.id}_${t.id}`,
+              kind: 'pre-trip',
+              fireAtMs: fireAt,
+              title: `סיבוב מתחיל בעוד 10 דק׳ (${t.plannedStart})`,
+              body: bodyParts.join(' · ') || 'הקש להתחלת הסיבוב המתוכנן',
+              shiftId: String(sh.id || ''),
+              tripId: String(t.id || '')
+            });
+          }
+        }
+      }
+    }
+
+    alarms.sort((a, b) => a.fireAtMs - b.fireAtMs);
+    return alarms.slice(0, 60);
+  }
+
+  function syncLiveState(force = false){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.syncLiveState !== 'function') return false;
+    try{
+      const snap = buildLiveStateSnapshot();
+      const hash = JSON.stringify(snap);
+      if(!force && hash === _lastSyncHash) return true;
+      _lastSyncHash = hash;
+      plugin.syncLiveState(snap).catch(()=>{});
+      return true;
+    }catch(_){
+      return false;
+    }
+  }
+
+  function syncAlarms(force = false){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.syncAlarms !== 'function') return false;
+    try{
+      const alarms = buildUpcomingAlarms();
+      const hash = JSON.stringify(alarms);
+      if(!force && hash === _lastAlarmsHash) return true;
+      _lastAlarmsHash = hash;
+      plugin.syncAlarms({ alarms }).catch(()=>{});
+      return true;
+    }catch(_){
+      return false;
+    }
+  }
+
+  function syncAll(force = false){
+    if(!isNative()) return false;
+    syncLiveState(force);
+    syncAlarms(force);
+    return true;
+  }
+
+  function scheduleStorageSync(){
+    if(_storageSyncTimer) clearTimeout(_storageSyncTimer);
+    _storageSyncTimer = setTimeout(() => {
+      _storageSyncTimer = null;
+      syncAll(true);
+    }, 45);
+  }
+
+  function installStorageAutoSync(){
+    try{
+      const origSetItem = Storage.prototype.setItem;
+      if(origSetItem.__salaryNativeWrapped) return;
+      const wrapped = function(key, val){
+        origSetItem.call(this, key, val);
+        if(this === window.localStorage && (key === 'salaryApp.shifts.v1' || key === 'salaryApp.settings.v1')){
+          scheduleStorageSync();
+        }
+      };
+      wrapped.__salaryNativeWrapped = true;
+      Storage.prototype.setItem = wrapped;
+    }catch(_){}
+  }
+
+  function handleNativeAction(payload){
+    if(!payload || typeof payload !== 'object') return;
+    const action = String(payload.action || '').trim();
+    const shiftId = String(payload.shiftId || '').trim();
+    const tripId = String(payload.tripId || '').trim();
+    if(!action) return;
+
+    // Deduplicate identical actions delivered within 2.5 seconds (prevents double-start alert!)
+    const key = `${action}|${shiftId}|${tripId}`;
+    const now = Date.now();
+    if(key === _lastActionKey && (now - _lastActionAt) < 2500){
+      return;
+    }
+    _lastActionKey = key;
+    _lastActionAt = now;
+
+    const run = () => {
+      if(action === 'start-trip' && shiftId && tripId){
+        // If this exact trip is already active, just open today cleanly without alert
+        const active = typeof window.activeTripRecord === 'function' ? window.activeTripRecord() : null;
+        if(active && active.shift?.id === shiftId && active.trip?.id === tripId){
+          if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+          syncAll(true);
+          return;
+        }
+        if(typeof window.startPlannedTripNow === 'function'){
+          window.startPlannedTripNow(shiftId, tripId);
+        }
+      }else if(action === 'finish-trip' && shiftId && tripId){
+        if(typeof window.finishActiveTripNow === 'function'){
+          window.finishActiveTripNow(shiftId, tripId);
+        }
+      }else if(action === 'edit-trip' && shiftId){
+        if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+        if(typeof window.openTripModal === 'function'){
+          window.openTripModal(shiftId, tripId || '');
+          setTimeout(() => {
+            const trainInp = document.getElementById('tripTrainNumber');
+            if(trainInp){
+              try{ trainInp.focus(); trainInp.select(); }catch(_){}
+            }
+          }, 180);
+        }
+      }else if(action === 'open-today'){
+        if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+      }
+      setTimeout(() => syncAll(true), 120);
+    };
+
+    if(document.readyState === 'complete') run();
+    else setTimeout(run, 250);
+  }
+
+  async function initNativeBridge(){
+    const plugin = getPlugin();
+    if(!plugin) return;
+
+    document.documentElement.classList.add('is-native-android');
+    installStorageAutoSync();
+
+    if(!_permissionsRequested && typeof plugin.requestPermissions === 'function'){
+      _permissionsRequested = true;
+      try{ await plugin.requestPermissions(); }catch(_){}
+    }
+
+    if(typeof plugin.addListener === 'function'){
+      try{
+        plugin.addListener('nativeAction', payload => handleNativeAction(payload));
+      }catch(_){}
+    }
+
+    window.addEventListener('salaryNativeAction', ev => handleNativeAction(ev?.detail));
+
+    let _pendingUpdateInfo = null;
+    let _updateDownloading = false;
+    let _lastUpdateCheckAt = 0;
+
+    function setUpdateProgress(pct, noteText){
+      const wrap = document.getElementById('updateProgressWrap');
+      const fill = document.getElementById('updateProgressFill');
+      const note = document.getElementById('updateBannerNote');
+      const settingsStatus = document.getElementById('nativeAppUpdateStatus');
+      if(wrap){
+        if(pct >= 0) wrap.classList.remove('hidden');
+        else wrap.classList.add('hidden');
+      }
+      if(fill && pct >= 0) fill.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+      if(note && noteText) note.textContent = noteText;
+      if(settingsStatus && noteText) settingsStatus.textContent = noteText;
+    }
+
+    async function runApkInstall(){
+      if(_updateDownloading) return;
+      _updateDownloading = true;
+      const btn = document.getElementById('applyUpdate');
+      const settingsBtn = document.getElementById('installNativeUpdateBtn');
+      if(btn){ btn.disabled = true; btn.textContent = 'מוריד עדכון...'; }
+      if(settingsBtn){ settingsBtn.disabled = true; settingsBtn.textContent = 'מוריד עדכון...'; }
+      setUpdateProgress(4, 'מוריד את העדכון החדש — כל הנתונים והמשמרות יישמרו...');
+      try{
+        const res = await downloadAndInstallApk(_pendingUpdateInfo?.apkUrl || '');
+        if(res?.needsInstallPermission){
+          setUpdateProgress(-1, 'אשר בהגדרות שנפתחו התקנת עדכונים מ״מחברת״, חזור לכאן ולחץ שוב על «עדכן עכשיו».');
+        }else if(res?.started){
+          setUpdateProgress(100, 'העדכון ירד! לחץ «עדכן» בחלון ההתקנה של אנדרואיד.');
+        }else{
+          setUpdateProgress(-1, 'שגיאה בהורדת העדכון. בדוק חיבור אינטרנט ונסה שוב.');
+        }
+      }finally{
+        _updateDownloading = false;
+        if(btn){ btn.disabled = false; btn.textContent = 'עדכן עכשיו'; }
+        if(settingsBtn){ settingsBtn.disabled = false; settingsBtn.textContent = 'הורד והתקן עדכון'; }
+      }
+    }
+
+    async function checkNativeAppUpdate(interactive = false){
+      _lastUpdateCheckAt = Date.now();
+      const statusEl = document.getElementById('nativeAppUpdateStatus');
+      const installBtn = document.getElementById('installNativeUpdateBtn');
+      const checkBtn = document.getElementById('checkNativeUpdateBtn');
+      if(interactive && statusEl) statusEl.textContent = 'בודק אם קיימת גרסה חדשה...';
+      if(interactive && checkBtn) checkBtn.disabled = true;
+      try{
+        const info = await checkForUpdate();
+        if(!info || info.error){
+          if(interactive && statusEl) statusEl.textContent = 'לא ניתן לבדוק עדכונים כרגע (אין חיבור לרשת).';
+          return info;
+        }
+        const verEl = document.getElementById('nativeAppVersionText');
+        if(verEl && info.localVersionName){
+          verEl.textContent = `גרסה מותקנת: v${info.localVersionName} (בנייה ${info.localVersionCode || ''})`;
+        }
+        if(info.hasUpdate){
+          _pendingUpdateInfo = info;
+          const banner = document.getElementById('updateBanner');
+          const title = document.getElementById('updateBannerTitle');
+          const note = document.getElementById('updateBannerNote');
+          const applyBtn = document.getElementById('applyUpdate');
+          if(title) title.textContent = `גרסה ${info.remoteVersionName || ''} זמינה לאנדרואיד`;
+          if(note) note.textContent = info.notes || 'העדכון מותקן על גבי האפליקציה בלי למחוק משמרות והגדרות.';
+          if(applyBtn){
+            applyBtn.textContent = 'עדכן עכשיו';
+            applyBtn.disabled = false;
+            applyBtn.onclick = runApkInstall;
+          }
+          if(banner) banner.classList.remove('hidden');
+          if(statusEl) statusEl.textContent = `זמינה גרסה חדשה v${info.remoteVersionName} (בנייה ${info.remoteVersionCode}).`;
+          if(installBtn){
+            installBtn.classList.remove('hidden');
+            installBtn.onclick = runApkInstall;
+          }
+        }else{
+          if(installBtn) installBtn.classList.add('hidden');
+          if(interactive && statusEl){
+            statusEl.textContent = `האפליקציה מעודכנת לגרסה האחרונה (v${info.localVersionName || ''}).`;
+          }
+        }
+        return info;
+      }finally{
+        if(interactive && checkBtn) checkBtn.disabled = false;
+      }
+    }
+
+    try{
+      if(typeof plugin.addListener === 'function'){
+        plugin.addListener('apkDownloadProgress', (p) => {
+          const pct = Math.max(0, Math.min(100, Number(p?.percent || 0)));
+          setUpdateProgress(pct, `מוריד עדכון... ${pct}%`);
+        });
+      }
+    }catch(_){}
+
+    // Reveal native-only update card in Settings
+    const nativeUpdateCard = document.getElementById('nativeAppUpdateCard');
+    if(nativeUpdateCard){
+      nativeUpdateCard.classList.remove('hidden');
+      getAppVersion().then(v => {
+        const verEl = document.getElementById('nativeAppVersionText');
+        if(verEl && v?.versionName){
+          verEl.textContent = `גרסה מותקנת: v${v.versionName} (בנייה ${v.versionCode || ''})`;
+        }
+      });
+      const checkBtn = document.getElementById('checkNativeUpdateBtn');
+      if(checkBtn) checkBtn.onclick = () => checkNativeAppUpdate(true);
+    }
+
+    try{
+      const capApp = window.Capacitor?.Plugins?.App;
+      if(capApp && typeof capApp.addListener === 'function'){
+        capApp.addListener('backButton', ({ canGoBack }) => {
+          if(typeof window.closeTopOpenAppModal === 'function' && window.closeTopOpenAppModal()){
+            return;
+          }
+          if(canGoBack || window.history.length > 1){
+            window.history.back();
+          }else if(typeof capApp.minimizeApp === 'function'){
+            capApp.minimizeApp();
+          }
+        });
+        capApp.addListener('appStateChange', ({ isActive }) => {
+          if(isActive){
+            consumePending();
+            syncAll(true);
+            if(Date.now() - _lastUpdateCheckAt > 30 * 60 * 1000){
+              checkNativeAppUpdate(false);
+            }
+          }
+        });
+      }
+    }catch(_){}
+
+    window.addEventListener('salary-shift-changed', () => setTimeout(() => syncAll(true), 80));
+    window.addEventListener('salary-notification-settings-changed', () => setTimeout(() => syncAll(true), 80));
+
+    async function consumePending(){
+      if(typeof plugin.consumePendingAction !== 'function') return;
+      try{
+        const res = await plugin.consumePendingAction();
+        if(res && res.action) handleNativeAction(res);
+      }catch(_){}
+    }
+
+    await consumePending();
+    if(typeof window.initBiometricLock === 'function'){
+      window.initBiometricLock();
+    }
+    setTimeout(() => syncAll(true), 350);
+    setTimeout(() => checkNativeAppUpdate(false), 1800);
+  }
+
+  window.SalaryNativeBridge = {
+    isNative,
+    haptic,
+    printHtml,
+    biometricAvailable,
+    biometricAuthenticate,
+    getAppVersion,
+    checkForUpdate,
+    downloadAndInstallApk,
+    saveAndShareFile,
+    googleDriveAuth,
+    googleDriveClearToken,
+    syncLiveState,
+    syncAlarms,
+    syncAll,
+    handleNativeAction
+  };
+
+  if(typeof document !== 'undefined'){
+    if(document.readyState === 'loading'){
+      document.addEventListener('DOMContentLoaded', () => setTimeout(initNativeBridge, 100));
+    }else{
+      setTimeout(initNativeBridge, 100);
+    }
+  }
+})();
