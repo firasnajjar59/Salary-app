@@ -5,8 +5,52 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=119;
-const APP_VERSION_LABEL='2.4.4';
+const APP_VERSION=120;
+const APP_VERSION_LABEL='2.5.0';
+window.APP_VERSION=APP_VERSION;
+window.APP_VERSION_LABEL=APP_VERSION_LABEL;
+const APP_MODE_KEY='salaryApp.appMode.v1';
+function getStoredAppModeRaw(){
+  try{ return localStorage.getItem(APP_MODE_KEY)||''; }catch(_){ return ''; }
+}
+function getAppMode(){
+  return getStoredAppModeRaw()==='salary' ? 'salary' : 'full';
+}
+function applyAppMode(mode){
+  const m=mode==='salary' ? 'salary' : 'full';
+  document.documentElement.dataset.appMode=m;
+  const isSalary=m==='salary';
+  const sel=$('shiftSpecialFilter');
+  if(sel){
+    sel.querySelectorAll('option[data-feature="docs"]').forEach(opt=>{
+      opt.hidden=isSalary;
+      opt.disabled=isSalary;
+    });
+    if(isSalary && (sel.value==='hasReport' || sel.value==='hasApproval')){
+      sel.value='all';
+    }
+  }
+  document.querySelectorAll('[data-app-mode-choice]').forEach(btn=>{
+    const active=btn.dataset.appModeChoice===m;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-checked',active?'true':'false');
+  });
+  if(isSalary && typeof currentActiveTab!=='undefined' && currentActiveTab==='todayDashboard' && typeof showAppTab==='function'){
+    showAppTab('mainDashboard',{historyMode:'replace'});
+  }
+}
+function setAppMode(mode,{silent=false}={}){
+  const m=mode==='salary' ? 'salary' : 'full';
+  try{ localStorage.setItem(APP_MODE_KEY,m); }catch(_){}
+  applyAppMode(m);
+  if(!silent){
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    try{ window.dispatchEvent(new CustomEvent('salary-notification-settings-changed')); }catch(_){}
+  }
+}
+window.getAppMode=getAppMode;
+window.setAppMode=setAppMode;
+applyAppMode(getAppMode());
 if($('aboutVersionLabel')) $('aboutVersionLabel').textContent=APP_VERSION_LABEL;
 function formatDateInputValue(value){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||''));
@@ -4192,8 +4236,8 @@ function renderShifts(){
              ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
              ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}`}
         ${complianceWarnings.map(w=>`<span class="pill pill-warning" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
-        ${reports.length?`<span class="pill pill-report">${escapeHtml(reportBadgeText)}</span>`:''}
-        ${approvals.length?`<span class="pill pill-approval">${escapeHtml(approvalBadgeText)}</span>`:''}
+        ${reports.length?`<span class="pill pill-report" data-feature="docs">${escapeHtml(reportBadgeText)}</span>`:''}
+        ${approvals.length?`<span class="pill pill-approval" data-feature="docs">${escapeHtml(approvalBadgeText)}</span>`:''}
       </div>
 
       ${sh.notes?`<div class="muted" style="font-size:12.5px;margin-top:6px">${escapeHtml(sh.notes)}</div>`:''}
@@ -4888,7 +4932,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       </div>`}
     </div>
 
-    ${isLeave?'':`<details class="shift-section-accordion">
+    ${isLeave?'':`<details class="shift-section-accordion" data-feature="docs">
       <summary>
         <h3>מה קרה במשמרת</h3>
         <span class="shift-acc-end">
@@ -4907,7 +4951,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
         <div class="report-text">${escapeHtml(sh.notes)}</div>
       </div>`:''}
 
-    ${isLeave?'':`<details class="shift-section-accordion">
+    ${isLeave?'':`<details class="shift-section-accordion" data-feature="docs">
       <summary>
         <h3>נסיעות / חצאי סיבוב</h3>
         <span class="shift-acc-end">
@@ -4921,7 +4965,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       </div>
     </details>`}
 
-    <div class="shift-details-section">
+    <div class="shift-details-section" data-feature="docs">
       <div class="shift-head" style="margin-bottom:8px">
         <h3 style="margin:0">אישורים ושינויים במשמרת</h3>
         <span class="filter-count">${normalizedApprovals(sh).length} רישומים</span>
@@ -4933,7 +4977,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
       </div>
     </div>
 
-    <div class="shift-details-section">
+    <div class="shift-details-section" data-feature="docs">
       <div class="shift-head" style="margin-bottom:8px">
         <h3 style="margin:0">דוחות נהג</h3>
         <span class="filter-count">${normalizedReports(sh).length} דוחות</span>
@@ -8064,7 +8108,8 @@ function buildBackupPayload(){
       fonts: fontsData && typeof fontsData==='object'?fontsData:{},
       netGoal: Number.isFinite(netGoalData) && netGoalData>0 ? netGoalData : 0,
       leaveBalance: leaveBalanceData && typeof leaveBalanceData==='object' && !Array.isArray(leaveBalanceData)?leaveBalanceData:{},
-      reportTemplates: Array.isArray(reportTemplatesData)?reportTemplatesData:[]
+      reportTemplates: Array.isArray(reportTemplatesData)?reportTemplatesData:[],
+      appMode: getAppMode()
     }
   };
 }
@@ -8297,6 +8342,10 @@ function applyBackupPayload(payload){
   }
   if(Array.isArray(payload.data.reportTemplates)){
     localStorage.setItem(APP_REPORT_TPL_KEY,JSON.stringify(payload.data.reportTemplates));
+  }
+  if(payload.data.appMode==='salary' || payload.data.appMode==='full'){
+    localStorage.setItem(APP_MODE_KEY,payload.data.appMode);
+    applyAppMode(payload.data.appMode);
   }
 }
 
@@ -9717,6 +9766,7 @@ function initModalBackGuard(){
 }
 
 function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate=null}={}){
+  if(tabId==='todayDashboard' && getAppMode()==='salary') tabId='mainDashboard';
   if(!APP_TABS.includes(tabId)) return;
 
   // Save scroll position of the tab we are leaving
@@ -10015,10 +10065,38 @@ if(!initialRoute){
 }
 if(!initialRoute){
   const hasShiftToday=shifts.some(sh=>sh.date===currentDate);
-  initialRoute={tab:hasShiftToday?'todayDashboard':'mainDashboard'};
+  initialRoute={tab:(hasShiftToday && getAppMode()!=='salary')?'todayDashboard':'mainDashboard'};
 }
 applyRouteObject(initialRoute,{historyMode:'replace'});
 initModalBackGuard();
+(function initAppModeControls(){
+  applyAppMode(getAppMode());
+  $('appModeBtnSalary')?.addEventListener('click',()=>setAppMode('salary'));
+  $('appModeBtnFull')?.addEventListener('click',()=>setAppMode('full'));
+
+  const stored=getStoredAppModeRaw();
+  if(!stored){
+    if(shifts.length>0){
+      // Existing users stay on full mode seamlessly
+      setAppMode('full',{silent:true});
+    }else{
+      const modal=$('appModeOnboardingModal');
+      if(modal){
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden','false');
+        document.body.classList.add('modal-open');
+        const choose=mode=>{
+          setAppMode(mode);
+          modal.classList.add('hidden');
+          modal.setAttribute('aria-hidden','true');
+          document.body.classList.remove('modal-open');
+        };
+        $('onboardModeSalaryBtn')?.addEventListener('click',()=>choose('salary'));
+        $('onboardModeFullBtn')?.addEventListener('click',()=>choose('full'));
+      }
+    }
+  }
+})();
 const syncHapticsUi=()=>{
   const mainOn=!!$('hapticsEnabled')?.checked;
   if($('hapticsAllClicks')) $('hapticsAllClicks').disabled=!mainOn;
