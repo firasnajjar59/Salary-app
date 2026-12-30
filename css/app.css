@@ -6768,6 +6768,33 @@ html[data-theme=dark] .android-guide-btn{
   background:rgba(255,255,255,.06);
 }
 
+/* Google Drive auto-backup toggle */
+.drive-auto-toggle{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-top:12px;
+  padding:10px 12px;
+  border-radius:12px;
+  border:1.5px solid var(--line);
+  background:var(--surface,#f8fafc);
+  font-size:13.5px;
+  font-weight:700;
+  color:var(--text);
+  cursor:pointer;
+}
+.drive-auto-toggle.hidden{display:none!important}
+html[data-theme=dark] .drive-auto-toggle{
+  background:rgba(255,255,255,.04);
+}
+.drive-auto-toggle input[type="checkbox"]{
+  width:18px;
+  height:18px;
+  margin:0;
+  accent-color:var(--app-accent,#2563eb);
+  flex:0 0 auto;
+}
+
 
 
 

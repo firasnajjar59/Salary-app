@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=126">
+  <link rel="stylesheet" href="./css/app.css?v=127">
 </head>
 <body>
 <header>
@@ -1106,18 +1106,23 @@
       </details>
     </div>
 
-<div class="card settings-accordion">
+<div class="card settings-accordion" id="googleDriveSettingsCard">
       <details>
-        <summary>גיבוי Google Drive</summary>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M6.5 18h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.3 4.2 4.2 0 0 0 6.5 18z"/></svg></span><span>גיבוי Google Drive</span></span></summary>
         <div class="settings-accordion-body">
-          <p class="note">הגיבוי נשמר באזור הפרטי של Salary App ב-Google Drive (appDataFolder), ואינו מופיע ברשימת הקבצים הרגילה ב-Drive.</p>
+          <p class="note">כל הנתונים נשמרים בטלפון שלך בלבד, והגיבוי נשמר בתיקייה פרטית בתוך <strong>חשבון ה-Google Drive האישי שלך</strong> (<span dir="ltr">appDataFolder</span>) — בלי גישה לאף אחד אחר.</p>
           <div class="grid">
             <button class="secondary" id="connectDriveBtn" type="button">חבר Google Drive</button>
             <button class="secondary" id="cloudBackupBtn" type="button">גבה עכשיו</button>
             <button class="secondary" id="cloudRestoreBtn" type="button">שחזר מהענן</button>
+            <button class="danger hidden" id="disconnectDriveBtn" type="button">נתק Google Drive</button>
           </div>
+          <label id="driveAutoBackupWrap" class="drive-auto-toggle hidden">
+            <input id="driveAutoBackupToggle" type="checkbox" checked>
+            <span>גיבוי אוטומטי כל 24 שעות (ממכשיר זה בלבד)</span>
+          </label>
           <div id="cloudBackupStatus" class="note" style="margin-top:10px">Google Drive עדיין לא חובר.</div>
-          <p class="note" style="margin-top:8px">לאחר החיבור, האפליקציה מנסה לבצע גיבוי אוטומטי פעם ב-24 שעות כשהיא נפתחת או פעילה. אם Google דורשת הרשאה מחדש, יש ללחוץ על גבה עכשיו.</p>
+          <p class="note" style="margin-top:8px">🛡️ <strong>הגנה מדריסה:</strong> אם קיים בענן גיבוי עדכני יותר או עם יותר משמרות מהתקנה אחרת (למשל מאפליקציית האנדרואיד לעומת הדפדפן), הגיבוי האוטומטי יושהה כדי לא לדרוס נתונים. אם עברת מהדפדפן לאפליקציית האנדרואיד — מומלץ ללחוץ <strong>«נתק Google Drive»</strong> בגרסה שבה אינך משתמש.</p>
           <p class="note"><a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a></p>
         </div>
       </details>
@@ -2224,10 +2229,10 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=126"></script>
-<script src="./js/native-bridge.js?v=126"></script>
-<script src="./js/roster-import.js?v=126"></script>
-<script src="./js/company-compare.js?v=126"></script>
+<script src="./js/app.js?v=127"></script>
+<script src="./js/native-bridge.js?v=127"></script>
+<script src="./js/roster-import.js?v=127"></script>
+<script src="./js/company-compare.js?v=127"></script>
 
 
 <script type="module" src="./js/push.js"></script>

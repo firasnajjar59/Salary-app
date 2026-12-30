@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=126;
-const APP_VERSION_LABEL='2.5.6';
+const APP_VERSION=127;
+const APP_VERSION_LABEL='2.5.7';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -8204,6 +8204,9 @@ function buildBackupPayload(){
     app: 'salary-work-hours',
     backupVersion: 1,
     exportedAt: new Date().toISOString(),
+    sourceDeviceId: getDriveDeviceId(),
+    sourcePlatform: getDrivePlatformLabel(),
+    shiftCount: Array.isArray(shiftsData) ? shiftsData.length : 0,
     data: {
       shifts: shiftsData,
       settings: settingsData,
@@ -8219,6 +8222,31 @@ function buildBackupPayload(){
       appMode: getAppMode()
     }
   };
+}
+
+const KEY_DRIVE_DEVICE_ID='salaryApp.deviceId.v1';
+function getDriveDeviceId(){
+  try{
+    let id=localStorage.getItem(KEY_DRIVE_DEVICE_ID);
+    if(!id){
+      id='dev_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+      localStorage.setItem(KEY_DRIVE_DEVICE_ID,id);
+    }
+    return id;
+  }catch(_){
+    return 'dev_ephemeral';
+  }
+}
+
+function getDrivePlatformLabel(){
+  try{
+    if(typeof isRunningNativeApp==='function' && isRunningNativeApp()) return 'אפליקציית אנדרואיד';
+    if(window.SalaryNativeBridge?.isNative?.() || window.Capacitor?.isNativePlatform?.()) return 'אפליקציית אנדרואיד';
+  }catch(_){}
+  const ua=navigator.userAgent||'';
+  if(/Android/i.test(ua)) return 'דפדפן / PWA (אנדרואיד)';
+  if(/iPad|iPhone|iPod/i.test(ua)) return 'אייפון (PWA)';
+  return 'דפדפן / PWA';
 }
 
 function getDriveBackupMeta(){
@@ -8245,11 +8273,22 @@ function formatBackupDate(value){
 }
 
 function renderCloudBackupStatus(extra=''){
+  const meta=getDriveBackupMeta();
+  const connected=!!meta.connected;
+  const autoOn=meta.autoBackup!==false;
+
+  const connBtn=$('connectDriveBtn');
+  if(connBtn) connBtn.textContent=connected ? 'החלף חשבון / חבר מחדש' : 'חבר Google Drive';
+  $('disconnectDriveBtn')?.classList.toggle('hidden',!connected);
+  $('driveAutoBackupWrap')?.classList.toggle('hidden',!connected);
+  if($('driveAutoBackupToggle')) $('driveAutoBackupToggle').checked=autoOn;
+
   const el=$('cloudBackupStatus');
   if(!el) return;
-  const meta=getDriveBackupMeta();
-  const state=meta.connected ? 'Google Drive מחובר' : 'Google Drive עדיין לא חובר';
-  const last=`גיבוי אחרון: ${formatBackupDate(meta.lastBackupAt)}`;
+  const state=connected
+    ? (autoOn ? 'Google Drive מחובר (גיבוי אוטומטי פעיל)' : 'Google Drive מחובר (גיבוי אוטומטי כבוי)')
+    : 'Google Drive אינו מחובר';
+  const last=`גיבוי אחרון מכאן: ${formatBackupDate(meta.lastBackupAt)}`;
   el.textContent=extra ? `${state} · ${last} · ${extra}` : `${state} · ${last}`;
 }
 
@@ -8273,9 +8312,11 @@ function initDriveTokenClient(){
       driveTokenExpiresAt=Date.now()+(Number(response.expires_in||3600)*1000);
       const action=drivePendingAction;
       drivePendingAction=null;
-      saveDriveBackupMeta({connected:true});
+      const prevMeta=getDriveBackupMeta();
+      saveDriveBackupMeta({connected:true,autoBackup:prevMeta.autoBackup===false?false:true});
       try{
-        if(action==='backup' || action==='autoBackup' || action==='connect') await backupToDrive(action==='autoBackup');
+        if(action==='connect') await handleDriveConnected();
+        else if(action==='backup' || action==='autoBackup') await backupToDrive(action==='autoBackup');
         else if(action==='restore') await restoreFromDrive();
         else renderCloudBackupStatus('החיבור הצליח');
       }catch(e){
@@ -8299,7 +8340,7 @@ async function requestNativeDriveAccess(action,interactive=true){
   try{
     const res=await window.SalaryNativeBridge.googleDriveAuth({
       interactive,
-      forceConsent: action==='connect' && !meta.connected,
+      forceConsent: action==='connect',
       scope: DRIVE_SCOPE
     });
     if(!res || !res.ok || !res.accessToken){
@@ -8316,8 +8357,10 @@ async function requestNativeDriveAccess(action,interactive=true){
     }
     driveAccessToken=res.accessToken;
     driveTokenExpiresAt=Date.now()+(Number(res.expiresIn||3600)*1000);
-    saveDriveBackupMeta({connected:true});
-    if(action==='backup' || action==='autoBackup' || action==='connect'){
+    saveDriveBackupMeta({connected:true,autoBackup:meta.autoBackup===false?false:true});
+    if(action==='connect'){
+      await handleDriveConnected();
+    }else if(action==='backup' || action==='autoBackup'){
       await backupToDrive(action==='autoBackup');
     }else if(action==='restore'){
       await restoreFromDrive();
@@ -8332,12 +8375,12 @@ async function requestNativeDriveAccess(action,interactive=true){
 }
 
 function requestDriveAccess(action,interactive=true){
-  if(driveTokenValid()){
-    if(action==='backup' || action==='autoBackup' || action==='connect') return backupToDrive(action==='autoBackup');
+  if(action!=='connect' && driveTokenValid()){
+    if(action==='backup' || action==='autoBackup') return backupToDrive(action==='autoBackup');
     if(action==='restore') return restoreFromDrive();
     return;
   }
-  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.googleDriveAuth==='function'){
+  if(window.SalaryNativeBridge?.isNative?.() && typeof window.SalaryNativeBridge.googleDriveAuth==='function'){
     return requestNativeDriveAccess(action,interactive);
   }
   if(!initDriveTokenClient()){
@@ -8348,12 +8391,37 @@ function requestDriveAccess(action,interactive=true){
   drivePendingAction=action;
   const meta=getDriveBackupMeta();
   try{
-    driveTokenClient.requestAccessToken({prompt:(interactive && !meta.connected)?'consent':''});
+    const promptMode=(action==='connect') ? 'select_account consent' : ((interactive && !meta.connected)?'consent':'');
+    driveTokenClient.requestAccessToken({prompt:promptMode});
   }catch(e){
     drivePendingAction=null;
     console.error(e);
     renderCloudBackupStatus('לא ניתן לבקש הרשאת Google כרגע');
   }
+}
+
+async function disconnectGoogleDrive(){
+  if(!confirm('לנתק את Google Drive מהתקנה זו?\n\nהגיבוי הקיים שלך בענן לא יימחק, והמשמרות במכשיר נשמרות — פשוט לא יתבצעו מכאן גיבויים אוטומטיים.')) return;
+  const prevToken=driveAccessToken;
+  driveAccessToken='';
+  driveTokenExpiresAt=0;
+  drivePendingAction=null;
+  try{
+    if(prevToken && window.google?.accounts?.oauth2?.revoke){
+      window.google.accounts.oauth2.revoke(prevToken,()=>{});
+    }
+  }catch(_){}
+  try{
+    await window.SalaryNativeBridge?.googleDriveClearToken?.(true);
+  }catch(_){}
+  const meta=getDriveBackupMeta();
+  saveDriveBackupMeta({
+    connected:false,
+    autoBackup:false,
+    lastBackupAt:meta.lastBackupAt||''
+  });
+  renderCloudBackupStatus('נותק — לא יתבצעו גיבויים מהתקנה זו');
+  if(typeof hapticFeedback==='function') hapticFeedback('tap');
 }
 
 async function driveFetch(url,options={}){
@@ -8387,6 +8455,100 @@ async function findDriveBackup(){
   return Array.isArray(data.files) && data.files.length ? data.files[0] : null;
 }
 
+async function inspectDriveBackupFile(file){
+  if(!file || !file.id) return null;
+  try{
+    const r=await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`);
+    const payload=await r.json();
+    const shiftCount=Array.isArray(payload?.data?.shifts)
+      ? payload.data.shifts.length
+      : Number(payload?.shiftCount||0);
+    return {
+      file,
+      payload,
+      modifiedTime:file.modifiedTime||payload?.exportedAt||'',
+      exportedAt:payload?.exportedAt||file.modifiedTime||'',
+      sourceDeviceId:String(payload?.sourceDeviceId||''),
+      sourcePlatform:String(payload?.sourcePlatform||'התקנה אחרת / קודמת'),
+      shiftCount:Number.isFinite(shiftCount)?shiftCount:0
+    };
+  }catch(_){
+    return {
+      file,
+      payload:null,
+      modifiedTime:file.modifiedTime||'',
+      exportedAt:file.modifiedTime||'',
+      sourceDeviceId:'',
+      sourcePlatform:'התקנה אחרת / קודמת',
+      shiftCount:0
+    };
+  }
+}
+
+function evaluateDriveOverwriteRisk(remoteInfo,localShiftCount){
+  if(!remoteInfo) return {conflict:false};
+  const localDeviceId=getDriveDeviceId();
+  const meta=getDriveBackupMeta();
+  const lastKnownMs=Math.max(
+    Date.parse(meta.lastSyncedCloudModifiedAt||'')||0,
+    Date.parse(meta.lastBackupAt||'')||0,
+    Date.parse(meta.lastCloudRestoreAt||'')||0
+  );
+  const remoteMs=Date.parse(remoteInfo.modifiedTime||remoteInfo.exportedAt||'')||0;
+  const isOtherSource=remoteInfo.sourceDeviceId
+    ? (remoteInfo.sourceDeviceId!==localDeviceId)
+    : (remoteMs>lastKnownMs+60000);
+  const isRemoteNewer=remoteMs>lastKnownMs+30000;
+  const hasMoreShifts=remoteInfo.shiftCount>localShiftCount;
+  const wouldWipeWithEmpty=localShiftCount===0 && remoteInfo.shiftCount>0;
+
+  if(wouldWipeWithEmpty){
+    return {conflict:true,kind:'empty_local',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
+  }
+  if(isOtherSource && (isRemoteNewer || hasMoreShifts)){
+    return {conflict:true,kind:'other_source',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
+  }
+  if(isRemoteNewer && hasMoreShifts){
+    return {conflict:true,kind:'remote_newer',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
+  }
+  return {conflict:false,isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
+}
+
+async function handleDriveConnected(){
+  renderCloudBackupStatus('בודק גיבוי קיים בענן...');
+  const localPayload=buildBackupPayload();
+  const localCount=Array.isArray(localPayload?.data?.shifts)?localPayload.data.shifts.length:0;
+  const existingFile=await findDriveBackup();
+  if(!existingFile){
+    if(localCount>0){
+      await backupToDrive(false);
+    }else{
+      renderCloudBackupStatus('חובר בהצלחה (אין עדיין גיבוי בענן)');
+    }
+    return;
+  }
+  const remoteInfo=await inspectDriveBackupFile(existingFile);
+  const when=formatBackupDate(remoteInfo?.modifiedTime);
+  const src=remoteInfo?.sourcePlatform||'התקנה אחרת';
+  const rCount=remoteInfo?.shiftCount||0;
+
+  if(localCount===0 && rCount>0 && remoteInfo?.payload && validateBackupPayload(remoteInfo.payload)){
+    if(confirm(`נמצא גיבוי קיים בענן!\nמקור: ${src}\nתאריך: ${when}\nמשמרות בגיבוי: ${rCount}\n\nהאם לשחזר אותו עכשיו למכשיר זה?`)){
+      applyBackupPayload(remoteInfo.payload);
+      saveDriveBackupMeta({
+        connected:true,
+        autoBackup:true,
+        lastCloudRestoreAt:new Date().toISOString(),
+        lastSyncedCloudModifiedAt:remoteInfo.modifiedTime||new Date().toISOString()
+      });
+      alert('השחזור מהענן הושלם בהצלחה. האפליקציה תיטען מחדש.');
+      location.reload();
+      return;
+    }
+  }
+  renderCloudBackupStatus(`מחובר! בענן יש גיבוי מ־${src} (${rCount} משמרות, ${when}). בחר «גבה עכשיו» או «שחזר מהענן».`);
+}
+
 async function createDriveBackupFile(){
   const r=await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,modifiedTime',{
     method:'POST',
@@ -8406,12 +8568,48 @@ async function uploadDriveBackup(fileId,payload){
 }
 
 async function backupToDrive(silent=false){
-  if(!silent) renderCloudBackupStatus('מגבה...');
+  const meta=getDriveBackupMeta();
+  if(silent && (!meta.connected || meta.autoBackup===false)) return null;
+  if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
   const payload=buildBackupPayload();
+  const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
   let file=await findDriveBackup();
+
+  if(file){
+    const remoteInfo=await inspectDriveBackupFile(file);
+    const risk=evaluateDriveOverwriteRisk(remoteInfo,localCount);
+    if(risk.conflict){
+      const when=formatBackupDate(remoteInfo?.modifiedTime);
+      const src=remoteInfo?.sourcePlatform||'התקנה אחרת';
+      const rCount=remoteInfo?.shiftCount||0;
+      if(silent){
+        renderCloudBackupStatus(`⚠️ גיבוי אוטומטי הושהה כדי לא לדרוס גיבוי מ־${src} (${rCount} משמרות, ${when}). לחץ «שחזר מהענן» או «נתק Google Drive».`);
+        return null;
+      }
+      const msg=
+        `⚠️ שים לב — הגנה מדריסת גיבוי!\n\n`
+        +`בענן קיים גיבוי מ־${src}\n`
+        +`תאריך: ${when}\n`
+        +`משמרות בענן: ${rCount} · משמרות כאן: ${localCount}\n\n`
+        +`האם אתה בטוח שברצונך לדרוס את הגיבוי שבענן בנתונים מכאן?\n`
+        +`(כדי לקבל את הנתונים מהענן — לחץ «ביטול» ואז «שחזר מהענן».)`;
+      if(!confirm(msg)){
+        renderCloudBackupStatus('הגיבוי בוטל — הגיבוי בענן נשמר ללא שינוי');
+        return null;
+      }
+    }
+  }
+
+  if(!silent) renderCloudBackupStatus('מגבה...');
   if(!file) file=await createDriveBackupFile();
   const uploaded=await uploadDriveBackup(file.id,payload);
-  saveDriveBackupMeta({connected:true,lastBackupAt:new Date().toISOString()});
+  const nowIso=new Date().toISOString();
+  saveDriveBackupMeta({
+    connected:true,
+    autoBackup:meta.autoBackup===false?false:true,
+    lastBackupAt:nowIso,
+    lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso
+  });
   renderCloudBackupStatus('הגיבוי הושלם');
   return uploaded;
 }
@@ -8464,23 +8662,30 @@ async function restoreFromDrive(){
     alert('לא נמצא עדיין גיבוי של Salary App ב-Google Drive.');
     return;
   }
-  const r=await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`);
-  const payload=await r.json();
+  const remoteInfo=await inspectDriveBackupFile(file);
+  const payload=remoteInfo?.payload;
   if(!validateBackupPayload(payload)) throw new Error('קובץ הגיבוי בענן אינו תקין או אינו שייך לאפליקציה הזו.');
-  const when=file.modifiedTime ? `\nגיבוי מתאריך: ${formatBackupDate(file.modifiedTime)}` : '';
-  if(!confirm(`השחזור מהענן יחליף את הנתונים הקיימים באפליקציה.${when}\n\nלהמשיך?`)){
+  const localCount=Array.isArray(shifts)?shifts.length:0;
+  const when=remoteInfo?.modifiedTime ? `\nתאריך גיבוי: ${formatBackupDate(remoteInfo.modifiedTime)}` : '';
+  const src=remoteInfo?.sourcePlatform ? `\nמקור הגיבוי: ${remoteInfo.sourcePlatform}` : '';
+  const counts=`\nמשמרות בענן: ${remoteInfo?.shiftCount||0} · משמרות כאן: ${localCount}`;
+  if(!confirm(`השחזור מהענן יחליף את הנתונים הקיימים באפליקציה.${src}${when}${counts}\n\nלהמשיך?`)){
     renderCloudBackupStatus('השחזור בוטל');
     return;
   }
   applyBackupPayload(payload);
-  saveDriveBackupMeta({connected:true,lastCloudRestoreAt:new Date().toISOString()});
+  saveDriveBackupMeta({
+    connected:true,
+    lastCloudRestoreAt:new Date().toISOString(),
+    lastSyncedCloudModifiedAt:remoteInfo?.modifiedTime||new Date().toISOString()
+  });
   alert('השחזור מהענן הושלם בהצלחה. האפליקציה תיטען מחדש.');
   location.reload();
 }
 
 function maybeRunDailyCloudBackup(){
   const meta=getDriveBackupMeta();
-  if(!meta.connected) return;
+  if(!meta.connected || meta.autoBackup===false) return;
   const last=Date.parse(meta.lastBackupAt||'')||0;
   if(Date.now()-last < 24*60*60*1000) return;
   requestDriveAccess('autoBackup',false);
@@ -8491,18 +8696,25 @@ function setupGoogleDriveBackup(){
   if($('connectDriveBtn')) $('connectDriveBtn').onclick=()=>requestDriveAccess('connect',true);
   if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=()=>requestDriveAccess('backup',true);
   if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=()=>requestDriveAccess('restore',true);
-  if(window.SalaryNativeBridge?.isNative()){
-    setTimeout(maybeRunDailyCloudBackup,1500);
-    return;
-  }
-  let tries=0;
-  const timer=setInterval(()=>{
-    tries++;
-    if(initDriveTokenClient() || tries>=20){
-      clearInterval(timer);
-      setTimeout(maybeRunDailyCloudBackup,500);
+  if($('disconnectDriveBtn')) $('disconnectDriveBtn').onclick=()=>disconnectGoogleDrive();
+  $('driveAutoBackupToggle')?.addEventListener('change',e=>{
+    saveDriveBackupMeta({autoBackup:!!e.target.checked});
+    if(typeof hapticFeedback==='function') hapticFeedback('tick');
+  });
+  setTimeout(()=>{
+    if(typeof isRunningNativeApp==='function' && isRunningNativeApp()){
+      setTimeout(maybeRunDailyCloudBackup,1200);
+      return;
     }
-  },250);
+    let tries=0;
+    const timer=setInterval(()=>{
+      tries++;
+      if(initDriveTokenClient() || tries>=20){
+        clearInterval(timer);
+        setTimeout(maybeRunDailyCloudBackup,500);
+      }
+    },250);
+  },200);
 }
 
 function downloadBackupJson(){
