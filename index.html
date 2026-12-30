@@ -1152,6 +1152,20 @@
       </details>
     </div>
 
+    <div class="card settings-accordion android-app-download-card hidden" id="androidAppDownloadSettingsCard">
+      <details open>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7m0 0l-3-3m3 3l3-3M10 18.5h4"/></svg></span><span>הורדת אפליקציית אנדרואיד</span></span></summary>
+        <div class="settings-accordion-body">
+          <p class="note" style="margin-bottom:10px">כרגע האפליקציה רצה דרך הדפדפן (PWA). באפליקציית האנדרואיד המלאה תקבל <strong>וידג׳ט חי למסך הבית, התראות לפני משמרת וסיבוב, רטט עדין, שיתוף רוסטר מוואטסאפ ועדכונים אוטומטיים</strong>.</p>
+          <p class="note" style="margin-bottom:10px">☁️ <strong>טיפ לפני מעבר:</strong> מומלץ לגבות קודם ל־Google Drive (או JSON) כדי לשחזר את כל המשמרות באפליקציה בלחיצה.</p>
+          <div class="android-download-actions">
+            <a class="primary android-apk-btn" id="settingsDownloadAndroidApkBtn" href="https://github.com/firasnajjar59/Salary-app-native/releases/download/latest-android/Mahberet-Android.apk" target="_blank" rel="noopener">⬇️ הורד אפליקציה לאנדרואיד (APK)</a>
+            <a class="secondary android-guide-btn" href="./install.html" target="_blank" rel="noopener">📖 הוראות התקנה</a>
+          </div>
+        </div>
+      </details>
+    </div>
+
     <div class="card settings-accordion share-app-settings-card" id="shareAppSettingsCard">
       <details>
         <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 13.2l7.4 4.3M15.7 6.5l-7.4 4.3"/></svg></span><span>שיתוף האפליקציה לחברים</span></span></summary>
@@ -2174,6 +2188,38 @@
     <div id="pdfPreviewStatus" class="pdf-preview-status hidden"></div>
     <div class="pdf-preview-body">
       <iframe id="pdfPreviewFrame" class="pdf-preview-frame" title="תצוגה מקדימה של מסמך PDF"></iframe>
+    </div>
+  </div>
+</div>
+
+<div id="androidAppUpgradeModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="androidAppUpgradeBackdrop"></div>
+  <div class="modal-sheet android-upgrade-sheet" role="dialog" aria-modal="true" aria-labelledby="androidAppUpgradeTitle">
+    <div class="modal-header">
+      <h2 id="androidAppUpgradeTitle" style="margin:0;font-size:18px">🤖 יש אפליקציה מלאה לאנדרואיד!</h2>
+      <button type="button" class="modal-close" id="closeAndroidUpgradeModal" aria-label="סגור">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="note" style="margin:0 0 10px;color:var(--text)">
+        זיהינו שאתה משתמש בגרסת הדפדפן (PWA) באנדרואיד. אפשר לעבור לאפליקציית האנדרואיד המלאה ולקבל:
+      </p>
+      <ul class="android-upgrade-list">
+        <li>🏠 וידג׳ט חי במסך הבית להתחלת וסיום סיבובים</li>
+        <li>🔔 התראות אמינות לפני משמרת ולפני סיבוב (גם כשהמסך כבוי)</li>
+        <li>📤 שיתוף רוסטר ודוחות ישירות מוואטסאפ לאפליקציה</li>
+        <li>📳 רטט עדין ועדכונים אוטומטיים מתוך האפליקציה</li>
+      </ul>
+      <div class="android-upgrade-tip">
+        ☁️ <strong>לפני המעבר:</strong> אם כבר הזנת משמרות כאן, מומלץ לגבות קודם ל־<strong>Google Drive</strong> (או JSON) כדי לשחזר אותן באפליקציה בלחיצה.
+      </div>
+      <div class="android-upgrade-actions">
+        <a id="androidUpgradeAcceptBtn" class="primary android-apk-btn" href="https://github.com/firasnajjar59/Salary-app-native/releases/download/latest-android/Mahberet-Android.apk" target="_blank" rel="noopener">⬇️ הורד אפליקציה לאנדרואיד (APK)</a>
+        <button type="button" id="androidUpgradeBackupFirstBtn" class="secondary">☁️ גבה ל־Google Drive קודם</button>
+        <button type="button" id="androidUpgradeDeclineBtn" class="secondary">לא תודה, המשך בדפדפן</button>
+      </div>
+      <p class="small muted" style="margin:10px 0 0;text-align:center">
+        הבחירה נשמרת — ותמיד תוכל להוריד את האפליקציה מאוחר יותר דרך <strong>הגדרות ← הורדת אפליקציית אנדרואיד</strong>.
+      </p>
     </div>
   </div>
 </div>

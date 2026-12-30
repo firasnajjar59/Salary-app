@@ -6711,6 +6711,63 @@ html[data-theme=dark] .share-app-status{
   color:var(--text);
 }
 
+/* Android PWA -> Native App upgrade prompt & Settings card */
+.android-upgrade-sheet{
+  max-width:440px;
+}
+.android-upgrade-list{
+  margin:0 0 12px;
+  padding-right:18px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:13.5px;
+  color:var(--text);
+}
+.android-upgrade-tip{
+  padding:10px 12px;
+  border-radius:12px;
+  border:1.5px solid color-mix(in srgb, var(--app-accent,#2563eb) 35%, var(--line));
+  background:color-mix(in srgb, var(--app-accent,#2563eb) 8%, var(--card));
+  font-size:12.5px;
+  line-height:1.5;
+  margin-bottom:12px;
+}
+.android-upgrade-actions,
+.android-download-actions{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.android-apk-btn,
+.android-guide-btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  width:100%;
+  min-height:44px;
+  padding:10px 14px;
+  border-radius:12px;
+  font-size:14px;
+  font-weight:800;
+  text-decoration:none;
+  box-sizing:border-box;
+  text-align:center;
+}
+.android-apk-btn{
+  background:var(--app-accent,#2563eb);
+  color:#ffffff;
+}
+.android-guide-btn{
+  background:var(--surface,#f8fafc);
+  color:var(--text);
+  border:1.5px solid var(--line);
+}
+html[data-theme=dark] .android-guide-btn{
+  background:rgba(255,255,255,.06);
+}
+
 
 
 

@@ -8660,7 +8660,8 @@ function resetAllAppData(){
     PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
     APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
     KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION,
-    BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY
+    BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY,
+    'salaryApp.androidAppPromptDismissed.v1'
   ].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
   try{ sessionStorage.removeItem(LAST_ROUTE_SESSION_KEY); sessionStorage.removeItem(ACTIVE_TAB_SESSION_KEY); }catch(_){}
   clearAppUnlockSession();
@@ -10499,6 +10500,7 @@ initModalBackGuard();
     document.body.classList.remove('modal-open');
     renderAll();
     if(typeof hapticFeedback==='function') hapticFeedback('success');
+    setTimeout(()=>{ window.maybeShowAndroidUpgradePrompt?.(); }, 350);
   };
   if(modal && modal.dataset.wizardBound!=='1'){
     modal.dataset.wizardBound='1';
@@ -10768,18 +10770,22 @@ setInterval(checkDdServerUpdate,6*60*60*1000);
   });
 })();
 
+function isRunningNativeApp(){
+  try{
+    if(window.SalaryNativeBridge?.isNative?.()) return true;
+    if(window.Capacitor?.isNativePlatform?.()) return true;
+    if(window.Capacitor?.Plugins?.SalaryNative) return true;
+  }catch(_){}
+  return false;
+}
+
 (function initIosInstallBanner(){
   const banner=$('iosInstallBanner');
   if(!banner) return;
   const ua=navigator.userAgent||'';
   const isIos=/iPad|iPhone|iPod/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
   const isStandalone=Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone===true);
-  const isNative=Boolean(window.SalaryNativeBridge?.isNative?.());
   const dismissed=(()=>{ try{ return sessionStorage.getItem('salaryApp.iosBannerDismissed.v1')==='1'; }catch(_){ return false; } })();
-
-  if(isIos && !isStandalone && !isNative && !dismissed){
-    banner.classList.remove('hidden');
-  }
 
   $('dismissIosInstallBanner')?.addEventListener('click',()=>{
     banner.classList.add('hidden');
@@ -10795,5 +10801,81 @@ setInterval(checkDdServerUpdate,6*60*60*1000);
       btn?.scrollIntoView({behavior:'smooth',block:'center'});
     },80);
   });
+
+  setTimeout(()=>{
+    if(isIos && !isStandalone && !isRunningNativeApp() && !dismissed){
+      banner.classList.remove('hidden');
+    }
+  },120);
 })();
+
+(function initAndroidPwaUpgradePrompt(){
+  const PROMPT_KEY='salaryApp.androidAppPromptDismissed.v1';
+  const ua=navigator.userAgent||'';
+  const isAndroid=/Android/i.test(ua);
+  const settingsCard=$('androidAppDownloadSettingsCard');
+  const modal=$('androidAppUpgradeModal');
+
+  const isDismissed=()=>{
+    try{ return localStorage.getItem(PROMPT_KEY)==='1'; }catch(_){ return false; }
+  };
+  const saveDismissed=()=>{
+    try{ localStorage.setItem(PROMPT_KEY,'1'); }catch(_){}
+  };
+  const closeModal=()=>{
+    if(!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden','true');
+    document.body.classList.remove('modal-open');
+  };
+  const openModal=()=>{
+    if(!isAndroid || isRunningNativeApp() || !modal || isDismissed()) return;
+    // Do not overlap with first-run onboarding wizard
+    const onboard=$('appModeOnboardingModal');
+    if(onboard && !onboard.classList.contains('hidden')) return;
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('modal-open');
+  };
+  window.maybeShowAndroidUpgradePrompt=openModal;
+
+  const declineAndRemember=()=>{
+    saveDismissed();
+    closeModal();
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+  };
+
+  $('androidUpgradeAcceptBtn')?.addEventListener('click',()=>{
+    saveDismissed();
+    closeModal();
+    if(typeof hapticFeedback==='function') hapticFeedback('success');
+  });
+  $('androidUpgradeDeclineBtn')?.addEventListener('click',declineAndRemember);
+  $('closeAndroidUpgradeModal')?.addEventListener('click',declineAndRemember);
+  $('androidAppUpgradeBackdrop')?.addEventListener('click',declineAndRemember);
+
+  $('androidUpgradeBackupFirstBtn')?.addEventListener('click',()=>{
+    closeModal();
+    if(typeof showAppTab==='function') showAppTab('settings');
+    setTimeout(()=>{
+      const btn=$('connectDriveBtn');
+      const det=btn?.closest('details');
+      if(det) det.open=true;
+      btn?.scrollIntoView({behavior:'smooth',block:'center'});
+    },80);
+  });
+
+  setTimeout(()=>{
+    if(!isAndroid || isRunningNativeApp()){
+      settingsCard?.classList.add('hidden');
+      return;
+    }
+    // Always show the Android native app download card in Settings for Android PWA/browser users
+    settingsCard?.classList.remove('hidden');
+    if(!isDismissed()){
+      setTimeout(openModal,350);
+    }
+  },150);
+})();
+
 
