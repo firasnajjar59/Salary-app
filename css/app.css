@@ -6795,6 +6795,203 @@ html[data-theme=dark] .drive-auto-toggle{
   flex:0 0 auto;
 }
 
+/* WhatsApp Dispatcher Message Shift Import Modal */
+.disp-import-sheet{
+  max-width:540px;
+  max-height:92dvh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.disp-import-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+}
+.disp-original-wrap{
+  margin-bottom:12px;
+  padding:11px 12px;
+  border-radius:14px;
+  border:1.5px solid var(--line);
+  background:var(--surface,#f8fafc);
+}
+html[data-theme=dark] .disp-original-wrap{
+  background:rgba(255,255,255,.04);
+}
+.disp-original-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:6px;
+  font-size:12.5px;
+  font-weight:800;
+  color:var(--muted);
+}
+.disp-original-edit-btn{
+  border:0;
+  background:transparent;
+  color:var(--app-accent,#2563eb);
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+  padding:2px 4px;
+}
+.disp-original-preview{
+  white-space:pre-wrap;
+  word-break:break-word;
+  font-size:13px;
+  line-height:1.5;
+  color:var(--text);
+  max-height:150px;
+  overflow-y:auto;
+}
+.disp-input-wrap{
+  margin-bottom:12px;
+}
+.disp-input-wrap textarea{
+  width:100%;
+  min-height:104px;
+  padding:10px 12px;
+  border-radius:12px;
+  border:1.5px solid var(--line);
+  background:var(--card);
+  color:var(--text);
+  font-family:inherit;
+  font-size:13.5px;
+  line-height:1.5;
+  resize:vertical;
+}
+.disp-input-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin-top:8px;
+}
+.disp-parsed-list{
+  display:flex;
+  flex-direction:column;
+  gap:11px;
+}
+.disp-shift-card{
+  padding:12px;
+  border-radius:15px;
+  border:1.5px solid var(--line);
+  background:var(--card);
+  transition:opacity .15s ease;
+}
+.disp-shift-card.is-disabled{
+  opacity:.52;
+}
+.disp-shift-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.disp-check-label{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  margin:0;
+  font-size:14px;
+  color:var(--text);
+  cursor:pointer;
+}
+.disp-check-label input[type="checkbox"]{
+  width:18px;
+  height:18px;
+  margin:0;
+  accent-color:var(--app-accent,#2563eb);
+}
+.disp-overnight-tag{
+  font-size:11.5px;
+  font-weight:800;
+  padding:3px 9px;
+  border-radius:999px;
+  background:rgba(99,102,241,.14);
+  color:#4f46e5;
+}
+html[data-theme=dark] .disp-overnight-tag{color:#a5b4fc}
+.disp-new-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:12px;
+  font-weight:800;
+  padding:4px 10px;
+  border-radius:999px;
+  background:rgba(22,163,74,.12);
+  color:#15803d;
+  margin-bottom:8px;
+}
+html[data-theme=dark] .disp-new-badge{color:#86efac}
+.disp-existing-box{
+  padding:9px 10px;
+  border-radius:12px;
+  border:1.5px solid rgba(245,158,11,.45);
+  background:rgba(245,158,11,.08);
+  margin-bottom:8px;
+}
+.disp-existing-badge{
+  font-size:12.5px;
+  font-weight:800;
+  color:#b45309;
+  margin-bottom:6px;
+}
+html[data-theme=dark] .disp-existing-badge{color:#fde68a}
+.disp-action-select{
+  width:100%;
+  min-height:36px;
+  padding:6px 9px;
+  font-size:13px;
+}
+.disp-dd-hint{
+  display:flex;
+  align-items:flex-start;
+  gap:6px;
+  padding:7px 10px;
+  border-radius:11px;
+  border:1px solid color-mix(in srgb, var(--app-accent,#2563eb) 32%, var(--line));
+  background:color-mix(in srgb, var(--app-accent,#2563eb) 8%, var(--card));
+  font-size:12px;
+  line-height:1.45;
+  color:var(--text);
+  margin-bottom:9px;
+}
+.disp-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px 10px;
+}
+.disp-grid label{
+  font-size:11.5px;
+  margin-bottom:3px;
+}
+.disp-grid input,
+.disp-grid select{
+  min-height:38px;
+  padding:6px 9px;
+  font-size:13.5px;
+}
+.disp-import-footer{
+  flex:0 0 auto;
+  display:flex;
+  gap:8px;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--line);
+  background:var(--card);
+}
+.disp-import-footer button{
+  min-height:42px;
+  font-weight:700;
+}
+.disp-import-footer #confirmDispatcherImportBtn{
+  flex:1 1 auto;
+}
+
 
 
 

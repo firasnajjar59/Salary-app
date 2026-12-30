@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=127">
+  <link rel="stylesheet" href="./css/app.css?v=128">
 </head>
 <body>
 <header>
@@ -288,6 +288,7 @@
       <div class="shift-tools-grid">
         <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה לחודש שלם</button>
         <button class="secondary" id="openRosterImportBtn" type="button" title="ייבוא סידור עבודה מרוסטר PDF או JSON">📋 ייבוא מרוסטר</button>
+        <button class="secondary" id="openDispatcherImportBtn" type="button" title="הוספה או עדכון משמרות מהודעת סדרן בוואטסאפ">💬 מהודעת סדרן</button>
         <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
         <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
       </div>
@@ -2025,6 +2026,14 @@
       <div id="shareTargetFileBadge" class="share-target-file-badge"></div>
       <p class="note" style="margin:0 0 12px">בחר לאן להעביר את הקובץ:</p>
       <div class="share-target-options">
+        <button type="button" id="shareTargetDispatcherBtn" class="share-target-option">
+          <span class="share-target-icon" aria-hidden="true">💬</span>
+          <span class="share-target-copy">
+            <strong>משמרת מהודעת סדרן (וואטסאפ)</strong>
+            <small>חילוץ תאריך, שעות התחלה/סיום ומיקומים להוספה או עדכון משמרת</small>
+          </span>
+          <span class="share-target-arrow" aria-hidden="true">‹</span>
+        </button>
         <button type="button" id="shareTargetRosterBtn" class="share-target-option">
           <span class="share-target-icon" aria-hidden="true">📋</span>
           <span class="share-target-copy">
@@ -2229,10 +2238,46 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=127"></script>
-<script src="./js/native-bridge.js?v=127"></script>
-<script src="./js/roster-import.js?v=127"></script>
-<script src="./js/company-compare.js?v=127"></script>
+<div id="dispatcherImportModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="dispatcherImportBackdrop"></div>
+  <div class="modal-sheet disp-import-sheet" role="dialog" aria-modal="true" aria-labelledby="dispatcherImportTitle">
+    <div class="modal-header">
+      <h2 id="dispatcherImportTitle" style="margin:0;font-size:17px">💬 משמרת מהודעת סדרן</h2>
+      <button type="button" class="modal-close" id="closeDispatcherImportModal" aria-label="סגור">×</button>
+    </div>
+    <div class="modal-body disp-import-body">
+      <div id="dispatcherOriginalWrap" class="disp-original-wrap hidden">
+        <div class="disp-original-head">
+          <span>📩 ההודעה המקורית מוואטסאפ</span>
+          <button type="button" id="editDispatcherOriginalBtn" class="disp-original-edit-btn">ערוך טקסט</button>
+        </div>
+        <div id="dispatcherOriginalPreview" class="disp-original-preview"></div>
+      </div>
+
+      <div id="dispatcherInputWrap" class="disp-input-wrap">
+        <label for="dispatcherMessageInput" style="margin-top:0">הדבק הודעת סדרן (אפשר גם כמה משמרות יחד)</label>
+        <textarea id="dispatcherMessageInput" placeholder="למשל: *יום שישי התייצבות בנווה יעקב בשעה 06:56 , סיום בשעה 15:30, סידור+המשך תורן*"></textarea>
+        <div class="disp-input-actions">
+          <button type="button" id="parseDispatcherMsgBtn" class="primary">🔍 חלץ משמרות</button>
+          <button type="button" id="pasteDispatcherMsgBtn" class="secondary">📋 הדבק מהלוח</button>
+        </div>
+      </div>
+
+      <div id="dispatcherParsedEmpty" class="note" style="text-align:center;padding:12px 0"></div>
+      <div id="dispatcherParsedList" class="disp-parsed-list"></div>
+    </div>
+    <div class="disp-import-footer">
+      <button type="button" id="cancelDispatcherImportBtn" class="secondary">ביטול</button>
+      <button type="button" id="confirmDispatcherImportBtn" class="primary" disabled>אשר ושמור</button>
+    </div>
+  </div>
+</div>
+
+<script src="./js/app.js?v=128"></script>
+<script src="./js/native-bridge.js?v=128"></script>
+<script src="./js/roster-import.js?v=128"></script>
+<script src="./js/company-compare.js?v=128"></script>
+<script src="./js/dispatcher-import.js?v=128"></script>
 
 
 <script type="module" src="./js/push.js"></script>

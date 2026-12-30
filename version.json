@@ -1,6 +1,6 @@
 {
-  "version": 127,
-  "displayVersion": "2.5.7",
+  "version": 128,
+  "displayVersion": "2.5.8",
   "released": "2026-12-30",
   "otaFiles": [
     "version.json",
@@ -13,6 +13,7 @@
     "js/native-bridge.js",
     "js/roster-import.js",
     "js/company-compare.js",
+    "js/dispatcher-import.js",
     "js/push.js"
   ]
 }
