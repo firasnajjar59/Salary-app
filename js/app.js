@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=132;
-const APP_VERSION_LABEL='2.6.2';
+const APP_VERSION=133;
+const APP_VERSION_LABEL='2.6.3';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -11148,10 +11148,14 @@ $('hapticsStrength')?.addEventListener('change',()=>{
 $('activeTripNotifEnabled')?.addEventListener('change',()=>{
   saveSettings();
   syncActiveTripNotification();
+  window.dispatchEvent(new Event('salary-notification-settings-changed'));
+  window.SalaryNativeBridge?.syncAll?.(true);
 });
 $('preTripNotifEnabled')?.addEventListener('change',()=>{
   saveSettings();
   checkPreTripNotification();
+  window.dispatchEvent(new Event('salary-notification-settings-changed'));
+  window.SalaryNativeBridge?.syncAll?.(true);
 });
 setTimeout(openDeepLinkFromUrl,0);
 setTimeout(()=>{
