@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=129;
-const APP_VERSION_LABEL='2.5.9';
+const APP_VERSION=130;
+const APP_VERSION_LABEL='2.6.0';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -1760,6 +1760,125 @@ function finishActiveTripNow(shiftId,tripId){
   if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
 }
 window.finishActiveTripNow=finishActiveTripNow;
+
+function applyNativeWidgetMutations(mutations){
+  if(!Array.isArray(mutations) || !mutations.length) return false;
+  let changed=false;
+  const isoNow=new Date().toISOString();
+  const touchedShiftIds=new Set();
+
+  for(const mut of mutations){
+    if(!mut || typeof mut!=='object') continue;
+    const type=String(mut.type||'').trim();
+    const shiftId=String(mut.shiftId||'').trim();
+    const tripId=String(mut.tripId||'').trim();
+    const sh=shifts.find(x=>x && x.id===shiftId);
+    if(!sh) continue;
+    if(!Array.isArray(sh.trips)) sh.trips=[];
+
+    if(type==='start-trip'){
+      const startHm=String(mut.timeHm||localTimeHm()).trim();
+      // Silently close any stale active trip so replay never triggers an alert popup
+      const existingActive=activeTripRecord();
+      if(existingActive && existingActive.trip && existingActive.trip.id!==tripId){
+        const prevT=existingActive.trip;
+        const prevSh=existingActive.shift;
+        const prevEmpty=isEmptyTrip(prevT);
+        const prevTiming=prevEmpty?null:(tripTimingAgainstPlannedEnd(prevT,prevSh,startHm)||tripTimingFromDuration(prevT.startTime,startHm,shiftLine(prevSh)));
+        prevT.endTime=startHm;
+        prevT.active=false;
+        prevT.timingStatus=prevEmpty?'not_applicable':(prevTiming?.status==='active'?'on_time':(prevTiming?.status||'on_time'));
+        prevT.varianceMinutes=prevEmpty?0:(prevTiming?.minutes||0);
+        prevT.updatedAt=isoNow;
+        if(prevSh?.id) touchedShiftIds.add(prevSh.id);
+      }
+
+      let t=tripId ? tripById(sh,tripId) : null;
+      if(!t && (mut.isFree || tripId.startsWith('wt_'))){
+        t={
+          id: tripId || `wt_${Date.now()}`,
+          plannedStart:'',
+          plannedEnd:'',
+          startTime: startHm,
+          endTime:'',
+          startPoint:'',
+          endPoint:'',
+          rb:'',
+          plannedRb:'',
+          trainNumber:'',
+          active:true,
+          timingStatus:'active',
+          varianceMinutes:0,
+          updatedAt: isoNow
+        };
+        sh.trips.push(t);
+        changed=true;
+        touchedShiftIds.add(sh.id);
+      }else if(t && !t.endTime){
+        t.startTime=startHm;
+        t.active=true;
+        t.timingStatus='active';
+        t.updatedAt=isoNow;
+        changed=true;
+        touchedShiftIds.add(sh.id);
+      }
+    }else if(type==='finish-trip'){
+      const endHm=String(mut.timeHm||localTimeHm()).trim();
+      const t=(tripId ? tripById(sh,tripId) : null) || sh.trips.find(x=>x && x.active && !x.endTime);
+      if(t && !t.endTime){
+        const empty=isEmptyTrip(t);
+        const timing=empty?null:(tripTimingAgainstPlannedEnd(t,sh,endHm)||tripTimingFromDuration(t.startTime||endHm,endHm,shiftLine(sh)));
+        t.endTime=endHm;
+        t.active=false;
+        t.timingStatus=empty?'not_applicable':(timing?.status==='active'?'on_time':(timing?.status||'on_time'));
+        t.varianceMinutes=empty?0:(timing?.minutes||0);
+        t.updatedAt=isoNow;
+        changed=true;
+        touchedShiftIds.add(sh.id);
+      }
+    }else if(type==='set-train-number'){
+      const t=(tripId ? tripById(sh,tripId) : null) || sh.trips.find(x=>x && x.active && !x.endTime) || nextUnstartedPlannedTrip(sh);
+      if(t){
+        t.trainNumber=String(mut.trainNumber||'').trim();
+        t.updatedAt=isoNow;
+        changed=true;
+        touchedShiftIds.add(sh.id);
+      }
+    }else if(type==='set-extra-loop'){
+      if(!isLeaveShift(sh)){
+        const val=String(mut.value||'none');
+        sh.extraLoopType=(val==='half'||val==='full')?val:'none';
+        delete sh.extraLoop;
+        changed=true;
+        touchedShiftIds.add(sh.id);
+      }
+    }else if(type==='set-night-line'){
+      if(!isLeaveShift(sh)){
+        const val=String(mut.value||'none');
+        sh.nightLineType=(val==='to2'||val==='to3'||val==='over3')?val:'none';
+        delete sh.nightLine2;
+        delete sh.nightLine3;
+        changed=true;
+        touchedShiftIds.add(sh.id);
+      }
+    }
+  }
+
+  if(changed){
+    localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+    renderTodayDashboard();
+    renderShifts();
+    renderSummary();
+    refreshLiveQuickActions();
+    if(typeof renderPayslipComparison==='function') renderPayslipComparison();
+    if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId && touchedShiftIds.has(currentShiftDetailsId)){
+      openShiftDetails(currentShiftDetailsId,{historyMode:'pop'});
+    }
+    syncActiveTripNotification();
+  }
+  return changed;
+}
+window.applyNativeWidgetMutations=applyNativeWidgetMutations;
 
 /* ---------------- Haptics & Active-Trip Persistent Notification ---------------- */
 function isHapticsEnabled(){
