@@ -1,6 +1,6 @@
 {
-  "version": 130,
-  "displayVersion": "2.6.0",
+  "version": 131,
+  "displayVersion": "2.6.1",
   "released": "2026-12-30",
   "otaFiles": [
     "version.json",

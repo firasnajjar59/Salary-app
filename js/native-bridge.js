@@ -229,10 +229,14 @@
     const activeTripNotifEnabled = typeof window.isActiveTripNotifEnabled === 'function'
       ? window.isActiveTripNotifEnabled()
       : true;
+    const tileStats = typeof window.getWidgetTileStats === 'function'
+      ? window.getWidgetTileStats()
+      : {};
 
     if(!sh){
       return {
         hasShift: false,
+        shiftLiveNow: false,
         shiftId: '',
         shiftDate: todayIso,
         shiftLabel: 'אין משמרת היום',
@@ -245,7 +249,8 @@
         upcomingTrips: [],
         completedTrips: 0,
         totalTrips: 0,
-        activeTripNotifEnabled
+        activeTripNotifEnabled,
+        tileStats
       };
     }
 
@@ -280,10 +285,23 @@
       return dt.getTime();
     };
 
+    const nowMs = Date.now();
+    const shiftStartMs = toEpochMs(sh.date, sh.start, sh.start);
+    const shiftEndMs = toEpochMs(sh.date, sh.end, sh.start);
+    const shiftLiveNow = Boolean(
+      active
+      || (liveNow && liveNow.id === sh.id)
+      || (shiftStartMs > 0 && nowMs >= (shiftStartMs - 45 * 60000) && (shiftEndMs <= 0 || nowMs <= (shiftEndMs + 30 * 60000)))
+    );
+
     const serializeTrip = (t) => ({
       id: String(t.id || ''),
       plannedStart: String(t.plannedStart || ''),
       plannedEnd: String(t.plannedEnd || ''),
+      plannedStartEpochMs: toEpochMs(sh.date, t.plannedStart, sh.start),
+      plannedEndEpochMs: toEpochMs(sh.date, t.plannedEnd, sh.start),
+      startPoint: String(t.startPoint || ''),
+      endPoint: String(t.endPoint || ''),
       route: [t.startPoint, t.endPoint].filter(Boolean).join(' ← '),
       rb: String(t.rb || t.plannedRb || ''),
       trainNumber: String(t.trainNumber || ''),
@@ -304,6 +322,7 @@
 
     return {
       hasShift: true,
+      shiftLiveNow,
       shiftId: String(sh.id || ''),
       shiftDate: String(sh.date || todayIso),
       shiftLabel,
@@ -316,7 +335,8 @@
       upcomingTrips,
       completedTrips,
       totalTrips: trips.length,
-      activeTripNotifEnabled
+      activeTripNotifEnabled,
+      tileStats
     };
   }
 
@@ -513,6 +533,20 @@
             }
           }, 180);
         }
+      }else if(action === 'open-report' && shiftId){
+        if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+        if(typeof window.openReportModal === 'function'){
+          setTimeout(() => window.openReportModal(shiftId, '', tripId || ''), 80);
+        }
+      }else if(action === 'open-approval' && shiftId){
+        if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+        if(typeof window.openApprovalModal === 'function'){
+          setTimeout(() => window.openApprovalModal(shiftId, '', tripId || ''), 80);
+        }
+      }else if(action === 'open-summary'){
+        if(typeof window.showAppTab === 'function') window.showAppTab('summary');
+      }else if(action === 'open-shifts'){
+        if(typeof window.showAppTab === 'function') window.showAppTab('shifts');
       }else if(action === 'open-today'){
         if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
       }
