@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a8a">
+  <title>התקנת מחברת — שעות, שכר ותיעוד לנהג</title>
+  <meta name="description" content="הורדה והתקנה של אפליקציית מחברת לאנדרואיד ולאייפון — חישוב שכר, שעות, רוסטר, השוואת דיווח ותיעוד משמרות.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="מחברת — שעות, שכר ותיעוד לנהג">
+  <meta property="og:description" content="התקנה מהירה לאנדרואיד (APK) ולאייפון (Safari + מסך הבית), כולל גיבוי אישי ל-Google Drive.">
+  <meta property="og:image" content="https://firasnajjar59.github.io/Salary-app/icon-512.png">
+  <meta property="og:url" content="https://firasnajjar59.github.io/Salary-app/install.html">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root{
+      color-scheme:light dark;
+      --bg:#f4f6fc;
+      --card:#ffffff;
+      --surface:#f8fafc;
+      --text:#0f172a;
+      --muted:#526075;
+      --border:#e2e8f0;
+      --accent:#2563eb;
+      --accent-dark:#1d4ed8;
+      --green:#16a34a;
+      --warn-bg:#fffbeb;
+      --warn-border:#f59e0b;
+      --warn-text:#92400e;
+      --info-bg:#eff6ff;
+      --info-border:#60a5fa;
+      --info-text:#1e3a8a;
+    }
+    @media (prefers-color-scheme:dark){
+      :root{
+        --bg:#121318;
+        --card:#1b1d24;
+        --surface:#232631;
+        --text:#f1f5f9;
+        --muted:#9aa6ba;
+        --border:#2d3140;
+        --accent:#3b82f6;
+        --accent-dark:#2563eb;
+        --green:#22c55e;
+        --warn-bg:rgba(245,158,11,.13);
+        --warn-border:rgba(245,158,11,.55);
+        --warn-text:#fde68a;
+        --info-bg:rgba(59,130,246,.13);
+        --info-border:rgba(96,165,250,.48);
+        --info-text:#bfdbfe;
+      }
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,"Noto Sans Hebrew",sans-serif;
+      line-height:1.6;
+      -webkit-font-smoothing:antialiased;
+    }
+    main{
+      max-width:540px;
+      margin:0 auto;
+      padding:20px 14px calc(36px + env(safe-area-inset-bottom,0px));
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+    .card{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:20px;
+      padding:18px;
+      box-shadow:0 6px 22px rgba(15,23,42,.05);
+    }
+    .hero{
+      text-align:center;
+      padding:22px 18px 18px;
+    }
+    .app-icon{
+      width:78px;
+      height:78px;
+      border-radius:20px;
+      box-shadow:0 8px 22px rgba(37,99,235,.22);
+      margin:0 auto 12px;
+      display:block;
+      object-fit:cover;
+    }
+    .hero h1{
+      margin:0;
+      font-size:24px;
+      font-weight:900;
+      letter-spacing:-.2px;
+    }
+    .hero-sub{
+      margin:5px 0 12px;
+      color:var(--muted);
+      font-size:14px;
+    }
+    .pill-row{
+      display:flex;
+      justify-content:center;
+      flex-wrap:wrap;
+      gap:8px;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:5px 12px;
+      border-radius:999px;
+      font-size:12.5px;
+      font-weight:700;
+      background:var(--surface);
+      border:1px solid var(--border);
+      color:var(--text);
+    }
+    .pill.detected{
+      background:var(--info-bg);
+      border-color:var(--info-border);
+      color:var(--info-text);
+    }
+    .os-tabs{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:8px;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:6px;
+    }
+    .os-tab{
+      border:0;
+      border-radius:12px;
+      padding:10px 12px;
+      font-size:14px;
+      font-weight:800;
+      cursor:pointer;
+      background:transparent;
+      color:var(--muted);
+      transition:all .15s ease;
+      font-family:inherit;
+    }
+    .os-tab.active{
+      background:var(--accent);
+      color:#ffffff;
+      box-shadow:0 4px 12px rgba(37,99,235,.25);
+    }
+    .section-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+    }
+    .section-head h2{
+      margin:0;
+      font-size:18px;
+      font-weight:850;
+    }
+    .badge-rec{
+      font-size:11.5px;
+      font-weight:800;
+      padding:3px 10px;
+      border-radius:999px;
+      background:rgba(22,163,74,.14);
+      color:var(--green);
+      white-space:nowrap;
+    }
+    .btn{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      width:100%;
+      min-height:48px;
+      padding:12px 16px;
+      border-radius:14px;
+      border:0;
+      font-size:15.5px;
+      font-weight:800;
+      text-decoration:none;
+      cursor:pointer;
+      font-family:inherit;
+      transition:transform .1s ease, opacity .15s ease;
+    }
+    .btn:active{transform:scale(.985)}
+    .btn-primary{
+      background:var(--accent);
+      color:#ffffff;
+      box-shadow:0 6px 16px rgba(37,99,235,.28);
+    }
+    .btn-green{
+      background:#16a34a;
+      color:#ffffff;
+      box-shadow:0 6px 16px rgba(22,163,74,.25);
+    }
+    .btn-secondary{
+      background:var(--surface);
+      color:var(--text);
+      border:1.5px solid var(--border);
+      min-height:42px;
+      font-size:14px;
+    }
+    .btn-stack{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      margin-top:12px;
+    }
+    .steps{
+      margin:14px 0 0;
+      padding:0;
+      list-style:none;
+      display:flex;
+      flex-direction:column;
+      gap:9px;
+    }
+    .steps li{
+      display:flex;
+      align-items:flex-start;
+      gap:10px;
+      font-size:13.5px;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:13px;
+      padding:10px 12px;
+    }
+    .step-num{
+      flex:0 0 24px;
+      width:24px;
+      height:24px;
+      border-radius:999px;
+      background:var(--accent);
+      color:#fff;
+      font-size:12.5px;
+      font-weight:800;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      margin-top:1px;
+    }
+    .callout{
+      border-radius:16px;
+      padding:14px 15px;
+      margin-top:12px;
+      border:1.5px solid var(--border);
+      font-size:13.5px;
+      line-height:1.55;
+    }
+    .callout.warn{
+      background:var(--warn-bg);
+      border-color:var(--warn-border);
+      color:var(--warn-text);
+    }
+    .callout.info{
+      background:var(--info-bg);
+      border-color:var(--info-border);
+      color:var(--info-text);
+    }
+    .callout-title{
+      font-weight:900;
+      font-size:14.5px;
+      margin-bottom:5px;
+      display:flex;
+      align-items:center;
+      gap:6px;
+    }
+    .privacy-points{
+      margin:8px 0 0;
+      padding-right:18px;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    .share-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:8px;
+      margin-top:10px;
+    }
+    .toast{
+      text-align:center;
+      font-size:13px;
+      font-weight:700;
+      color:var(--green);
+      min-height:20px;
+      margin-top:8px;
+    }
+    .muted{color:var(--muted);font-size:13px}
+    .hidden{display:none!important}
+    .footer{
+      text-align:center;
+      color:var(--muted);
+      font-size:12.5px;
+      padding-top:4px;
+    }
+    .footer a{color:var(--accent);text-decoration:none;font-weight:700}
+  </style>
+</head>
+<body>
+<main>
+  <section class="card hero">
+    <img class="app-icon" src="./icon-192.png" alt="לוגו מחברת">
+    <h1>מחברת</h1>
+    <div class="hero-sub">שעות, שכר, ייבוא רוסטר ותיעוד משמרות לנהג</div>
+    <div class="pill-row">
+      <span id="deviceBadge" class="pill detected">📱 בוחר גרסה מתאימה...</span>
+      <span id="versionBadge" class="pill">גרסה עדכנית</span>
+    </div>
+  </section>
+
+  <div class="os-tabs" role="tablist" aria-label="בחירת סוג מכשיר">
+    <button type="button" id="tabAndroid" class="os-tab active" role="tab" aria-selected="true">🤖 אנדרואיד</button>
+    <button type="button" id="tabIos" class="os-tab" role="tab" aria-selected="false">🍎 אייפון (iOS)</button>
+  </div>
+
+  <!-- Android Card -->
+  <section id="androidCard" class="card">
+    <div class="section-head">
+      <h2>🤖 התקנה לאנדרואיד</h2>
+      <span class="badge-rec">אפליקציה מלאה</span>
+    </div>
+    <p class="muted" style="margin:0 0 12px">
+      כולל וידג׳ט למסך הבית, התראות לפני משמרת וסיבוב, רטט עדין, שיתוף רוסטר ישירות מוואטסאפ ועדכונים אוטומטיים מתוך האפליקציה בלי מחיקת נתונים.
+    </p>
+    <a id="apkDownloadBtn" class="btn btn-primary" href="https://github.com/firasnajjar59/Salary-app-native/releases/download/latest-android/Mahberet-Android.apk">
+      ⬇️ הורד והתקן אפליקציה (APK)
+    </a>
+    <div class="btn-stack">
+      <a class="btn btn-secondary" href="./index.html">🌐 פתח גרסת דפדפן (PWA)</a>
+    </div>
+    <ol class="steps">
+      <li><span class="step-num">1</span><span>לוחצים על <strong>«הורד והתקן אפליקציה»</strong> וממתינים לסיום ההורדה.</span></li>
+      <li><span class="step-num">2</span><span>פותחים את הקובץ <strong>Mahberet-Android.apk</strong>. אם אנדרואיד מבקש אישור — מאשרים <strong>«התקנה ממקורות לא מוכרים»</strong> (חד־פעמי).</span></li>
+      <li><span class="step-num">3</span><span>מרגע ההתקנה, עדכונים עתידיים יורדים אוטומטית מתוך האפליקציה <strong>עם שמירה מלאה על כל הנתונים</strong>.</span></li>
+    </ol>
+  </section>
+
+  <!-- iPhone / iOS Card -->
+  <section id="iosCard" class="card hidden">
+    <div class="section-head">
+      <h2>🍎 התקנה לאייפון (iOS)</h2>
+      <span class="badge-rec">דרך Safari</span>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-title">⚠️ חשוב מאוד למשתמשי אייפון — חובה להוסיף למסך הבית דרך Safari!</div>
+      <div>
+        <strong>אל תעבדו עם האפליקציה בתוך Chrome או בתוך לשונית דפדפן רגילה!</strong><br>
+        באייפון, מערכת iOS מוחקת לפעמים את זיכרון האתר ב־Chrome או בדפדפן רגיל אחרי כשבוע — ואז כל המשמרות שהוזנו עלולות להיעלם.<br>
+        <strong>הוספה למסך הבית דרך Safari</strong> מתקינה אותה כאפליקציה יציבה ושומרת על הנתונים.
+      </div>
+    </div>
+
+    <div class="btn-stack">
+      <a id="openAppIosBtn" class="btn btn-primary" href="./index.html">🚀 פתח את מחברת</a>
+      <button type="button" id="copySafariUrlBtn" class="btn btn-secondary">📋 העתק קישור לפתיחה ב־Safari</button>
+    </div>
+
+    <ol class="steps">
+      <li><span class="step-num">1</span><span>אם פתחתם את הקישור מוואטסאפ או מ־Chrome — העתיקו את הקישור ופתחו אותו בדפדפן <strong>Safari</strong> (אייקון המצפן הכחול).</span></li>
+      <li><span class="step-num">2</span><span>לחצו על <strong>«פתח את מחברת»</strong> כדי להיכנס לאפליקציה ב־Safari.</span></li>
+      <li><span class="step-num">3</span><span>לחצו בתחתית Safari על כפתור השיתוף <strong>⬆️ (ריבוע עם חץ למעלה)</strong>.</span></li>
+      <li><span class="step-num">4</span><span>גללו ובחרו <strong>«הוסף למסך הבית» (Add to Home Screen)</strong> ← <strong>הוסף</strong>. מהרגע הזה פתחו תמיד מהאייקון שעל מסך הבית!</span></li>
+    </ol>
+  </section>
+
+  <!-- Google Drive Backup & Privacy Recommendation (ALL users) -->
+  <section id="backupPrivacyCard" class="card">
+    <div class="callout info" style="margin-top:0">
+      <div class="callout-title">☁️ המלצה חשובה לכל המשתמשים (אנדרואיד ואייפון)</div>
+      <div>
+        לאחר ההתקנה, מומלץ מאוד להיכנס ל־<strong>הגדרות ← גיבוי Google Drive ← חבר Google Drive</strong>.
+        <ul class="privacy-points">
+          <li><strong>הנתונים שלכם נשארים רק אצלכם:</strong> כל המשמרות, השעות והשכר נשמרים <strong>בטלפון שלכם בלבד</strong>.</li>
+          <li><strong>הגיבוי בענן שלכם בלבד:</strong> הגיבוי נשמר בתיקייה פרטית בתוך <strong>חשבון ה־Google Drive האישי שלכם</strong> — לאף אחד אחר (כולל מפתח האפליקציה) אין גישה לנתונים.</li>
+          <li><strong>שקט נפשי:</strong> אם תחליפו טלפון, תמחקו בטעות או תעברו מכשיר — משחזרים הכל בלחיצה אחת.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Share with Coworkers -->
+  <section class="card">
+    <h2 style="margin:0 0 6px;font-size:16.5px;font-weight:850">🤝 שלח לחבר בעבודה</h2>
+    <div class="muted">הקישור הזה מזהה אוטומטית אנדרואיד או אייפון ומציג את ההתקנה המתאימה:</div>
+    <div class="share-grid">
+      <button type="button" id="shareWaBtn" class="btn btn-green" style="min-height:42px;font-size:14px">💬 שלח בוואטסאפ</button>
+      <button type="button" id="copyInstallLinkBtn" class="btn btn-secondary">📋 העתק קישור</button>
+    </div>
+    <div id="shareToast" class="toast" aria-live="polite"></div>
+  </section>
+
+  <div class="footer">
+    נוצר ע״י פראס נג׳אר · <a href="./privacy.html">מדיניות פרטיות</a> · <a href="./index.html">כניסה לאפליקציה</a>
+  </div>
+</main>
+
+<script>
+(function(){
+  const INSTALL_URL = 'https://firasnajjar59.github.io/Salary-app/install.html';
+  const APP_URL = 'https://firasnajjar59.github.io/Salary-app/';
+  const SHARE_MESSAGE =
+    'היי! הנה הקישור להתקנת אפליקציית "מחברת" (שעות, שכר, רוסטר ותיעוד משמרות):\n'
+    + INSTALL_URL + '\n\n'
+    + '• אנדרואיד: מורידים ומתקינים ישירות מהכפתור.\n'
+    + '• אייפון: חשוב לפתוח ב-Safari ולהוסיף למסך הבית.\n'
+    + '• מומלץ לחבר גיבוי Google Drive בהגדרות (הנתונים נשמרים רק בטלפון ובגוגל האישי שלך).';
+
+  const ua = navigator.userAgent || '';
+  const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+
+  const tabAndroid = document.getElementById('tabAndroid');
+  const tabIos = document.getElementById('tabIos');
+  const androidCard = document.getElementById('androidCard');
+  const iosCard = document.getElementById('iosCard');
+  const deviceBadge = document.getElementById('deviceBadge');
+  const toast = document.getElementById('shareToast');
+
+  function selectOs(os){
+    const showIos = os === 'ios';
+    androidCard.classList.toggle('hidden', showIos);
+    iosCard.classList.toggle('hidden', !showIos);
+    tabAndroid.classList.toggle('active', !showIos);
+    tabIos.classList.toggle('active', showIos);
+    tabAndroid.setAttribute('aria-selected', showIos ? 'false' : 'true');
+    tabIos.setAttribute('aria-selected', showIos ? 'true' : 'false');
+  }
+
+  tabAndroid.addEventListener('click', () => selectOs('android'));
+  tabIos.addEventListener('click', () => selectOs('ios'));
+
+  if(isIos){
+    deviceBadge.textContent = '🍎 זוהה מכשיר אייפון';
+    selectOs('ios');
+  }else if(isAndroid){
+    deviceBadge.textContent = '🤖 זוהה מכשיר אנדרואיד';
+    selectOs('android');
+  }else{
+    deviceBadge.textContent = '💻 בחר אנדרואיד או אייפון';
+    selectOs('android');
+  }
+
+  function showMsg(msg){
+    if(!toast) return;
+    toast.textContent = msg;
+    clearTimeout(showMsg._t);
+    showMsg._t = setTimeout(() => { toast.textContent = ''; }, 3200);
+  }
+
+  async function copyText(text, okMsg){
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(text);
+        showMsg(okMsg);
+        return;
+      }
+    }catch(_){}
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showMsg(okMsg);
+    }catch(_){
+      showMsg('העתיקו ידנית: ' + text);
+    }
+  }
+
+  document.getElementById('copySafariUrlBtn')?.addEventListener('click', () => {
+    copyText(APP_URL, '✅ הקישור הועתק! פתחו את Safari והדביקו בשורת הכתובת.');
+  });
+  document.getElementById('copyInstallLinkBtn')?.addEventListener('click', () => {
+    copyText(INSTALL_URL, '✅ קישור ההתקנה הועתק ללוח!');
+  });
+  document.getElementById('shareWaBtn')?.addEventListener('click', () => {
+    const waUrl = 'https://wa.me/?text=' + encodeURIComponent(SHARE_MESSAGE);
+    window.open(waUrl, '_blank', 'noopener');
+  });
+
+  fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(info => {
+      if(info && info.displayVersion){
+        const el = document.getElementById('versionBadge');
+        if(el) el.textContent = 'גרסה v' + info.displayVersion;
+      }
+    })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>

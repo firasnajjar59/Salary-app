@@ -6627,6 +6627,147 @@ html[data-theme=dark] .reset-option-row.reset-option-danger{
   }
 }
 
+/* iPhone non-standalone warning banner */
+.ios-install-banner{
+  margin:10px auto;
+  max-width:780px;
+  border:1.5px solid #f59e0b;
+  background:#fffbeb;
+  color:#92400e;
+}
+html[data-theme=dark] .ios-install-banner{
+  background:rgba(245,158,11,.13);
+  border-color:rgba(245,158,11,.55);
+  color:#fde68a;
+}
+.ios-install-banner-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font-size:14.5px;
+}
+.ios-install-dismiss{
+  border:0;
+  background:transparent;
+  color:inherit;
+  font-size:22px;
+  line-height:1;
+  padding:2px 6px;
+  cursor:pointer;
+}
+.ios-install-banner-body{
+  font-size:13px;
+  line-height:1.5;
+}
+.ios-install-banner-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.ios-install-banner-actions a,
+.ios-install-banner-actions button{
+  flex:1 1 140px;
+  min-height:38px;
+  padding:7px 12px;
+  font-size:13px;
+  font-weight:700;
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:12px;
+}
+
+/* Share App with Coworkers card in Settings */
+.share-app-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.share-app-actions .share-app-wa-btn{
+  grid-column:1 / -1;
+  background:#16a34a;
+  color:#ffffff;
+}
+.share-app-status{
+  margin-top:8px;
+  font-weight:700;
+  color:#15803d;
+}
+html[data-theme=dark] .share-app-status{
+  color:#86efac;
+}
+
+/* Onboarding Step 3 Google Drive privacy tip */
+.onboard-drive-tip{
+  margin-top:12px;
+  padding:10px 12px;
+  border-radius:12px;
+  border:1.5px solid color-mix(in srgb, var(--app-accent,#2563eb) 35%, var(--line));
+  background:color-mix(in srgb, var(--app-accent,#2563eb) 8%, var(--card));
+  font-size:12px;
+  line-height:1.5;
+  color:var(--text);
+}
+
+/* Android PWA -> Native App upgrade prompt & Settings card */
+.android-upgrade-sheet{
+  max-width:440px;
+}
+.android-upgrade-list{
+  margin:0 0 12px;
+  padding-right:18px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:13.5px;
+  color:var(--text);
+}
+.android-upgrade-tip{
+  padding:10px 12px;
+  border-radius:12px;
+  border:1.5px solid color-mix(in srgb, var(--app-accent,#2563eb) 35%, var(--line));
+  background:color-mix(in srgb, var(--app-accent,#2563eb) 8%, var(--card));
+  font-size:12.5px;
+  line-height:1.5;
+  margin-bottom:12px;
+}
+.android-upgrade-actions,
+.android-download-actions{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.android-apk-btn,
+.android-guide-btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  width:100%;
+  min-height:44px;
+  padding:10px 14px;
+  border-radius:12px;
+  font-size:14px;
+  font-weight:800;
+  text-decoration:none;
+  box-sizing:border-box;
+  text-align:center;
+}
+.android-apk-btn{
+  background:var(--app-accent,#2563eb);
+  color:#ffffff;
+}
+.android-guide-btn{
+  background:var(--surface,#f8fafc);
+  color:var(--text);
+  border:1.5px solid var(--line);
+}
+html[data-theme=dark] .android-guide-btn{
+  background:rgba(255,255,255,.06);
+}
+
 
 
 

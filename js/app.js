@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=125;
-const APP_VERSION_LABEL='2.5.5';
+const APP_VERSION=126;
+const APP_VERSION_LABEL='2.5.6';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -8660,7 +8660,8 @@ function resetAllAppData(){
     PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
     APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
     KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION,
-    BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY
+    BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY,
+    'salaryApp.androidAppPromptDismissed.v1'
   ].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
   try{ sessionStorage.removeItem(LAST_ROUTE_SESSION_KEY); sessionStorage.removeItem(ACTIVE_TAB_SESSION_KEY); }catch(_){}
   clearAppUnlockSession();
@@ -10499,6 +10500,7 @@ initModalBackGuard();
     document.body.classList.remove('modal-open');
     renderAll();
     if(typeof hapticFeedback==='function') hapticFeedback('success');
+    setTimeout(()=>{ window.maybeShowAndroidUpgradePrompt?.(); }, 350);
   };
   if(modal && modal.dataset.wizardBound!=='1'){
     modal.dataset.wizardBound='1';
@@ -10694,3 +10696,186 @@ checkRemoteVersion();
 setInterval(checkRemoteVersion,15*60*1000);
 checkDdServerUpdate();
 setInterval(checkDdServerUpdate,6*60*60*1000);
+
+(function initShareAppSettings(){
+  const INSTALL_URL='https://firasnajjar59.github.io/Salary-app/install.html';
+  const SHARE_TEXT=
+    'היי! הנה קישור להתקנת אפליקציית "מחברת" (שעות, שכר, רוסטר ותיעוד משמרות):\n'
+    +INSTALL_URL+'\n\n'
+    +'• אנדרואיד: מורידים ומתקינים ישירות מהכפתור.\n'
+    +'• אייפון: חשוב לפתוח ב-Safari ולהוסיף למסך הבית (כדי שהנתונים לא יימחקו).\n'
+    +'• מומלץ לחבר גיבוי Google Drive בהגדרות (הנתונים נשמרים רק בטלפון ובגוגל האישי שלך).';
+
+  const statusEl=$('shareAppStatus');
+  const setStatus=msg=>{
+    if(!statusEl) return;
+    statusEl.textContent=msg||'';
+    statusEl.classList.toggle('hidden',!msg);
+    clearTimeout(setStatus._t);
+    if(msg) setStatus._t=setTimeout(()=>{ statusEl.classList.add('hidden'); },3500);
+  };
+
+  async function copyToClipboard(text,okMsg){
+    try{
+      if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(text);
+        setStatus(okMsg);
+        if(typeof hapticFeedback==='function') hapticFeedback('success');
+        return true;
+      }
+    }catch(_){}
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=text;
+      ta.style.position='fixed';
+      ta.style.opacity='0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      setStatus(okMsg);
+      if(typeof hapticFeedback==='function') hapticFeedback('success');
+      return true;
+    }catch(_){
+      setStatus('קישור ההתקנה: '+INSTALL_URL);
+      return false;
+    }
+  }
+
+  $('shareAppWhatsappBtn')?.addEventListener('click',()=>{
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    window.open('https://wa.me/?text='+encodeURIComponent(SHARE_TEXT),'_blank','noopener');
+  });
+
+  $('shareAppNativeBtn')?.addEventListener('click',async()=>{
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    if(typeof navigator.share==='function'){
+      try{
+        await navigator.share({
+          title:'התקנת מחברת — שעות, שכר ותיעוד',
+          text:SHARE_TEXT,
+          url:INSTALL_URL
+        });
+        setStatus('✅ הקישור שותף בהצלחה!');
+        return;
+      }catch(err){
+        if(err && err.name==='AbortError') return;
+      }
+    }
+    await copyToClipboard(SHARE_TEXT,'✅ הודעת ההזמנה והקישור הועתקו — אפשר להדביק ולשלוח!');
+  });
+
+  $('copyAppInstallLinkBtn')?.addEventListener('click',()=>{
+    copyToClipboard(INSTALL_URL,'✅ קישור ההתקנה הועתק ללוח!');
+  });
+})();
+
+function isRunningNativeApp(){
+  try{
+    if(window.SalaryNativeBridge?.isNative?.()) return true;
+    if(window.Capacitor?.isNativePlatform?.()) return true;
+    if(window.Capacitor?.Plugins?.SalaryNative) return true;
+  }catch(_){}
+  return false;
+}
+
+(function initIosInstallBanner(){
+  const banner=$('iosInstallBanner');
+  if(!banner) return;
+  const ua=navigator.userAgent||'';
+  const isIos=/iPad|iPhone|iPod/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const isStandalone=Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone===true);
+  const dismissed=(()=>{ try{ return sessionStorage.getItem('salaryApp.iosBannerDismissed.v1')==='1'; }catch(_){ return false; } })();
+
+  $('dismissIosInstallBanner')?.addEventListener('click',()=>{
+    banner.classList.add('hidden');
+    try{ sessionStorage.setItem('salaryApp.iosBannerDismissed.v1','1'); }catch(_){}
+  });
+
+  $('iosBannerGoDriveBtn')?.addEventListener('click',()=>{
+    if(typeof showAppTab==='function') showAppTab('settings');
+    setTimeout(()=>{
+      const btn=$('connectDriveBtn');
+      const det=btn?.closest('details');
+      if(det) det.open=true;
+      btn?.scrollIntoView({behavior:'smooth',block:'center'});
+    },80);
+  });
+
+  setTimeout(()=>{
+    if(isIos && !isStandalone && !isRunningNativeApp() && !dismissed){
+      banner.classList.remove('hidden');
+    }
+  },120);
+})();
+
+(function initAndroidPwaUpgradePrompt(){
+  const PROMPT_KEY='salaryApp.androidAppPromptDismissed.v1';
+  const ua=navigator.userAgent||'';
+  const isAndroid=/Android/i.test(ua);
+  const settingsCard=$('androidAppDownloadSettingsCard');
+  const modal=$('androidAppUpgradeModal');
+
+  const isDismissed=()=>{
+    try{ return localStorage.getItem(PROMPT_KEY)==='1'; }catch(_){ return false; }
+  };
+  const saveDismissed=()=>{
+    try{ localStorage.setItem(PROMPT_KEY,'1'); }catch(_){}
+  };
+  const closeModal=()=>{
+    if(!modal) return;
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden','true');
+    document.body.classList.remove('modal-open');
+  };
+  const openModal=()=>{
+    if(!isAndroid || isRunningNativeApp() || !modal || isDismissed()) return;
+    // Do not overlap with first-run onboarding wizard
+    const onboard=$('appModeOnboardingModal');
+    if(onboard && !onboard.classList.contains('hidden')) return;
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('modal-open');
+  };
+  window.maybeShowAndroidUpgradePrompt=openModal;
+
+  const declineAndRemember=()=>{
+    saveDismissed();
+    closeModal();
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+  };
+
+  $('androidUpgradeAcceptBtn')?.addEventListener('click',()=>{
+    saveDismissed();
+    closeModal();
+    if(typeof hapticFeedback==='function') hapticFeedback('success');
+  });
+  $('androidUpgradeDeclineBtn')?.addEventListener('click',declineAndRemember);
+  $('closeAndroidUpgradeModal')?.addEventListener('click',declineAndRemember);
+  $('androidAppUpgradeBackdrop')?.addEventListener('click',declineAndRemember);
+
+  $('androidUpgradeBackupFirstBtn')?.addEventListener('click',()=>{
+    closeModal();
+    if(typeof showAppTab==='function') showAppTab('settings');
+    setTimeout(()=>{
+      const btn=$('connectDriveBtn');
+      const det=btn?.closest('details');
+      if(det) det.open=true;
+      btn?.scrollIntoView({behavior:'smooth',block:'center'});
+    },80);
+  });
+
+  setTimeout(()=>{
+    if(!isAndroid || isRunningNativeApp()){
+      settingsCard?.classList.add('hidden');
+      return;
+    }
+    // Always show the Android native app download card in Settings for Android PWA/browser users
+    settingsCard?.classList.remove('hidden');
+    if(!isDismissed()){
+      setTimeout(openModal,350);
+    }
+  },150);
+})();
+
+
