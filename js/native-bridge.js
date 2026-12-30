@@ -229,20 +229,28 @@
     const activeTripNotifEnabled = typeof window.isActiveTripNotifEnabled === 'function'
       ? window.isActiveTripNotifEnabled()
       : true;
+    const tileStats = typeof window.getWidgetTileStats === 'function'
+      ? window.getWidgetTileStats()
+      : {};
 
     if(!sh){
       return {
         hasShift: false,
+        shiftLiveNow: false,
         shiftId: '',
         shiftDate: todayIso,
         shiftLabel: 'אין משמרת היום',
         shiftTimes: '',
         lineLabel: '',
+        extraLoopType: 'none',
+        nightLineType: 'none',
         activeTrip: null,
         nextTrip: null,
+        upcomingTrips: [],
         completedTrips: 0,
         totalTrips: 0,
-        activeTripNotifEnabled
+        activeTripNotifEnabled,
+        tileStats
       };
     }
 
@@ -259,6 +267,8 @@
     const lineLabel = typeof window.lineLabelHe === 'function' && typeof window.shiftLine === 'function'
       ? window.lineLabelHe(window.shiftLine(sh))
       : '';
+    const extraLoopType = sh.extraLoopType || (sh.extraLoop ? 'full' : 'none');
+    const nightLineType = sh.nightLineType || (sh.nightLine2 ? 'to2' : (sh.nightLine3 ? 'to3' : 'none'));
 
     const toEpochMs = (dateStr, hm, shiftStartHm) => {
       if(!dateStr || !hm) return 0;
@@ -275,39 +285,58 @@
       return dt.getTime();
     };
 
+    const nowMs = Date.now();
+    const shiftStartMs = toEpochMs(sh.date, sh.start, sh.start);
+    const shiftEndMs = toEpochMs(sh.date, sh.end, sh.start);
+    const shiftLiveNow = Boolean(
+      active
+      || (liveNow && liveNow.id === sh.id)
+      || (shiftStartMs > 0 && nowMs >= (shiftStartMs - 45 * 60000) && (shiftEndMs <= 0 || nowMs <= (shiftEndMs + 30 * 60000)))
+    );
+
+    const serializeTrip = (t) => ({
+      id: String(t.id || ''),
+      plannedStart: String(t.plannedStart || ''),
+      plannedEnd: String(t.plannedEnd || ''),
+      plannedStartEpochMs: toEpochMs(sh.date, t.plannedStart, sh.start),
+      plannedEndEpochMs: toEpochMs(sh.date, t.plannedEnd, sh.start),
+      startPoint: String(t.startPoint || ''),
+      endPoint: String(t.endPoint || ''),
+      route: [t.startPoint, t.endPoint].filter(Boolean).join(' ← '),
+      rb: String(t.rb || t.plannedRb || ''),
+      trainNumber: String(t.trainNumber || ''),
+      isEmpty: typeof window.isEmptyTrip === 'function' ? window.isEmptyTrip(t) : false
+    });
+
     const activeObj = active ? {
-      id: String(active.id || ''),
+      ...serializeTrip(active),
       startTime: String(active.startTime || ''),
-      startEpochMs: toEpochMs(sh.date, active.startTime, sh.start),
-      plannedStart: String(active.plannedStart || ''),
-      plannedEnd: String(active.plannedEnd || ''),
-      route: [active.startPoint, active.endPoint].filter(Boolean).join(' ← '),
-      rb: String(active.rb || active.plannedRb || ''),
-      trainNumber: String(active.trainNumber || ''),
-      isEmpty: typeof window.isEmptyTrip === 'function' ? window.isEmptyTrip(active) : false
+      startEpochMs: toEpochMs(sh.date, active.startTime, sh.start)
     } : null;
 
-    const nextObj = next ? {
-      id: String(next.id || ''),
-      plannedStart: String(next.plannedStart || ''),
-      plannedEnd: String(next.plannedEnd || ''),
-      route: [next.startPoint, next.endPoint].filter(Boolean).join(' ← '),
-      rb: String(next.rb || next.plannedRb || ''),
-      trainNumber: String(next.trainNumber || '')
-    } : null;
+    const upcomingTrips = trips
+      .filter(t => t && !t.startTime && !t.endTime && !t.active && (!active || t.id !== active.id))
+      .map(serializeTrip);
+
+    const nextObj = next ? serializeTrip(next) : (upcomingTrips[0] || null);
 
     return {
       hasShift: true,
+      shiftLiveNow,
       shiftId: String(sh.id || ''),
       shiftDate: String(sh.date || todayIso),
       shiftLabel,
       shiftTimes,
       lineLabel,
+      extraLoopType,
+      nightLineType,
       activeTrip: activeObj,
       nextTrip: nextObj,
+      upcomingTrips,
       completedTrips,
       totalTrips: trips.length,
-      activeTripNotifEnabled
+      activeTripNotifEnabled,
+      tileStats
     };
   }
 
@@ -504,6 +533,20 @@
             }
           }, 180);
         }
+      }else if(action === 'open-report' && shiftId){
+        if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+        if(typeof window.openReportModal === 'function'){
+          setTimeout(() => window.openReportModal(shiftId, '', tripId || ''), 80);
+        }
+      }else if(action === 'open-approval' && shiftId){
+        if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
+        if(typeof window.openApprovalModal === 'function'){
+          setTimeout(() => window.openApprovalModal(shiftId, '', tripId || ''), 80);
+        }
+      }else if(action === 'open-summary'){
+        if(typeof window.showAppTab === 'function') window.showAppTab('summary');
+      }else if(action === 'open-shifts'){
+        if(typeof window.showAppTab === 'function') window.showAppTab('shifts');
       }else if(action === 'open-today'){
         if(typeof window.showAppTab === 'function') window.showAppTab('todayDashboard');
       }
@@ -772,10 +815,36 @@
       }
     }
 
+    let _consumingMutations = false;
+    async function consumeAndApplyWidgetMutations(){
+      if(_consumingMutations || typeof plugin.consumeWidgetMutations !== 'function') return false;
+      _consumingMutations = true;
+      try{
+        const res = await plugin.consumeWidgetMutations();
+        const list = Array.isArray(res?.mutations) ? res.mutations : [];
+        if(list.length > 0 && typeof window.applyNativeWidgetMutations === 'function'){
+          window.applyNativeWidgetMutations(list);
+          return true;
+        }
+        return false;
+      }catch(err){
+        console.warn('consumeWidgetMutations failed:', err);
+        return false;
+      }finally{
+        _consumingMutations = false;
+      }
+    }
+
     try{
       if(typeof plugin.addListener === 'function'){
         plugin.addListener('salarySharedFile', () => setTimeout(consumePendingShare, 80));
         plugin.addListener('dispatcherMessageReceived', () => setTimeout(consumePendingDispatcher, 80));
+        plugin.addListener('widgetMutationAvailable', () => {
+          setTimeout(async () => {
+            await consumeAndApplyWidgetMutations();
+            syncAll(true);
+          }, 60);
+        });
         plugin.addListener('hostWindowFocused', () => {
           setTimeout(() => {
             window.DispatcherImport?.checkClipboardForDispatcher?.('native-focus');
@@ -798,9 +867,10 @@
             capApp.minimizeApp();
           }
         });
-        capApp.addListener('appStateChange', ({ isActive }) => {
+        capApp.addListener('appStateChange', async ({ isActive }) => {
           if(isActive){
-            consumePending();
+            await consumeAndApplyWidgetMutations();
+            await consumePending();
             consumePendingShare();
             consumePendingDispatcher();
             syncAll(true);
@@ -827,6 +897,8 @@
       }catch(_){}
     }
 
+    // Drain widget background mutations FIRST so localStorage is up-to-date before syncAll!
+    await consumeAndApplyWidgetMutations();
     await consumePending();
     await consumePendingShare();
     await consumePendingDispatcher();
