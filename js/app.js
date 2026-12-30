@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=122;
-const APP_VERSION_LABEL='2.5.2';
+const APP_VERSION=123;
+const APP_VERSION_LABEL='2.5.3';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -4142,6 +4142,16 @@ function renderShifts(){
   $('toggleShiftSearchBtn')?.classList.toggle('has-active',searchHasText);
   $('shiftFilterActiveDot')?.classList.toggle('hidden',!filterIsActive);
   $('toggleShiftFilterBtn')?.classList.toggle('has-active',filterIsActive);
+  const clearAllBtn=$('clearAllShiftFiltersBtn');
+  if(clearAllBtn){
+    const anyActive=searchHasText || filterIsActive;
+    clearAllBtn.classList.toggle('hidden',!anyActive);
+    if(anyActive){
+      clearAllBtn.textContent=(searchHasText && filterIsActive)
+        ? '✕ נקה חיפוש וסינון'
+        : (searchHasText ? '✕ נקה חיפוש' : '✕ נקה סינון');
+    }
+  }
 
   const allMonthsActive=!!($('shiftSearchAllMonths')?.checked && searchHasText);
   if($('shiftFilterCount')){
@@ -9782,7 +9792,11 @@ function openPdfReportPreview(html, title='דוח PDF'){
     if(shareBtn) shareBtn.disabled=true;
     setPdfPreviewStatus(action==='share'?'יוצר קובץ PDF לשיתוף...':'יוצר ופותח קובץ PDF...');
     try{
-      const res=await window.SalaryNativeBridge.exportPdfFromHtml(_pdfPreviewState.html,_pdfPreviewState.title,action);
+      const timeoutPromise=new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:'timeout'}),12000));
+      const res=await Promise.race([
+        window.SalaryNativeBridge.exportPdfFromHtml(_pdfPreviewState.html,_pdfPreviewState.title,action),
+        timeoutPromise
+      ]);
       if(res?.ok){
         setPdfPreviewStatus(action==='share'?'קובץ ה־PDF מוכן לשיתוף!':'קובץ ה־PDF נפתח.');
         if(typeof hapticFeedback==='function') hapticFeedback('success');
@@ -9861,6 +9875,23 @@ window.closePdfReportPreview=closePdfReportPreview;
     setPanelState('filter',opening);
     if(opening) setPanelState('search',false);
     if(typeof hapticFeedback==='function') hapticFeedback('tick');
+  });
+
+  $('clearAllShiftFiltersBtn')?.addEventListener('click',()=>{
+    if($('shiftDdSearch')) $('shiftDdSearch').value='';
+    if($('shiftSearchAllMonths')) $('shiftSearchAllMonths').checked=false;
+    if($('shiftSpecialFilter')) $('shiftSpecialFilter').value='all';
+    selectedViolationFilters.clear();
+    selectedReportTypeFilters.clear();
+    selectedSpecialExtraFilters.clear();
+    selectedStartLocFilters.clear();
+    selectedEndLocFilters.clear();
+    startLocFilterMode='include';
+    endLocFilterMode='include';
+    setPanelState('search',false);
+    setPanelState('filter',false);
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    renderShifts();
   });
 })();
 
