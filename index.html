@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=124">
+  <link rel="stylesheet" href="./css/app.css?v=125">
 </head>
 <body>
 <header>
@@ -1120,14 +1120,52 @@
 
     <div class="card settings-accordion">
       <details>
-        <summary>גיבוי ושחזור מקומי</summary>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><span>גיבוי ושחזור מקומי</span></span></summary>
         <div class="settings-accordion-body">
           <p class="note">הגיבוי המקומי כולל את כל המשמרות, דוחות הנהג והאישורים/שינויים המקושרים אליהן, ההגדרות וסוגי הדוחות, נתוני השוואת התלושים וטבלאות DD/DDR. קובץ הגיבוי נשמר בפורמט JSON.</p>
           <div class="grid">
-            <button class="secondary" id="backupBtn">צור גיבוי JSON</button>
-            <button class="secondary" id="restoreBtn">שחזר מקובץ JSON</button>
+            <button class="secondary" id="backupBtn" type="button">צור גיבוי JSON</button>
+            <button class="secondary" id="restoreBtn" type="button">שחזר מקובץ JSON</button>
             <input id="restoreFile" type="file" accept=".json,application/json" class="hidden">
-            <button class="danger" id="clearBtn">מחיקת כל הנתונים</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card settings-accordion reset-settings-card" id="resetSettingsCard">
+      <details>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span><span>איפוס הגדרות ונתונים</span></span></summary>
+        <div class="settings-accordion-body">
+          <p class="note" style="margin-bottom:12px">אפשר לאפס רק את החלק שרוצים — בלי לפגוע בשאר הנתונים. מומלץ ליצור גיבוי לפני מחיקת משמרות או איפוס מלא.</p>
+          <div class="reset-options-list">
+            <div class="reset-option-row">
+              <div class="reset-option-copy">
+                <strong>🎨 איפוס הגדרות</strong>
+                <small>מאפס מראה וצבע, גדלי טקסט, סידור מסך ראשי, רטט, התראות ולוחות שנה. המשמרות ותעריפי השכר נשמרים.</small>
+              </div>
+              <button class="secondary reset-option-btn" id="resetAppSettingsOnlyBtn" type="button">אפס הגדרות</button>
+            </div>
+            <div class="reset-option-row">
+              <div class="reset-option-copy">
+                <strong>💰 איפוס תעריפי שכר</strong>
+                <small>מחזיר את שכר השעה, הנסיעות, האש״ל, הנוספות, המסים, הפנסיה וקרן ההשתלמות לברירת המחדל. המשמרות נשמרות.</small>
+              </div>
+              <button class="secondary reset-option-btn" id="resetSalaryRatesOnlyBtn" type="button">אפס תעריפים</button>
+            </div>
+            <div class="reset-option-row reset-option-warn">
+              <div class="reset-option-copy">
+                <strong>🗓️ איפוס משמרות</strong>
+                <small>מוחק את כל המשמרות, הסיבובים, דוחות הנהג והאישורים. ההגדרות ותעריפי השכר נשמרים.</small>
+              </div>
+              <button class="danger reset-option-btn" id="resetShiftsOnlyBtn" type="button">מחק משמרות</button>
+            </div>
+            <div class="reset-option-row reset-option-danger">
+              <div class="reset-option-copy">
+                <strong>⚠️ איפוס הכל (התחלה מחדש)</strong>
+                <small>מוחק את כל הנתונים, המשמרות, ההגדרות והתעריפים ופותח מחדש את אשף ההגדרה הראשונית.</small>
+              </div>
+              <button class="danger reset-option-btn" id="clearBtn" type="button">אפס הכל</button>
+            </div>
           </div>
         </div>
       </details>
@@ -1957,27 +1995,125 @@
 <div id="appModeOnboardingModal" class="modal hidden" aria-hidden="true">
   <div class="modal-backdrop" id="appModeOnboardingBackdrop"></div>
   <div class="modal-sheet app-mode-onboard-sheet" role="dialog" aria-modal="true" aria-labelledby="appModeOnboardingTitle">
-    <div class="modal-header">
-      <h2 id="appModeOnboardingTitle" style="margin:0">ברוכים הבאים למחברת 👋</h2>
-    </div>
-    <div class="modal-body">
-      <p class="note" style="margin:0 0 14px">בחר את ממשק העבודה שנוח לך — תמיד אפשר להחליף בהגדרות בלי לאבד שום נתון:</p>
-      <div class="app-mode-onboard-list">
-        <button type="button" id="onboardModeSalaryBtn" class="app-mode-onboard-btn">
-          <span class="app-mode-onboard-icon" aria-hidden="true">💰</span>
-          <span class="app-mode-onboard-copy">
-            <strong>שכר ושעות בלבד (פשוט ומהיר)</strong>
-            <small>חישוב שכר ברוטו ונטו, משמרות, ייבוא מרוסטר, השוואת תלוש ודיווח חברה — בלי עומס של תיעוד וסיבובים.</small>
-          </span>
-        </button>
-        <button type="button" id="onboardModeFullBtn" class="app-mode-onboard-btn">
-          <span class="app-mode-onboard-icon" aria-hidden="true">📋</span>
-          <span class="app-mode-onboard-copy">
-            <strong>שכר + תיעוד נהג מלא</strong>
-            <small>כל כלי השכר ובנוסף משמרת חי, סיבובים, מספרי רכבת, דוחות נהג, אישורים ווידג׳ט.</small>
-          </span>
-        </button>
+    <div class="modal-header onboard-header">
+      <div>
+        <h2 id="appModeOnboardingTitle" style="margin:0">ברוכים הבאים למחברת 👋</h2>
+        <div id="onboardStepSub" class="small muted" style="margin-top:2px">שלב 1 מתוך 3 · בחירת ממשק</div>
       </div>
+      <div class="onboard-dots" aria-hidden="true">
+        <span class="onboard-dot active" data-onboard-dot="1"></span>
+        <span class="onboard-dot" data-onboard-dot="2"></span>
+        <span class="onboard-dot" data-onboard-dot="3"></span>
+      </div>
+    </div>
+
+    <div class="modal-body onboard-body">
+      <!-- Step 1: App Mode -->
+      <div class="onboard-step" data-onboard-step="1">
+        <p class="note" style="margin:0 0 12px">בחר את ממשק העבודה שנוח לך — תמיד אפשר להחליף בהגדרות בלי לאבד שום נתון:</p>
+        <div class="app-mode-onboard-list">
+          <button type="button" id="onboardModeSalaryBtn" class="app-mode-onboard-btn" data-onboard-mode="salary">
+            <span class="app-mode-onboard-icon" aria-hidden="true">💰</span>
+            <span class="app-mode-onboard-copy">
+              <strong>שכר ושעות בלבד (פשוט ומהיר)</strong>
+              <small>חישוב שכר ברוטו ונטו, משמרות, ייבוא מרוסטר, השוואת תלוש ודיווח חברה — בלי עומס של תיעוד וסיבובים.</small>
+            </span>
+            <span class="onboard-check" aria-hidden="true">✓</span>
+          </button>
+          <button type="button" id="onboardModeFullBtn" class="app-mode-onboard-btn selected" data-onboard-mode="full">
+            <span class="app-mode-onboard-icon" aria-hidden="true">📋</span>
+            <span class="app-mode-onboard-copy">
+              <strong>שכר + תיעוד נהג מלא</strong>
+              <small>כל כלי השכר ובנוסף משמרת חי, סיבובים, מספרי רכבת, דוחות נהג, אישורים ווידג׳ט.</small>
+            </span>
+            <span class="onboard-check" aria-hidden="true">✓</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Theme & Accent Color -->
+      <div class="onboard-step hidden" data-onboard-step="2">
+        <p class="note" style="margin:0 0 12px">בחר את מצב התצוגה וצבע האפליקציה — השינוי מוצג מיידית:</p>
+        <label style="margin-top:0">מצב תצוגה</label>
+        <div class="theme-choice-row">
+          <button type="button" class="theme-choice" data-theme-mode="light" onclick="setAppThemeMode('light')">☀️ בהיר</button>
+          <button type="button" class="theme-choice" data-theme-mode="dark" onclick="setAppThemeMode('dark')">🌙 כהה</button>
+          <button type="button" class="theme-choice" data-theme-mode="system" onclick="setAppThemeMode('system')">📱 אוטומטי</button>
+        </div>
+        <label style="margin-top:16px">צבע האפליקציה</label>
+        <div class="pixel-color-row onboard-color-row">
+          <button type="button" class="pixel-color blue" data-app-color="blue" onclick="setAppAccentColor('blue')" aria-label="כחול"></button>
+          <button type="button" class="pixel-color green" data-app-color="green" onclick="setAppAccentColor('green')" aria-label="ירוק"></button>
+          <button type="button" class="pixel-color pink" data-app-color="pink" onclick="setAppAccentColor('pink')" aria-label="ורוד"></button>
+          <button type="button" class="pixel-color purple" data-app-color="purple" onclick="setAppAccentColor('purple')" aria-label="סגול"></button>
+          <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button>
+        </div>
+        <div class="onboard-preview-chip">
+          <span>✨ תצוגה מקדימה של הצבע שנבחר</span>
+          <strong class="onboard-preview-badge">מחברת</strong>
+        </div>
+      </div>
+
+      <!-- Step 3: Salary Rates (Optional — Skip uses built-in defaults) -->
+      <div class="onboard-step hidden" data-onboard-step="3">
+        <p class="note" style="margin:0 0 12px">הזן את נתוני השכר שלך עכשיו, או לחץ <strong>דלג</strong> לשימוש בברירת המחדל (אפשר לערוך הכל תמיד בהגדרות):</p>
+        <div class="grid onboard-salary-grid">
+          <div>
+            <label for="obBaseRate">שכר בסיס לשעה ₪</label>
+            <input id="obBaseRate" type="number" step="0.01" min="0" value="55">
+          </div>
+          <div>
+            <label for="obTravelPerDay">נסיעות ליום ₪</label>
+            <input id="obTravelPerDay" type="number" step="0.01" min="0" value="16">
+          </div>
+          <div>
+            <label for="obTravelMonthlyCap">תקרת נסיעות חודשית ₪</label>
+            <input id="obTravelMonthlyCap" type="number" step="0.01" min="0" value="315">
+          </div>
+          <div>
+            <label for="obPerDiemPerDay">אש״ל ליום ₪</label>
+            <input id="obPerDiemPerDay" type="number" step="0.01" min="0" value="29.25">
+          </div>
+          <div>
+            <label for="obNightPct">תוספת לילה %</label>
+            <input id="obNightPct" type="number" step="1" min="0" value="25">
+          </div>
+          <div>
+            <label for="obHolidayPct">תעריף חג %</label>
+            <input id="obHolidayPct" type="number" step="1" min="0" value="150">
+          </div>
+          <div>
+            <label for="obCreditPoints">נקודות זיכוי</label>
+            <input id="obCreditPoints" type="number" step="0.25" min="0" value="2.25">
+          </div>
+          <div>
+            <label for="obPensionPct">פנסיה עובד %</label>
+            <input id="obPensionPct" type="number" step="0.1" min="0" value="6.5">
+          </div>
+          <div>
+            <label for="obStudyFundPct">קרן השתלמות %</label>
+            <input id="obStudyFundPct" type="number" step="0.1" min="0" value="2.5">
+          </div>
+          <div>
+            <label for="obStudyFundBaseMode">בסיס קרן השתלמות</label>
+            <select id="obStudyFundBaseMode">
+              <option value="base">שכר בסיס (182 שע׳)</option>
+              <option value="gross">כל הברוטו</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <label for="obRosterDriverName">שם ברוסטר (אופציונלי לזיהוי אוטומטי)</label>
+          <input id="obRosterDriverName" type="text" placeholder="למשל: פראס נגאר" autocomplete="off">
+        </div>
+      </div>
+    </div>
+
+    <div class="onboard-footer">
+      <button type="button" id="onboardBackBtn" class="secondary hidden">חזור</button>
+      <button type="button" id="onboardSkipSalaryBtn" class="secondary hidden">דלג (ברירת מחדל)</button>
+      <button type="button" id="onboardNextBtn" class="primary">המשך</button>
+      <button type="button" id="onboardFinishBtn" class="primary hidden">שמור והתחל</button>
     </div>
   </div>
 </div>
@@ -2001,10 +2137,10 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=124"></script>
-<script src="./js/native-bridge.js?v=124"></script>
-<script src="./js/roster-import.js?v=124"></script>
-<script src="./js/company-compare.js?v=124"></script>
+<script src="./js/app.js?v=125"></script>
+<script src="./js/native-bridge.js?v=125"></script>
+<script src="./js/roster-import.js?v=125"></script>
+<script src="./js/company-compare.js?v=125"></script>
 
 
 <script type="module" src="./js/push.js"></script>

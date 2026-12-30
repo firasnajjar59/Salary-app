@@ -31,7 +31,7 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-const CACHE_NAME = 'notebook-v2.5.4';
+const CACHE_NAME = 'notebook-v2.5.5';
 const SHARED_ROSTER_CACHE = 'salary-shared-roster-v1';
 const APP_FILES = [
   './',
@@ -43,11 +43,11 @@ const APP_FILES = [
   './icon-192.png',
   './icon-512.png',
   './badge-mono-96.png',
-  './css/app.css?v=124',
-  './js/app.js?v=124',
-  './js/native-bridge.js?v=124',
-  './js/roster-import.js?v=124',
-  './js/company-compare.js?v=124',
+  './css/app.css?v=125',
+  './js/app.js?v=125',
+  './js/native-bridge.js?v=125',
+  './js/roster-import.js?v=125',
+  './js/company-compare.js?v=125',
   './js/push.js'
 ];
 

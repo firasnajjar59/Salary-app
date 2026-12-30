@@ -6427,6 +6427,206 @@ html[data-theme=dark] .pdf-preview-body{background:#121318}
   background:#ffffff;
 }
 
+/* 3-Step First-Run Onboarding Wizard */
+.app-mode-onboard-sheet{
+  max-width:460px;
+  max-height:90dvh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.onboard-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex:0 0 auto;
+}
+.onboard-dots{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+}
+.onboard-dot{
+  width:8px;
+  height:8px;
+  border-radius:999px;
+  background:var(--line);
+  transition:width .18s ease, background .18s ease;
+}
+.onboard-dot.active{
+  width:22px;
+  background:var(--app-accent,#2563eb);
+}
+.onboard-dot.done{
+  background:var(--app-accent,#2563eb);
+  opacity:.55;
+}
+.onboard-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+}
+.app-mode-onboard-btn{
+  position:relative;
+}
+.app-mode-onboard-btn.selected{
+  border-color:var(--app-accent,#2563eb);
+  background:color-mix(in srgb, var(--app-accent,#2563eb) 8%, var(--card));
+  box-shadow:0 0 0 1px var(--app-accent,#2563eb);
+}
+.onboard-check{
+  flex:0 0 24px;
+  width:24px;
+  height:24px;
+  border-radius:999px;
+  border:1.5px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:13px;
+  font-weight:800;
+  color:transparent;
+  background:transparent;
+  transition:all .15s ease;
+}
+.app-mode-onboard-btn.selected .onboard-check{
+  border-color:var(--app-accent,#2563eb);
+  background:var(--app-accent,#2563eb);
+  color:#ffffff;
+}
+.onboard-color-row{
+  justify-content:flex-start;
+  margin-top:8px;
+}
+.onboard-preview-chip{
+  margin-top:16px;
+  padding:12px 14px;
+  border-radius:14px;
+  border:1.5px solid color-mix(in srgb, var(--app-accent,#2563eb) 35%, var(--line));
+  background:color-mix(in srgb, var(--app-accent,#2563eb) 10%, var(--card));
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font-size:13px;
+  font-weight:600;
+}
+.onboard-preview-badge{
+  padding:4px 12px;
+  border-radius:999px;
+  background:var(--app-accent,#2563eb);
+  color:#ffffff;
+  font-size:12.5px;
+  font-weight:800;
+}
+.onboard-salary-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:9px 10px;
+}
+.onboard-salary-grid label{
+  font-size:12px;
+  margin-bottom:3px;
+}
+.onboard-salary-grid input,
+.onboard-salary-grid select{
+  min-height:38px;
+  padding:7px 9px;
+  font-size:13.5px;
+}
+.onboard-footer{
+  flex:0 0 auto;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--line);
+  background:var(--card);
+}
+.onboard-footer button{
+  flex:1 1 auto;
+  min-height:42px;
+  padding:8px 12px;
+  font-size:13.5px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.onboard-footer #onboardBackBtn{
+  flex:0 0 auto;
+  padding:8px 16px;
+}
+.onboard-footer #onboardFinishBtn:not(.hidden){
+  order:-1;
+  flex:1 1 100%;
+}
+
+/* Granular Reset Options Card in Settings */
+.reset-options-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.reset-option-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px;
+  border-radius:14px;
+  border:1.5px solid var(--line);
+  background:var(--surface,#f8fafc);
+}
+html[data-theme=dark] .reset-option-row{
+  background:rgba(255,255,255,.03);
+}
+.reset-option-row.reset-option-warn{
+  border-color:rgba(234,88,12,.32);
+}
+.reset-option-row.reset-option-danger{
+  border-color:rgba(220,38,38,.4);
+  background:rgba(220,38,38,.04);
+}
+html[data-theme=dark] .reset-option-row.reset-option-danger{
+  background:rgba(220,38,38,.09);
+}
+.reset-option-copy{
+  flex:1 1 auto;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.reset-option-copy strong{
+  font-size:14px;
+  font-weight:800;
+  color:var(--text);
+}
+.reset-option-copy small{
+  font-size:11.5px;
+  line-height:1.4;
+  color:var(--muted);
+}
+.reset-option-btn{
+  flex:0 0 auto;
+  min-height:36px;
+  padding:7px 13px;
+  font-size:12.5px;
+  font-weight:700;
+  white-space:nowrap;
+}
+@media (max-width:420px){
+  .reset-option-row{
+    flex-direction:column;
+    align-items:stretch;
+    gap:9px;
+  }
+  .reset-option-btn{
+    width:100%;
+  }
+}
+
 
 
 

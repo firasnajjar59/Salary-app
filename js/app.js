@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=124;
-const APP_VERSION_LABEL='2.5.4';
+const APP_VERSION=125;
+const APP_VERSION_LABEL='2.5.5';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -2508,6 +2508,52 @@ const settingIds = ['baseRate','travelPerDay','travelMonthlyCap','perDiemPerDay'
 'tax10UpTo','tax14UpTo','tax20UpTo','tax31UpTo','tax35UpTo','tax47UpTo',
 'niReducedUpTo','niMaxIncome','niLowPct','niHighPct','healthLowPct','healthHighPct',
 'creditPoints','creditPointValue','pensionPct','pensionBaseHours','studyFundPct','studyFundBaseMode','otherDeductPct','rosterDriverName','hapticsEnabled','hapticsAllClicks','hapticsStrength','activeTripNotifEnabled','preTripNotifEnabled'];
+
+const DEFAULT_SALARY_RATE_VALUES = {
+  baseRate: '55',
+  travelPerDay: '16',
+  travelMonthlyCap: '315',
+  perDiemPerDay: '29.25',
+  nightPct: '25',
+  holidayPct: '150',
+  nightStart: '22:00',
+  nightEnd: '06:00',
+  regularDailyHours: '8.4',
+  ot125Hours: '2',
+  halfLoopAmount: '80',
+  fullLoopAmount: '200',
+  nightLine2Amount: '118',
+  nightLine3Amount: '236',
+  nightLineOver3Amount: '295',
+  tax10UpTo: '',
+  tax14UpTo: '',
+  tax20UpTo: '',
+  tax31UpTo: '',
+  tax35UpTo: '',
+  tax47UpTo: '',
+  niReducedUpTo: '',
+  niMaxIncome: '',
+  niLowPct: '',
+  niHighPct: '',
+  healthLowPct: '',
+  healthHighPct: '',
+  creditPoints: '2.25',
+  creditPointValue: '',
+  pensionPct: '6.5',
+  pensionBaseHours: '182',
+  studyFundPct: '2.5',
+  studyFundBaseMode: 'base',
+  otherDeductPct: '0.4'
+};
+
+const DEFAULT_GENERAL_PREF_VALUES = {
+  rosterDriverName: '',
+  hapticsEnabled: true,
+  hapticsAllClicks: false,
+  hapticsStrength: '3',
+  activeTripNotifEnabled: true,
+  preTripNotifEnabled: true
+};
 
 function defaultLinePoints(line){
   if(line==='red') return ['נווה יעקב','הדסה עין כרם'];
@@ -8538,18 +8584,99 @@ $('restoreFile').addEventListener('change',()=>{
 
 setupGoogleDriveBackup();
 
-$('clearBtn').onclick=()=>{
-  if(confirm('למחוק את כל המשמרות, התלושים, האירועים האישיים וההגדרות?')){
-    [
-      KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
-      PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
-      APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
-      KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION, BIOMETRIC_LOCK_KEY
-    ].forEach(k=>localStorage.removeItem(k));
-    clearAppUnlockSession();
-    location.reload();
-  }
-};
+function applyValuesToSettingInputs(map){
+  Object.entries(map||{}).forEach(([id,val])=>{
+    const el=$(id);
+    if(!el) return;
+    if(el.type==='checkbox') el.checked=!!val;
+    else el.value=String(val??'');
+  });
+}
+
+function resetAppSettingsOnly(){
+  if(!confirm('לאפס את הגדרות האפליקציה (מראה וצבע, גדלי טקסט, מסך ראשי, רטט, התראות ולוחות שנה) לברירת המחדל?\n\nהמשמרות ותעריפי השכר שלך יישמרו ללא שינוי.')) return;
+  [
+    APP_THEME_KEY, APP_FONT_KEY, CALENDAR_PREFS_KEY,
+    APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY
+  ].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
+
+  const current=readStoredSettings();
+  const next={...current, ...DEFAULT_GENERAL_PREF_VALUES};
+  delete next.homeLayout;
+  delete next.analyticsChartLayout;
+  delete next.lineOperationalSettings;
+  delete next.notificationPreferences;
+  delete next.reportTypes;
+  localStorage.setItem(KEY_SETTINGS, JSON.stringify(next));
+
+  applyValuesToSettingInputs(DEFAULT_GENERAL_PREF_VALUES);
+  applyAppTheme();
+  applyAppFonts();
+  applyCalendarPrefsUi();
+  loadSettings();
+  if(typeof loadNotificationPreferencesUi==='function') loadNotificationPreferencesUi();
+  if(typeof syncHapticsUi==='function') syncHapticsUi();
+  if(typeof syncLeaveBalanceSettingsUi==='function') syncLeaveBalanceSettingsUi();
+  clearSettingsDirty();
+  renderAll();
+  window.SalaryNativeBridge?.syncAll();
+  if(typeof hapticFeedback==='function') hapticFeedback('success');
+  alert('הגדרות האפליקציה אופסו לברירת המחדל. המשמרות ותעריפי השכר נשמרו.');
+}
+
+function resetSalaryRatesOnly(){
+  if(!confirm('לאפס את כל תעריפי השכר, התוספות, המסים והניכויים (כולל פנסיה וקרן השתלמות) לערכי ברירת המחדל?\n\nהמשמרות ושאר ההגדרות יישמרו ללא שינוי.')) return;
+  const current=readStoredSettings();
+  const next={...current, ...DEFAULT_SALARY_RATE_VALUES};
+  localStorage.setItem(KEY_SETTINGS, JSON.stringify(next));
+  applyValuesToSettingInputs(DEFAULT_SALARY_RATE_VALUES);
+  clearSettingsDirty();
+  renderShifts();
+  renderSummary();
+  renderTodayDashboard();
+  if(typeof renderDashboard==='function') renderDashboard();
+  window.SalaryNativeBridge?.syncAll();
+  if(typeof hapticFeedback==='function') hapticFeedback('success');
+  alert('תעריפי השכר אופסו לברירת המחדל.');
+}
+
+function resetShiftsOnly(){
+  if(!confirm('למחוק את כל המשמרות השמורות (כולל סיבובים, דוחות נהג ואישורים)?\n\nההגדרות ותעריפי השכר שלך יישמרו. מומלץ ליצור גיבוי לפני המחיקה.')) return;
+  shifts=[];
+  try{ localStorage.setItem(KEY_SHIFTS,'[]'); }catch(_){}
+  try{ localStorage.removeItem(PRE_TRIP_NOTIF_SENT_KEY); }catch(_){}
+  if(typeof selectedShiftIds!=='undefined' && selectedShiftIds?.clear) selectedShiftIds.clear();
+  renderAll();
+  window.SalaryNativeBridge?.syncAll();
+  if(typeof syncActiveTripNotification==='function') syncActiveTripNotification({alertOnNew:false,forceSilent:true});
+  if(typeof hapticFeedback==='function') hapticFeedback('warn');
+  alert('כל המשמרות נמחקו. ההגדרות ותעריפי השכר נשמרו.');
+}
+
+function resetAllAppData(){
+  if(!confirm('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
+  [
+    KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
+    PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
+    APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
+    KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION,
+    BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY
+  ].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
+  try{ sessionStorage.removeItem(LAST_ROUTE_SESSION_KEY); sessionStorage.removeItem(ACTIVE_TAB_SESSION_KEY); }catch(_){}
+  clearAppUnlockSession();
+  window.SalaryNativeBridge?.syncAll();
+  location.hash='';
+  location.reload();
+}
+
+$('resetAppSettingsOnlyBtn')?.addEventListener('click',resetAppSettingsOnly);
+$('resetSalaryRatesOnlyBtn')?.addEventListener('click',resetSalaryRatesOnly);
+$('resetShiftsOnlyBtn')?.addEventListener('click',resetShiftsOnly);
+$('clearBtn')?.addEventListener('click',resetAllAppData);
+window.resetAppSettingsOnly=resetAppSettingsOnly;
+window.resetSalaryRatesOnly=resetSalaryRatesOnly;
+window.resetShiftsOnly=resetShiftsOnly;
+window.resetAllAppData=resetAllAppData;
 
 function dayNameHe(dateStr){
   try{
@@ -10306,26 +10433,128 @@ initModalBackGuard();
   $('appModeBtnSalary')?.addEventListener('click',()=>setAppMode('salary'));
   $('appModeBtnFull')?.addEventListener('click',()=>setAppMode('full'));
 
+  const modal=$('appModeOnboardingModal');
+  let onboardStep=1;
+  let onboardSelectedMode='full';
+  const OB_FIELD_MAP=[
+    ['obBaseRate','baseRate'],
+    ['obTravelPerDay','travelPerDay'],
+    ['obTravelMonthlyCap','travelMonthlyCap'],
+    ['obPerDiemPerDay','perDiemPerDay'],
+    ['obNightPct','nightPct'],
+    ['obHolidayPct','holidayPct'],
+    ['obCreditPoints','creditPoints'],
+    ['obPensionPct','pensionPct'],
+    ['obStudyFundPct','studyFundPct'],
+    ['obStudyFundBaseMode','studyFundBaseMode'],
+    ['obRosterDriverName','rosterDriverName']
+  ];
+  const onboardStepTitles={
+    1:'שלב 1 מתוך 3 · בחירת ממשק',
+    2:'שלב 2 מתוך 3 · מראה וצבע',
+    3:'שלב 3 מתוך 3 · נתוני שכר (אופציונלי)'
+  };
+  const syncOnboardModeCards=()=>{
+    $('onboardModeSalaryBtn')?.classList.toggle('selected',onboardSelectedMode==='salary');
+    $('onboardModeFullBtn')?.classList.toggle('selected',onboardSelectedMode==='full');
+    applyAppMode(onboardSelectedMode);
+  };
+  const renderOnboardStep=()=>{
+    if(!modal) return;
+    modal.querySelectorAll('[data-onboard-step]').forEach(el=>{
+      el.classList.toggle('hidden', Number(el.dataset.onboardStep)!==onboardStep);
+    });
+    modal.querySelectorAll('[data-onboard-dot]').forEach(dot=>{
+      const idx=Number(dot.dataset.onboardDot);
+      dot.classList.toggle('active', idx===onboardStep);
+      dot.classList.toggle('done', idx<onboardStep);
+    });
+    if($('onboardStepSub')) $('onboardStepSub').textContent=onboardStepTitles[onboardStep]||'';
+    $('onboardBackBtn')?.classList.toggle('hidden', onboardStep<=1);
+    $('onboardNextBtn')?.classList.toggle('hidden', onboardStep>=3);
+    $('onboardSkipSalaryBtn')?.classList.toggle('hidden', onboardStep!==3);
+    $('onboardFinishBtn')?.classList.toggle('hidden', onboardStep!==3);
+    applyAppTheme();
+    const body=modal.querySelector('.onboard-body');
+    if(body) body.scrollTop=0;
+  };
+  const completeOnboardingWizard=(useDefaults)=>{
+    if(!modal) return;
+    if(useDefaults){
+      applyValuesToSettingInputs(DEFAULT_SALARY_RATE_VALUES);
+    }else{
+      OB_FIELD_MAP.forEach(([obId,setId])=>{
+        const src=$(obId), dst=$(setId);
+        if(!src || !dst) return;
+        const v=String(src.value??'').trim();
+        const defVal=DEFAULT_SALARY_RATE_VALUES[setId] ?? DEFAULT_GENERAL_PREF_VALUES[setId] ?? '';
+        dst.value=v!=='' ? v : String(defVal);
+      });
+    }
+    saveSettings();
+    clearSettingsDirty();
+    setAppMode(onboardSelectedMode);
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden','true');
+    document.body.classList.remove('modal-open');
+    renderAll();
+    if(typeof hapticFeedback==='function') hapticFeedback('success');
+  };
+  if(modal && modal.dataset.wizardBound!=='1'){
+    modal.dataset.wizardBound='1';
+    $('onboardModeSalaryBtn')?.addEventListener('click',()=>{
+      onboardSelectedMode='salary';
+      syncOnboardModeCards();
+      if(typeof hapticFeedback==='function') hapticFeedback('tick');
+    });
+    $('onboardModeFullBtn')?.addEventListener('click',()=>{
+      onboardSelectedMode='full';
+      syncOnboardModeCards();
+      if(typeof hapticFeedback==='function') hapticFeedback('tick');
+    });
+    $('onboardNextBtn')?.addEventListener('click',()=>{
+      if(onboardStep<3){
+        onboardStep+=1;
+        renderOnboardStep();
+        if(typeof hapticFeedback==='function') hapticFeedback('tick');
+      }
+    });
+    $('onboardBackBtn')?.addEventListener('click',()=>{
+      if(onboardStep>1){
+        onboardStep-=1;
+        renderOnboardStep();
+        if(typeof hapticFeedback==='function') hapticFeedback('tick');
+      }
+    });
+    $('onboardSkipSalaryBtn')?.addEventListener('click',()=>completeOnboardingWizard(true));
+    $('onboardFinishBtn')?.addEventListener('click',()=>completeOnboardingWizard(false));
+  }
+  const openOnboardingWizard=()=>{
+    if(!modal) return;
+    onboardStep=1;
+    onboardSelectedMode=getStoredAppModeRaw()==='salary' ? 'salary' : 'full';
+    const storedSettings=readStoredSettings();
+    OB_FIELD_MAP.forEach(([obId,setId])=>{
+      const el=$(obId);
+      if(!el) return;
+      const defVal=DEFAULT_SALARY_RATE_VALUES[setId] ?? DEFAULT_GENERAL_PREF_VALUES[setId] ?? '';
+      el.value=storedSettings[setId]!==undefined && storedSettings[setId]!=='' ? String(storedSettings[setId]) : String(defVal);
+    });
+    syncOnboardModeCards();
+    renderOnboardStep();
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('modal-open');
+  };
+  window.openOnboardingWizard=openOnboardingWizard;
+
   const stored=getStoredAppModeRaw();
   if(!stored){
     if(shifts.length>0){
       // Existing users stay on full mode seamlessly
       setAppMode('full',{silent:true});
     }else{
-      const modal=$('appModeOnboardingModal');
-      if(modal){
-        modal.classList.remove('hidden');
-        modal.setAttribute('aria-hidden','false');
-        document.body.classList.add('modal-open');
-        const choose=mode=>{
-          setAppMode(mode);
-          modal.classList.add('hidden');
-          modal.setAttribute('aria-hidden','true');
-          document.body.classList.remove('modal-open');
-        };
-        $('onboardModeSalaryBtn')?.addEventListener('click',()=>choose('salary'));
-        $('onboardModeFullBtn')?.addEventListener('click',()=>choose('full'));
-      }
+      openOnboardingWizard();
     }
   }
 })();
