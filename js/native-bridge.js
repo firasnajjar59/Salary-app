@@ -751,9 +751,37 @@
       }
     }
 
+    let _consumingDispatcher = false;
+    async function consumePendingDispatcher(){
+      if(_consumingDispatcher || typeof plugin.consumePendingDispatcherMessage !== 'function') return;
+      _consumingDispatcher = true;
+      try{
+        const res = await plugin.consumePendingDispatcherMessage();
+        if(!res || !res.hasMessage || !res.text) return;
+        if(window.DispatcherImport?.importSharedPayload){
+          window.DispatcherImport.importSharedPayload({ text: res.text, sender: res.sender || '', source: 'notification' });
+        }else{
+          setTimeout(() => {
+            window.DispatcherImport?.importSharedPayload?.({ text: res.text, sender: res.sender || '', source: 'notification' });
+          }, 300);
+        }
+      }catch(err){
+        console.warn('consumePendingDispatcher failed:', err);
+      }finally{
+        _consumingDispatcher = false;
+      }
+    }
+
     try{
       if(typeof plugin.addListener === 'function'){
         plugin.addListener('salarySharedFile', () => setTimeout(consumePendingShare, 80));
+        plugin.addListener('dispatcherMessageReceived', () => setTimeout(consumePendingDispatcher, 80));
+        plugin.addListener('hostWindowFocused', () => {
+          setTimeout(() => {
+            window.DispatcherImport?.checkClipboardForDispatcher?.('native-focus');
+            window.DispatcherImport?.refreshNativeListenerUi?.();
+          }, 180);
+        });
       }
     }catch(_){}
 
@@ -774,7 +802,12 @@
           if(isActive){
             consumePending();
             consumePendingShare();
+            consumePendingDispatcher();
             syncAll(true);
+            setTimeout(() => {
+              window.DispatcherImport?.checkClipboardForDispatcher?.('native-resume');
+              window.DispatcherImport?.refreshNativeListenerUi?.();
+            }, 320);
             if(Date.now() - _lastUpdateCheckAt > 30 * 60 * 1000){
               checkNativeAppUpdate(false);
             }
@@ -796,11 +829,91 @@
 
     await consumePending();
     await consumePendingShare();
+    await consumePendingDispatcher();
     if(typeof window.initBiometricLock === 'function'){
       window.initBiometricLock();
     }
+    setTimeout(() => {
+      window.DispatcherImport?.refreshNativeListenerUi?.();
+      window.DispatcherImport?.checkClipboardForDispatcher?.('native-launch');
+    }, 550);
     setTimeout(() => syncAll(true), 350);
     setTimeout(() => checkNativeAppUpdate(false), 1800);
+  }
+
+  async function readClipboardText(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.readClipboardText !== 'function') return '';
+    try{
+      const res = await plugin.readClipboardText();
+      return String(res?.text || '');
+    }catch(_){
+      return '';
+    }
+  }
+
+  async function getNotificationListenerStatus(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.getNotificationListenerStatus !== 'function'){
+      return { supported: false, granted: false, enabled: false, senderFilter: '' };
+    }
+    try{
+      const res = await plugin.getNotificationListenerStatus();
+      return {
+        supported: true,
+        granted: !!res?.granted,
+        enabled: res?.enabled !== false,
+        senderFilter: String(res?.senderFilter || '')
+      };
+    }catch(_){
+      return { supported: false, granted: false, enabled: false, senderFilter: '' };
+    }
+  }
+
+  async function openNotificationListenerSettings(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.openNotificationListenerSettings !== 'function'){
+      return { ok: false };
+    }
+    try{
+      return await plugin.openNotificationListenerSettings();
+    }catch(_){
+      return { ok: false };
+    }
+  }
+
+  async function setDispatcherListenerConfig(cfg = {}){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.setDispatcherListenerConfig !== 'function'){
+      return { ok: false, supported: false, granted: false, enabled: false, senderFilter: '' };
+    }
+    try{
+      const res = await plugin.setDispatcherListenerConfig({
+        enabled: cfg.enabled !== false,
+        senderFilter: String(cfg.senderFilter || '')
+      });
+      return {
+        ok: !!res?.ok,
+        supported: true,
+        granted: !!res?.granted,
+        enabled: res?.enabled !== false,
+        senderFilter: String(res?.senderFilter || '')
+      };
+    }catch(_){
+      return { ok: false, supported: true, granted: false, enabled: false, senderFilter: '' };
+    }
+  }
+
+  async function consumePendingDispatcherMessage(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.consumePendingDispatcherMessage !== 'function'){
+      return { hasMessage: false, text: '', sender: '' };
+    }
+    try{
+      return await plugin.consumePendingDispatcherMessage();
+    }catch(_){
+      return { hasMessage: false, text: '', sender: '' };
+    }
   }
 
   window.SalaryNativeBridge = {
@@ -819,6 +932,11 @@
     checkWebOtaUpdate,
     applyWebOtaUpdate,
     resetWebOta,
+    readClipboardText,
+    getNotificationListenerStatus,
+    openNotificationListenerSettings,
+    setDispatcherListenerConfig,
+    consumePendingDispatcherMessage,
     syncLiveState,
     syncAlarms,
     syncAll,
