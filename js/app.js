@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=121;
-const APP_VERSION_LABEL='2.5.1';
+const APP_VERSION=122;
+const APP_VERSION_LABEL='2.5.2';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -35,8 +35,8 @@ function applyAppMode(mode){
     btn.classList.toggle('active',active);
     btn.setAttribute('aria-checked',active?'true':'false');
   });
-  if(isSalary && typeof currentActiveTab!=='undefined' && currentActiveTab==='todayDashboard' && typeof showAppTab==='function'){
-    showAppTab('mainDashboard',{historyMode:'replace'});
+  if(isSalary && $('todayDashboard') && !$('todayDashboard').classList.contains('hidden') && typeof window.showAppTab==='function'){
+    window.showAppTab('mainDashboard',{historyMode:'replace'});
   }
 }
 function setAppMode(mode,{silent=false}={}){
