@@ -655,6 +655,217 @@
     openModal('');
   }
 
+  const LS_CLIPBOARD_ENABLED = 'salaryApp.dispatcherClipboardEnabled.v1';
+  const LS_SEEN_HASHES = 'salaryApp.dispatcherSeenHashes.v1';
+  let _bannerClipboardText = '';
+  let _bannerClipboardHash = '';
+  let _clipCheckInFlight = false;
+  let _lastClipCheckAt = 0;
+
+  function hashDispatcherText(text){
+    const norm = String(text || '').replace(/\s+/g, ' ').trim();
+    if(!norm) return '';
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for(let i = 0; i < norm.length; i++){
+      const c = norm.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= (c + i);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return `${(h1 >>> 0).toString(36)}_${(h2 >>> 0).toString(36)}_${norm.length}`;
+  }
+
+  function readSeenHashes(){
+    try{
+      const raw = localStorage.getItem(LS_SEEN_HASHES);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    }catch(_){
+      return {};
+    }
+  }
+
+  function isHashSeen(hash){
+    if(!hash) return false;
+    const map = readSeenHashes();
+    const ts = Number(map[hash] || 0);
+    return ts > 0 && (Date.now() - ts) < 14 * 24 * 60 * 60 * 1000;
+  }
+
+  function markHashSeen(hash){
+    if(!hash) return;
+    try{
+      const oldMap = readSeenHashes();
+      const now = Date.now();
+      const cutoff = now - (14 * 24 * 60 * 60 * 1000);
+      const cleaned = {};
+      for(const [k, v] of Object.entries(oldMap)){
+        if(Number(v) >= cutoff) cleaned[k] = Number(v);
+      }
+      cleaned[hash] = now;
+      localStorage.setItem(LS_SEEN_HASHES, JSON.stringify(cleaned));
+    }catch(_){}
+  }
+
+  function isClipboardAutoEnabled(){
+    try{
+      const v = localStorage.getItem(LS_CLIPBOARD_ENABLED);
+      return v === null ? true : v !== '0';
+    }catch(_){
+      return true;
+    }
+  }
+
+  function setClipboardAutoEnabled(enabled){
+    try{
+      localStorage.setItem(LS_CLIPBOARD_ENABLED, enabled ? '1' : '0');
+    }catch(_){}
+    const badge = $('dispatcherClipboardStatusBadge');
+    if(badge){
+      badge.textContent = enabled ? '✅ פעיל' : '⏸️ כבוי';
+      badge.className = `disp-status-pill ${enabled ? 'is-active' : ''}`;
+    }
+    if(!enabled) hideClipboardBanner(false);
+  }
+
+  function hideClipboardBanner(rememberCurrent = false){
+    if(rememberCurrent && _bannerClipboardHash){
+      markHashSeen(_bannerClipboardHash);
+    }
+    _bannerClipboardText = '';
+    _bannerClipboardHash = '';
+    $('dispatcherClipboardBanner')?.classList.add('hidden');
+  }
+
+  function showClipboardBannerForText(text){
+    const raw = String(text || '').trim();
+    if(!raw || !looksLikeDispatcherMessage(raw)) return false;
+    const hash = hashDispatcherText(raw);
+    if(!hash || isHashSeen(hash)) return false;
+    const parsed = parseDispatcherMessage(raw, new Date());
+    if(!parsed.length) return false;
+
+    _bannerClipboardText = raw;
+    _bannerClipboardHash = hash;
+
+    const titleEl = $('dispatcherClipboardBannerTitle');
+    const subEl = $('dispatcherClipboardBannerSub');
+    if(titleEl){
+      titleEl.textContent = parsed.length === 1
+        ? '💬 זוהתה משמרת מהסדרן בלוח הגזירים'
+        : `💬 זוהו ${parsed.length} משמרות מהסדרן בלוח הגזירים`;
+    }
+    if(subEl){
+      const previews = parsed.slice(0, 2).map(s => {
+        const loc = [s.startLocation, s.endLocation].filter(Boolean).join(' ← ');
+        return `${formatDateHeShort(s.date)} · ${s.start}–${s.end}${loc ? ` (${loc})` : ''}`;
+      });
+      if(parsed.length > 2) previews.push(`ועוד ${parsed.length - 2}`);
+      subEl.textContent = previews.join(' | ');
+    }
+    $('dispatcherClipboardBanner')?.classList.remove('hidden');
+    return true;
+  }
+
+  async function readClipboardSafe(interactive = false){
+    // 1. Android Native Capacitor bridge (reliable, zero browser permission prompt)
+    if(window.SalaryNativeBridge?.isNative?.() && typeof window.SalaryNativeBridge.readClipboardText === 'function'){
+      try{
+        const txt = await window.SalaryNativeBridge.readClipboardText();
+        return String(txt || '');
+      }catch(_){
+        return '';
+      }
+    }
+    // 2. Web Clipboard API
+    if(!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') return '';
+    if(!interactive){
+      if(!document.hasFocus()) return '';
+      try{
+        if(navigator.permissions && typeof navigator.permissions.query === 'function'){
+          const st = await navigator.permissions.query({ name: 'clipboard-read' });
+          if(st && st.state !== 'granted') return '';
+        }else{
+          // Avoid unexpected permission popups on background/auto checks on browsers without Permissions API
+          return '';
+        }
+      }catch(_){
+        return '';
+      }
+    }
+    try{
+      return String(await navigator.clipboard.readText() || '');
+    }catch(_){
+      return '';
+    }
+  }
+
+  async function checkClipboardForDispatcher(){
+    if(!isClipboardAutoEnabled()) return false;
+    if(_clipCheckInFlight) return false;
+    const now = Date.now();
+    if(now - _lastClipCheckAt < 450) return false;
+    const modal = $('dispatcherImportModal');
+    if(modal && !modal.classList.contains('hidden')) return false;
+    const onboarding = $('onboardingModal');
+    if(onboarding && !onboarding.classList.contains('hidden')) return false;
+
+    _clipCheckInFlight = true;
+    _lastClipCheckAt = now;
+    try{
+      const txt = await readClipboardSafe(false);
+      if(!txt) return false;
+      return showClipboardBannerForText(txt);
+    }finally{
+      _clipCheckInFlight = false;
+    }
+  }
+
+  async function refreshNativeListenerUi(){
+    const nativeWrap = $('dispatcherNotifListenerWrap');
+    const webNote = $('dispatcherNotifWebNote');
+    const isNative = Boolean(window.SalaryNativeBridge?.isNative?.());
+    if(!isNative){
+      nativeWrap?.classList.add('hidden');
+      webNote?.classList.remove('hidden');
+      return;
+    }
+    nativeWrap?.classList.remove('hidden');
+    webNote?.classList.add('hidden');
+
+    if(typeof window.SalaryNativeBridge?.getNotificationListenerStatus !== 'function') return;
+    const st = await window.SalaryNativeBridge.getNotificationListenerStatus();
+    const badge = $('dispatcherListenerStatusBadge');
+    const grantBtn = $('grantDispatcherNotifBtn');
+    const enabledToggle = $('dispatcherNotifEnabledToggle');
+    const filterInp = $('dispatcherSenderFilterInput');
+
+    if(enabledToggle) enabledToggle.checked = st.enabled !== false;
+    if(filterInp && document.activeElement !== filterInp){
+      filterInp.value = st.senderFilter || '';
+    }
+    if(badge){
+      if(st.granted && st.enabled){
+        badge.textContent = '✅ פעיל (במקביל ללוח)';
+        badge.className = 'disp-status-pill is-active';
+      }else if(st.granted && !st.enabled){
+        badge.textContent = '⏸️ מושהה (לוח הגזירים פעיל)';
+        badge.className = 'disp-status-pill';
+      }else{
+        badge.textContent = '🔒 לא מאושר — משתמש בלוח בלבד';
+        badge.className = 'disp-status-pill is-warn';
+      }
+    }
+    if(grantBtn){
+      grantBtn.textContent = st.granted
+        ? '⚙️ נהל הרשאת גישה להתראות באנדרואיד'
+        : '🔓 אשר גישה להתראות באנדרואיד';
+      grantBtn.className = st.granted ? 'secondary' : 'primary';
+    }
+  }
+
   function confirmAndSave(){
     const toSave = _draftItems.filter(it => it.selected && it.date && it.start && it.end);
     if(!toSave.length){
@@ -666,6 +877,10 @@
       return;
     }
     const res = window.applyDispatcherShifts(toSave);
+    if(_rawSourceText){
+      markHashSeen(hashDispatcherText(_rawSourceText));
+    }
+    hideClipboardBanner(false);
     closeModal();
     if(typeof window.hapticFeedback === 'function') window.hapticFeedback('success');
     const parts = [];
@@ -676,6 +891,7 @@
 
   function bindUi(){
     $('openDispatcherImportBtn')?.addEventListener('click', () => openModal(''));
+    $('openDispatcherImportFromSettings')?.addEventListener('click', () => openModal(''));
     $('closeDispatcherImportModal')?.addEventListener('click', closeModal);
     $('dispatcherImportBackdrop')?.addEventListener('click', closeModal);
     $('cancelDispatcherImportBtn')?.addEventListener('click', closeModal);
@@ -689,20 +905,85 @@
       $('dispatcherMessageInput')?.focus();
     });
     $('pasteDispatcherMsgBtn')?.addEventListener('click', async () => {
-      try{
-        if(navigator.clipboard?.readText){
-          const txt = await navigator.clipboard.readText();
-          if(txt && $('dispatcherMessageInput')){
-            $('dispatcherMessageInput').value = txt;
-            runParseFromInput();
-            if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
-            return;
-          }
-        }
-      }catch(_){}
+      const txt = await readClipboardSafe(true);
+      if(txt && $('dispatcherMessageInput')){
+        $('dispatcherMessageInput').value = txt;
+        runParseFromInput();
+        if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
+        return;
+      }
       alert('הדבק את הודעת הוואטסאפ בתוך התיבה ולחץ «חלץ משמרות».');
     });
     $('confirmDispatcherImportBtn')?.addEventListener('click', confirmAndSave);
+
+    // Option 1: Smart clipboard banner actions
+    $('openDispatcherClipboardBtn')?.addEventListener('click', () => {
+      const txt = _bannerClipboardText;
+      hideClipboardBanner(true);
+      if(txt) openModal(txt);
+    });
+    $('ignoreDispatcherClipboardBtn')?.addEventListener('click', () => {
+      hideClipboardBanner(true);
+      if(typeof window.hapticFeedback === 'function') window.hapticFeedback('tick');
+    });
+    $('dismissDispatcherClipboardBanner')?.addEventListener('click', () => {
+      hideClipboardBanner(true);
+    });
+
+    // Settings controls (Option 1 + Option 3)
+    const clipToggle = $('dispatcherClipboardToggle');
+    if(clipToggle){
+      const enabled = isClipboardAutoEnabled();
+      clipToggle.checked = enabled;
+      setClipboardAutoEnabled(enabled);
+      clipToggle.addEventListener('change', () => {
+        setClipboardAutoEnabled(!!clipToggle.checked);
+        if(clipToggle.checked) checkClipboardForDispatcher();
+      });
+    }
+
+    const saveNativeListenerCfg = async () => {
+      if(!window.SalaryNativeBridge?.isNative?.()) return;
+      const enabled = $('dispatcherNotifEnabledToggle')?.checked !== false;
+      const senderFilter = String($('dispatcherSenderFilterInput')?.value || '').trim();
+      await window.SalaryNativeBridge.setDispatcherListenerConfig({ enabled, senderFilter });
+      refreshNativeListenerUi();
+    };
+
+    $('dispatcherNotifEnabledToggle')?.addEventListener('change', saveNativeListenerCfg);
+    let _filterTimer = null;
+    $('dispatcherSenderFilterInput')?.addEventListener('input', () => {
+      if(_filterTimer) clearTimeout(_filterTimer);
+      _filterTimer = setTimeout(saveNativeListenerCfg, 450);
+    });
+    $('dispatcherSenderFilterInput')?.addEventListener('blur', saveNativeListenerCfg);
+
+    $('grantDispatcherNotifBtn')?.addEventListener('click', async () => {
+      if(typeof window.SalaryNativeBridge?.openNotificationListenerSettings === 'function'){
+        await window.SalaryNativeBridge.openNotificationListenerSettings();
+      }
+    });
+
+    // Refresh Option 1 & Option 3 state when returning to app / tab
+    document.addEventListener('visibilitychange', () => {
+      if(document.visibilityState === 'visible'){
+        setTimeout(() => {
+          refreshNativeListenerUi();
+          checkClipboardForDispatcher();
+        }, 250);
+      }
+    });
+    window.addEventListener('focus', () => {
+      setTimeout(() => {
+        refreshNativeListenerUi();
+        checkClipboardForDispatcher();
+      }, 250);
+    });
+
+    setTimeout(() => {
+      refreshNativeListenerUi();
+      checkClipboardForDispatcher();
+    }, 650);
   }
 
   if(document.readyState === 'loading'){
@@ -717,6 +998,9 @@
     findMatchingDdHints,
     openModal,
     closeModal,
-    importSharedPayload
+    importSharedPayload,
+    checkClipboardForDispatcher,
+    refreshNativeListenerUi,
+    showClipboardBannerForText
   };
 })();
