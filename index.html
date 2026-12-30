@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=120">
+  <link rel="stylesheet" href="./css/app.css?v=121">
 </head>
 <body>
 <header>
@@ -283,7 +283,21 @@
           <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
         </div>
       </div>
-      <div style="margin-bottom:10px">
+      <div class="shift-sf-toggle-row">
+        <button type="button" id="toggleShiftSearchBtn" class="shift-sf-toggle-btn" aria-expanded="false" aria-controls="shiftSearchCollapse">
+          <span>🔍 חיפוש</span>
+          <span id="shiftSearchActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="toggleShiftFilterBtn" class="shift-sf-toggle-btn" aria-expanded="false" aria-controls="shiftFilterCollapse">
+          <span>🎛️ סינון</span>
+          <span id="shiftFilterActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="hidden" aria-hidden="true">
+        <label>חודש</label>
+        <input id="shiftMonthFilter" type="month">
+      </div>
+      <div id="shiftSearchCollapse" class="shift-sf-collapse hidden">
         <div class="search-head-row">
           <label for="shiftDdSearch">חיפוש חופשי במשמרות</label>
           <label class="search-all-months-toggle">
@@ -293,76 +307,74 @@
         </div>
         <input id="shiftDdSearch" type="search" placeholder="DD, רכבת, סדרן, הערה, דוח, תחנה..." autocomplete="off">
       </div>
-      <div class="grid shift-filter-grid shift-filter-grid-single">
-        <div class="hidden" aria-hidden="true">
-          <label>חודש</label>
-          <input id="shiftMonthFilter" type="month">
-        </div>
-        <div>
-          <label>סינון משמרות</label>
-          <select id="shiftSpecialFilter">
-            <option value="all">כל המשמרות</option>
-            <option value="specialExtras">תוספות מיוחדות</option>
-            <option value="location">מיקום התחלה / סיום</option>
-            <option value="hasReport" data-feature="docs">דוח נהג</option>
-            <option value="hasApproval" data-feature="docs">אישור / שינוי</option>
-            <option value="hasWarning">חריגות זמנים</option>
-            <option value="friday">שישי</option>
-            <option value="saturday">שבת</option>
-            <option value="sick">יום מחלה</option>
-            <option value="vacation">יום חופש</option>
-          </select>
-        </div>
-      </div>
-      <div id="shiftSpecialExtrasFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>תוספות מיוחדות להצגה <small id="shiftSpecialExtrasCount">(כל התוספות)</small></span>
-          <button type="button" id="clearSpecialExtrasFilter" class="report-filter-clear hidden">נקה בחירה</button>
-        </div>
-        <div id="shiftSpecialExtrasChips" class="report-filter-chips"></div>
-      </div>
-      <div id="shiftLocationFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>סינון לפי מיקום <small id="shiftLocationFilterCount">(הכול)</small></span>
-          <button type="button" id="clearLocationFilter" class="report-filter-clear hidden">נקה בחירה</button>
-        </div>
-        <div id="shiftLocLineBar" class="loc-line-bar hidden"></div>
-        <div class="loc-filter-stack">
-          <div class="loc-filter-card" data-loc-box="start">
-            <div class="loc-filter-card-head">
-              <strong>מיקום התחלה</strong>
-              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום התחלה">
-                <button type="button" class="loc-mode-btn active" data-loc-side="start" data-loc-mode="include">בדיוק המסומן</button>
-                <button type="button" class="loc-mode-btn" data-loc-side="start" data-loc-mode="exclude">לא המסומן</button>
-              </div>
-            </div>
-            <div id="shiftStartLocChips" class="report-filter-chips"></div>
-          </div>
-          <div class="loc-filter-card" data-loc-box="end">
-            <div class="loc-filter-card-head">
-              <strong>מיקום סיום</strong>
-              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום סיום">
-                <button type="button" class="loc-mode-btn active" data-loc-side="end" data-loc-mode="include">בדיוק המסומן</button>
-                <button type="button" class="loc-mode-btn" data-loc-side="end" data-loc-mode="exclude">לא המסומן</button>
-              </div>
-            </div>
-            <div id="shiftEndLocChips" class="report-filter-chips"></div>
+      <div id="shiftFilterCollapse" class="shift-sf-collapse hidden">
+        <div class="grid shift-filter-grid shift-filter-grid-single">
+          <div>
+            <label>סינון משמרות</label>
+            <select id="shiftSpecialFilter">
+              <option value="all">כל המשמרות</option>
+              <option value="specialExtras">תוספות מיוחדות</option>
+              <option value="location">מיקום התחלה / סיום</option>
+              <option value="hasReport" data-feature="docs">דוח נהג</option>
+              <option value="hasApproval" data-feature="docs">אישור / שינוי</option>
+              <option value="hasWarning">חריגות זמנים</option>
+              <option value="friday">שישי</option>
+              <option value="saturday">שבת</option>
+              <option value="sick">יום מחלה</option>
+              <option value="vacation">יום חופש</option>
+            </select>
           </div>
         </div>
-      </div>
-      <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>סוגי דוח להצגה <small id="shiftReportTypesCount">(הכול)</small></span>
-          <button type="button" id="clearReportTypeFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        <div id="shiftSpecialExtrasFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>תוספות מיוחדות להצגה <small id="shiftSpecialExtrasCount">(כל התוספות)</small></span>
+            <button type="button" id="clearSpecialExtrasFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftSpecialExtrasChips" class="report-filter-chips"></div>
         </div>
-        <div id="shiftReportTypesChips" class="report-filter-chips"></div>
-      </div>
-      <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>איזה חריגות להציג <small id="shiftViolationCount">(הכול)</small></span>
-          <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        <div id="shiftLocationFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>סינון לפי מיקום <small id="shiftLocationFilterCount">(הכול)</small></span>
+            <button type="button" id="clearLocationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftLocLineBar" class="loc-line-bar hidden"></div>
+          <div class="loc-filter-stack">
+            <div class="loc-filter-card" data-loc-box="start">
+              <div class="loc-filter-card-head">
+                <strong>מיקום התחלה</strong>
+                <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום התחלה">
+                  <button type="button" class="loc-mode-btn active" data-loc-side="start" data-loc-mode="include">בדיוק המסומן</button>
+                  <button type="button" class="loc-mode-btn" data-loc-side="start" data-loc-mode="exclude">לא המסומן</button>
+                </div>
+              </div>
+              <div id="shiftStartLocChips" class="report-filter-chips"></div>
+            </div>
+            <div class="loc-filter-card" data-loc-box="end">
+              <div class="loc-filter-card-head">
+                <strong>מיקום סיום</strong>
+                <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום סיום">
+                  <button type="button" class="loc-mode-btn active" data-loc-side="end" data-loc-mode="include">בדיוק המסומן</button>
+                  <button type="button" class="loc-mode-btn" data-loc-side="end" data-loc-mode="exclude">לא המסומן</button>
+                </div>
+              </div>
+              <div id="shiftEndLocChips" class="report-filter-chips"></div>
+            </div>
+          </div>
         </div>
-        <div id="shiftViolationChips" class="report-filter-chips"></div>
+        <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>סוגי דוח להצגה <small id="shiftReportTypesCount">(הכול)</small></span>
+            <button type="button" id="clearReportTypeFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftReportTypesChips" class="report-filter-chips"></div>
+        </div>
+        <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>איזה חריגות להציג <small id="shiftViolationCount">(הכול)</small></span>
+            <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftViolationChips" class="report-filter-chips"></div>
+        </div>
       </div>
     </div>
     <div class="shift-list-wrap">
@@ -1969,10 +1981,29 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=120"></script>
-<script src="./js/native-bridge.js?v=120"></script>
-<script src="./js/roster-import.js?v=120"></script>
-<script src="./js/company-compare.js?v=120"></script>
+<div id="pdfPreviewModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="pdfPreviewBackdrop"></div>
+  <div class="modal-sheet pdf-preview-sheet" role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
+    <div class="modal-header pdf-preview-header">
+      <h2 id="pdfPreviewTitle" style="margin:0;font-size:16px">תצוגה מקדימה — PDF</h2>
+      <button type="button" class="modal-close" id="closePdfPreviewModal" aria-label="סגור">×</button>
+    </div>
+    <div class="pdf-preview-toolbar">
+      <button type="button" class="primary hidden" id="pdfOpenNativeBtn">📄 פתח כקובץ PDF</button>
+      <button type="button" class="primary" id="pdfShareBtn">📤 שתף PDF</button>
+      <button type="button" class="secondary" id="pdfPrintBtn">🖨️ הדפס / שמור PDF</button>
+    </div>
+    <div id="pdfPreviewStatus" class="pdf-preview-status hidden"></div>
+    <div class="pdf-preview-body">
+      <iframe id="pdfPreviewFrame" class="pdf-preview-frame" title="תצוגה מקדימה של מסמך PDF"></iframe>
+    </div>
+  </div>
+</div>
+
+<script src="./js/app.js?v=121"></script>
+<script src="./js/native-bridge.js?v=121"></script>
+<script src="./js/roster-import.js?v=121"></script>
+<script src="./js/company-compare.js?v=121"></script>
 
 
 <script type="module" src="./js/push.js"></script>

@@ -51,6 +51,21 @@
     }
   }
 
+  async function exportPdfFromHtml(html, title = 'mahberet-report', action = 'view'){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.exportPdfFromHtml !== 'function') return { ok: false, error: 'unavailable' };
+    try{
+      const cleanHtml = String(html || '').replace(/<script>[\s\S]*?window\.print\(\)[\s\S]*?<\/script>/gi, '');
+      return await plugin.exportPdfFromHtml({
+        html: cleanHtml,
+        title: String(title || 'mahberet-report'),
+        action: String(action || 'view')
+      });
+    }catch(err){
+      return { ok: false, error: String(err?.message || err || 'pdf_failed') };
+    }
+  }
+
   async function biometricAvailable(){
     const plugin = getPlugin();
     if(!plugin || typeof plugin.biometricCheck !== 'function') return false;
@@ -792,6 +807,7 @@
     isNative,
     haptic,
     printHtml,
+    exportPdfFromHtml,
     biometricAvailable,
     biometricAuthenticate,
     getAppVersion,
