@@ -1,10 +1,11 @@
 {
-  "version": 125,
-  "displayVersion": "2.5.5",
+  "version": 126,
+  "displayVersion": "2.5.6",
   "released": "2026-12-30",
   "otaFiles": [
     "version.json",
     "index.html",
+    "install.html",
     "manifest.json",
     "privacy.html",
     "css/app.css",

@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=125;
-const APP_VERSION_LABEL='2.5.5';
+const APP_VERSION=126;
+const APP_VERSION_LABEL='2.5.6';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -10694,3 +10694,106 @@ checkRemoteVersion();
 setInterval(checkRemoteVersion,15*60*1000);
 checkDdServerUpdate();
 setInterval(checkDdServerUpdate,6*60*60*1000);
+
+(function initShareAppSettings(){
+  const INSTALL_URL='https://firasnajjar59.github.io/Salary-app/install.html';
+  const SHARE_TEXT=
+    'היי! הנה קישור להתקנת אפליקציית "מחברת" (שעות, שכר, רוסטר ותיעוד משמרות):\n'
+    +INSTALL_URL+'\n\n'
+    +'• אנדרואיד: מורידים ומתקינים ישירות מהכפתור.\n'
+    +'• אייפון: חשוב לפתוח ב-Safari ולהוסיף למסך הבית (כדי שהנתונים לא יימחקו).\n'
+    +'• מומלץ לחבר גיבוי Google Drive בהגדרות (הנתונים נשמרים רק בטלפון ובגוגל האישי שלך).';
+
+  const statusEl=$('shareAppStatus');
+  const setStatus=msg=>{
+    if(!statusEl) return;
+    statusEl.textContent=msg||'';
+    statusEl.classList.toggle('hidden',!msg);
+    clearTimeout(setStatus._t);
+    if(msg) setStatus._t=setTimeout(()=>{ statusEl.classList.add('hidden'); },3500);
+  };
+
+  async function copyToClipboard(text,okMsg){
+    try{
+      if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(text);
+        setStatus(okMsg);
+        if(typeof hapticFeedback==='function') hapticFeedback('success');
+        return true;
+      }
+    }catch(_){}
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=text;
+      ta.style.position='fixed';
+      ta.style.opacity='0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      setStatus(okMsg);
+      if(typeof hapticFeedback==='function') hapticFeedback('success');
+      return true;
+    }catch(_){
+      setStatus('קישור ההתקנה: '+INSTALL_URL);
+      return false;
+    }
+  }
+
+  $('shareAppWhatsappBtn')?.addEventListener('click',()=>{
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    window.open('https://wa.me/?text='+encodeURIComponent(SHARE_TEXT),'_blank','noopener');
+  });
+
+  $('shareAppNativeBtn')?.addEventListener('click',async()=>{
+    if(typeof hapticFeedback==='function') hapticFeedback('tap');
+    if(typeof navigator.share==='function'){
+      try{
+        await navigator.share({
+          title:'התקנת מחברת — שעות, שכר ותיעוד',
+          text:SHARE_TEXT,
+          url:INSTALL_URL
+        });
+        setStatus('✅ הקישור שותף בהצלחה!');
+        return;
+      }catch(err){
+        if(err && err.name==='AbortError') return;
+      }
+    }
+    await copyToClipboard(SHARE_TEXT,'✅ הודעת ההזמנה והקישור הועתקו — אפשר להדביק ולשלוח!');
+  });
+
+  $('copyAppInstallLinkBtn')?.addEventListener('click',()=>{
+    copyToClipboard(INSTALL_URL,'✅ קישור ההתקנה הועתק ללוח!');
+  });
+})();
+
+(function initIosInstallBanner(){
+  const banner=$('iosInstallBanner');
+  if(!banner) return;
+  const ua=navigator.userAgent||'';
+  const isIos=/iPad|iPhone|iPod/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const isStandalone=Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone===true);
+  const isNative=Boolean(window.SalaryNativeBridge?.isNative?.());
+  const dismissed=(()=>{ try{ return sessionStorage.getItem('salaryApp.iosBannerDismissed.v1')==='1'; }catch(_){ return false; } })();
+
+  if(isIos && !isStandalone && !isNative && !dismissed){
+    banner.classList.remove('hidden');
+  }
+
+  $('dismissIosInstallBanner')?.addEventListener('click',()=>{
+    banner.classList.add('hidden');
+    try{ sessionStorage.setItem('salaryApp.iosBannerDismissed.v1','1'); }catch(_){}
+  });
+
+  $('iosBannerGoDriveBtn')?.addEventListener('click',()=>{
+    if(typeof showAppTab==='function') showAppTab('settings');
+    setTimeout(()=>{
+      const btn=$('connectDriveBtn');
+      const det=btn?.closest('details');
+      if(det) det.open=true;
+      btn?.scrollIntoView({behavior:'smooth',block:'center'});
+    },80);
+  });
+})();
+
