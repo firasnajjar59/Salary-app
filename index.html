@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=119">
+  <link rel="stylesheet" href="./css/app.css?v=125">
 </head>
 <body>
 <header>
@@ -283,7 +283,22 @@
           <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
         </div>
       </div>
-      <div style="margin-bottom:10px">
+      <div class="shift-sf-toggle-row">
+        <button type="button" id="toggleShiftSearchBtn" class="shift-sf-toggle-btn" aria-expanded="false" aria-controls="shiftSearchCollapse">
+          <span>🔍 חיפוש</span>
+          <span id="shiftSearchActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="toggleShiftFilterBtn" class="shift-sf-toggle-btn" aria-expanded="false" aria-controls="shiftFilterCollapse">
+          <span>🎛️ סינון</span>
+          <span id="shiftFilterActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button type="button" id="clearAllShiftFiltersBtn" class="shift-sf-clear-btn hidden">✕ נקה חיפוש וסינון</button>
+      <div class="hidden" aria-hidden="true">
+        <label>חודש</label>
+        <input id="shiftMonthFilter" type="month">
+      </div>
+      <div id="shiftSearchCollapse" class="shift-sf-collapse hidden">
         <div class="search-head-row">
           <label for="shiftDdSearch">חיפוש חופשי במשמרות</label>
           <label class="search-all-months-toggle">
@@ -293,76 +308,74 @@
         </div>
         <input id="shiftDdSearch" type="search" placeholder="DD, רכבת, סדרן, הערה, דוח, תחנה..." autocomplete="off">
       </div>
-      <div class="grid shift-filter-grid shift-filter-grid-single">
-        <div class="hidden" aria-hidden="true">
-          <label>חודש</label>
-          <input id="shiftMonthFilter" type="month">
-        </div>
-        <div>
-          <label>סינון משמרות</label>
-          <select id="shiftSpecialFilter">
-            <option value="all">כל המשמרות</option>
-            <option value="specialExtras">תוספות מיוחדות</option>
-            <option value="location">מיקום התחלה / סיום</option>
-            <option value="hasReport">דוח נהג</option>
-            <option value="hasApproval">אישור / שינוי</option>
-            <option value="hasWarning">חריגות זמנים</option>
-            <option value="friday">שישי</option>
-            <option value="saturday">שבת</option>
-            <option value="sick">יום מחלה</option>
-            <option value="vacation">יום חופש</option>
-          </select>
-        </div>
-      </div>
-      <div id="shiftSpecialExtrasFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>תוספות מיוחדות להצגה <small id="shiftSpecialExtrasCount">(כל התוספות)</small></span>
-          <button type="button" id="clearSpecialExtrasFilter" class="report-filter-clear hidden">נקה בחירה</button>
-        </div>
-        <div id="shiftSpecialExtrasChips" class="report-filter-chips"></div>
-      </div>
-      <div id="shiftLocationFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>סינון לפי מיקום <small id="shiftLocationFilterCount">(הכול)</small></span>
-          <button type="button" id="clearLocationFilter" class="report-filter-clear hidden">נקה בחירה</button>
-        </div>
-        <div id="shiftLocLineBar" class="loc-line-bar hidden"></div>
-        <div class="loc-filter-stack">
-          <div class="loc-filter-card" data-loc-box="start">
-            <div class="loc-filter-card-head">
-              <strong>מיקום התחלה</strong>
-              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום התחלה">
-                <button type="button" class="loc-mode-btn active" data-loc-side="start" data-loc-mode="include">בדיוק המסומן</button>
-                <button type="button" class="loc-mode-btn" data-loc-side="start" data-loc-mode="exclude">לא המסומן</button>
-              </div>
-            </div>
-            <div id="shiftStartLocChips" class="report-filter-chips"></div>
-          </div>
-          <div class="loc-filter-card" data-loc-box="end">
-            <div class="loc-filter-card-head">
-              <strong>מיקום סיום</strong>
-              <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום סיום">
-                <button type="button" class="loc-mode-btn active" data-loc-side="end" data-loc-mode="include">בדיוק המסומן</button>
-                <button type="button" class="loc-mode-btn" data-loc-side="end" data-loc-mode="exclude">לא המסומן</button>
-              </div>
-            </div>
-            <div id="shiftEndLocChips" class="report-filter-chips"></div>
+      <div id="shiftFilterCollapse" class="shift-sf-collapse hidden">
+        <div class="grid shift-filter-grid shift-filter-grid-single">
+          <div>
+            <label>סינון משמרות</label>
+            <select id="shiftSpecialFilter">
+              <option value="all">כל המשמרות</option>
+              <option value="specialExtras">תוספות מיוחדות</option>
+              <option value="location">מיקום התחלה / סיום</option>
+              <option value="hasReport" data-feature="docs">דוח נהג</option>
+              <option value="hasApproval" data-feature="docs">אישור / שינוי</option>
+              <option value="hasWarning">חריגות זמנים</option>
+              <option value="friday">שישי</option>
+              <option value="saturday">שבת</option>
+              <option value="sick">יום מחלה</option>
+              <option value="vacation">יום חופש</option>
+            </select>
           </div>
         </div>
-      </div>
-      <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>סוגי דוח להצגה <small id="shiftReportTypesCount">(הכול)</small></span>
-          <button type="button" id="clearReportTypeFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        <div id="shiftSpecialExtrasFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>תוספות מיוחדות להצגה <small id="shiftSpecialExtrasCount">(כל התוספות)</small></span>
+            <button type="button" id="clearSpecialExtrasFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftSpecialExtrasChips" class="report-filter-chips"></div>
         </div>
-        <div id="shiftReportTypesChips" class="report-filter-chips"></div>
-      </div>
-      <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
-        <div class="report-filter-head">
-          <span>איזה חריגות להציג <small id="shiftViolationCount">(הכול)</small></span>
-          <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+        <div id="shiftLocationFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>סינון לפי מיקום <small id="shiftLocationFilterCount">(הכול)</small></span>
+            <button type="button" id="clearLocationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftLocLineBar" class="loc-line-bar hidden"></div>
+          <div class="loc-filter-stack">
+            <div class="loc-filter-card" data-loc-box="start">
+              <div class="loc-filter-card-head">
+                <strong>מיקום התחלה</strong>
+                <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום התחלה">
+                  <button type="button" class="loc-mode-btn active" data-loc-side="start" data-loc-mode="include">בדיוק המסומן</button>
+                  <button type="button" class="loc-mode-btn" data-loc-side="start" data-loc-mode="exclude">לא המסומן</button>
+                </div>
+              </div>
+              <div id="shiftStartLocChips" class="report-filter-chips"></div>
+            </div>
+            <div class="loc-filter-card" data-loc-box="end">
+              <div class="loc-filter-card-head">
+                <strong>מיקום סיום</strong>
+                <div class="loc-mode-toggle" role="group" aria-label="מצב סינון מיקום סיום">
+                  <button type="button" class="loc-mode-btn active" data-loc-side="end" data-loc-mode="include">בדיוק המסומן</button>
+                  <button type="button" class="loc-mode-btn" data-loc-side="end" data-loc-mode="exclude">לא המסומן</button>
+                </div>
+              </div>
+              <div id="shiftEndLocChips" class="report-filter-chips"></div>
+            </div>
+          </div>
         </div>
-        <div id="shiftViolationChips" class="report-filter-chips"></div>
+        <div id="shiftReportTypesFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>סוגי דוח להצגה <small id="shiftReportTypesCount">(הכול)</small></span>
+            <button type="button" id="clearReportTypeFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftReportTypesChips" class="report-filter-chips"></div>
+        </div>
+        <div id="shiftViolationFilterBox" class="report-filter-box hidden" aria-live="polite">
+          <div class="report-filter-head">
+            <span>איזה חריגות להציג <small id="shiftViolationCount">(הכול)</small></span>
+            <button type="button" id="clearViolationFilter" class="report-filter-clear hidden">נקה בחירה</button>
+          </div>
+          <div id="shiftViolationChips" class="report-filter-chips"></div>
+        </div>
       </div>
     </div>
     <div class="shift-list-wrap">
@@ -585,6 +598,22 @@
       </span>
       <span>שמור</span>
     </button>
+<div class="settings-group-label">מצב שימוש</div>
+<div id="appModeSettingsCard" class="card" style="margin-bottom:12px">
+  <h2 style="margin:0 0 4px">מצב תצוגה ועבודה</h2>
+  <p class="note" style="margin:0 0 8px">בחר אם להציג ממשק שכר נקי ופשוט, או את הממשק המלא כולל תיעוד סיבובים ודוחות. החלפת מצב לא מוחקת נתונים.</p>
+  <div class="app-mode-grid" role="radiogroup" aria-label="בחירת מצב תצוגה">
+    <button type="button" id="appModeBtnSalary" class="app-mode-choice" data-app-mode-choice="salary" role="radio" aria-checked="false">
+      <span class="app-mode-choice-head"><span class="app-mode-choice-icon" aria-hidden="true">💰</span><span>שכר ושעות בלבד</span></span>
+      <small>משמרות, רוסטר, חישוב שכר, תלוש והשוואת דיווח — נקי ופשוט</small>
+    </button>
+    <button type="button" id="appModeBtnFull" class="app-mode-choice active" data-app-mode-choice="full" role="radio" aria-checked="true">
+      <span class="app-mode-choice-head"><span class="app-mode-choice-icon" aria-hidden="true">📋</span><span>שכר + תיעוד מלא</span></span>
+      <small>כולל משמרת חי, סיבובים, רכבות, דוחות נהג ואישורים</small>
+    </button>
+  </div>
+</div>
+
 <div class="settings-group-label">התאמה אישית</div>
 <div class="card settings-accordion calendar-settings-card">
 <details>
@@ -934,7 +963,7 @@
 
           <div style="height:16px"></div>
 
-          <div class="detail-row">
+          <div class="detail-row" data-feature="docs">
             <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
               <input id="activeTripNotifEnabled" type="checkbox" checked style="width:20px;height:20px">
               <strong>🚆 התראה קבועה בזמן סיבוב פעיל</strong>
@@ -942,9 +971,9 @@
             <p class="note" style="margin:6px 0 0">כשמתחילים סיבוב, מוצגת התראה קבועה בווילון ההתראות עם כפתורי ״⏹ סיום סיבוב״ ו״✏️ עריכה״. אם נסגרה בטעות בזמן שהסיבוב פעיל — תחזור אוטומטית.</p>
           </div>
 
-          <div style="height:10px"></div>
+          <div style="height:10px" data-feature="docs"></div>
 
-          <div class="detail-row">
+          <div class="detail-row" data-feature="docs">
             <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
               <input id="preTripNotifEnabled" type="checkbox" checked style="width:20px;height:20px">
               <strong>⏰ התראה 10 דקות לפני תחילת סיבוב</strong>
@@ -952,7 +981,7 @@
             <p class="note" style="margin:6px 0 0">כ־10 דקות לפני שעת ההתחלה המתוכננת של הסיבוב הבא במשמרת היום, מופיעה התראה עם כפתור ״▶ התחל סיבוב״ (פעילה כשהאפליקציה פתוחה או ברקע).</p>
           </div>
 
-          <div style="height:10px"></div>
+          <div style="height:10px" data-feature="docs"></div>
 
           <div class="detail-row">
             <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
@@ -1036,7 +1065,7 @@
     </div>
 
 
-    <div class="card settings-accordion">
+    <div class="card settings-accordion" data-feature="docs">
       <details>
         <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h4"/></svg></span><span>סוגי דוחות נהג</span></span></summary>
         <div class="settings-accordion-body">
@@ -1076,10 +1105,10 @@
 
     <div id="nativeAppUpdateCard" class="card settings-accordion hidden">
       <details open>
-        <summary>עדכון אפליקציית אנדרואיד</summary>
+        <summary>עדכון אפליקציית אנדרואיד (OTA + APK)</summary>
         <div class="settings-accordion-body">
           <div id="nativeAppVersionText" class="note" style="font-weight:700;margin-bottom:6px">גרסה מותקנת: בודק...</div>
-          <p class="note">האפליקציה חתומה במפתח קבוע — כל עדכון מותקן על גבי הקיים ושומר את כל המשמרות וההגדרות בלי מחיקה.</p>
+          <p class="note">עדכוני ממשק ותכונות מתעדכנים מהר ברקע (OTA) בלי להתקין APK מחדש, ועדכוני מערכת מותקנים על גבי האפליקציה עם שמירה מלאה של כל המשמרות וההגדרות.</p>
           <div id="nativeAppUpdateStatus" class="note" style="margin:8px 0"></div>
           <div class="grid">
             <button class="secondary" id="checkNativeUpdateBtn" type="button">בדוק עדכון עכשיו</button>
@@ -1091,14 +1120,52 @@
 
     <div class="card settings-accordion">
       <details>
-        <summary>גיבוי ושחזור מקומי</summary>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><span>גיבוי ושחזור מקומי</span></span></summary>
         <div class="settings-accordion-body">
           <p class="note">הגיבוי המקומי כולל את כל המשמרות, דוחות הנהג והאישורים/שינויים המקושרים אליהן, ההגדרות וסוגי הדוחות, נתוני השוואת התלושים וטבלאות DD/DDR. קובץ הגיבוי נשמר בפורמט JSON.</p>
           <div class="grid">
-            <button class="secondary" id="backupBtn">צור גיבוי JSON</button>
-            <button class="secondary" id="restoreBtn">שחזר מקובץ JSON</button>
+            <button class="secondary" id="backupBtn" type="button">צור גיבוי JSON</button>
+            <button class="secondary" id="restoreBtn" type="button">שחזר מקובץ JSON</button>
             <input id="restoreFile" type="file" accept=".json,application/json" class="hidden">
-            <button class="danger" id="clearBtn">מחיקת כל הנתונים</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card settings-accordion reset-settings-card" id="resetSettingsCard">
+      <details>
+        <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span><span>איפוס הגדרות ונתונים</span></span></summary>
+        <div class="settings-accordion-body">
+          <p class="note" style="margin-bottom:12px">אפשר לאפס רק את החלק שרוצים — בלי לפגוע בשאר הנתונים. מומלץ ליצור גיבוי לפני מחיקת משמרות או איפוס מלא.</p>
+          <div class="reset-options-list">
+            <div class="reset-option-row">
+              <div class="reset-option-copy">
+                <strong>🎨 איפוס הגדרות</strong>
+                <small>מאפס מראה וצבע, גדלי טקסט, סידור מסך ראשי, רטט, התראות ולוחות שנה. המשמרות ותעריפי השכר נשמרים.</small>
+              </div>
+              <button class="secondary reset-option-btn" id="resetAppSettingsOnlyBtn" type="button">אפס הגדרות</button>
+            </div>
+            <div class="reset-option-row">
+              <div class="reset-option-copy">
+                <strong>💰 איפוס תעריפי שכר</strong>
+                <small>מחזיר את שכר השעה, הנסיעות, האש״ל, הנוספות, המסים, הפנסיה וקרן ההשתלמות לברירת המחדל. המשמרות נשמרות.</small>
+              </div>
+              <button class="secondary reset-option-btn" id="resetSalaryRatesOnlyBtn" type="button">אפס תעריפים</button>
+            </div>
+            <div class="reset-option-row reset-option-warn">
+              <div class="reset-option-copy">
+                <strong>🗓️ איפוס משמרות</strong>
+                <small>מוחק את כל המשמרות, הסיבובים, דוחות הנהג והאישורים. ההגדרות ותעריפי השכר נשמרים.</small>
+              </div>
+              <button class="danger reset-option-btn" id="resetShiftsOnlyBtn" type="button">מחק משמרות</button>
+            </div>
+            <div class="reset-option-row reset-option-danger">
+              <div class="reset-option-copy">
+                <strong>⚠️ איפוס הכל (התחלה מחדש)</strong>
+                <small>מוחק את כל הנתונים, המשמרות, ההגדרות והתעריפים ופותח מחדש את אשף ההגדרה הראשונית.</small>
+              </div>
+              <button class="danger reset-option-btn" id="clearBtn" type="button">אפס הכל</button>
+            </div>
           </div>
         </div>
       </details>
@@ -1429,7 +1496,7 @@
   </div>
 </div>
 
-<div id="liveQuickFabWrap" class="live-quick-wrap hidden">
+<div id="liveQuickFabWrap" class="live-quick-wrap hidden" data-feature="docs">
   <div id="liveQuickMenu" class="live-quick-menu hidden" aria-hidden="true"></div>
   <button id="liveQuickFab" class="live-quick-fab" type="button" aria-label="פעולות מהירות במשמרת" aria-expanded="false">
     <svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-13h-6z"/></svg>
@@ -1440,9 +1507,13 @@
     <span class="tab-icon">⌂</span>
     <span>ראשי</span>
   </button>
-  <button class="tab" data-tab="todayDashboard" type="button">
+  <button class="tab" data-tab="todayDashboard" data-feature="docs" type="button">
     <span class="tab-icon">◉</span>
     <span>היום</span>
+  </button>
+  <button class="tab" data-tab="payslip" data-feature="salary-only" type="button">
+    <span class="tab-icon">🧾</span>
+    <span>תלוש</span>
   </button>
   <button id="openShiftModal" class="nav-add" type="button" aria-label="הוסף משמרת">
     <span class="nav-add-inner">＋</span>
@@ -1921,10 +1992,155 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=119"></script>
-<script src="./js/native-bridge.js?v=119"></script>
-<script src="./js/roster-import.js?v=119"></script>
-<script src="./js/company-compare.js?v=119"></script>
+<div id="appModeOnboardingModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="appModeOnboardingBackdrop"></div>
+  <div class="modal-sheet app-mode-onboard-sheet" role="dialog" aria-modal="true" aria-labelledby="appModeOnboardingTitle">
+    <div class="modal-header onboard-header">
+      <div>
+        <h2 id="appModeOnboardingTitle" style="margin:0">ברוכים הבאים למחברת 👋</h2>
+        <div id="onboardStepSub" class="small muted" style="margin-top:2px">שלב 1 מתוך 3 · בחירת ממשק</div>
+      </div>
+      <div class="onboard-dots" aria-hidden="true">
+        <span class="onboard-dot active" data-onboard-dot="1"></span>
+        <span class="onboard-dot" data-onboard-dot="2"></span>
+        <span class="onboard-dot" data-onboard-dot="3"></span>
+      </div>
+    </div>
+
+    <div class="modal-body onboard-body">
+      <!-- Step 1: App Mode -->
+      <div class="onboard-step" data-onboard-step="1">
+        <p class="note" style="margin:0 0 12px">בחר את ממשק העבודה שנוח לך — תמיד אפשר להחליף בהגדרות בלי לאבד שום נתון:</p>
+        <div class="app-mode-onboard-list">
+          <button type="button" id="onboardModeSalaryBtn" class="app-mode-onboard-btn" data-onboard-mode="salary">
+            <span class="app-mode-onboard-icon" aria-hidden="true">💰</span>
+            <span class="app-mode-onboard-copy">
+              <strong>שכר ושעות בלבד (פשוט ומהיר)</strong>
+              <small>חישוב שכר ברוטו ונטו, משמרות, ייבוא מרוסטר, השוואת תלוש ודיווח חברה — בלי עומס של תיעוד וסיבובים.</small>
+            </span>
+            <span class="onboard-check" aria-hidden="true">✓</span>
+          </button>
+          <button type="button" id="onboardModeFullBtn" class="app-mode-onboard-btn selected" data-onboard-mode="full">
+            <span class="app-mode-onboard-icon" aria-hidden="true">📋</span>
+            <span class="app-mode-onboard-copy">
+              <strong>שכר + תיעוד נהג מלא</strong>
+              <small>כל כלי השכר ובנוסף משמרת חי, סיבובים, מספרי רכבת, דוחות נהג, אישורים ווידג׳ט.</small>
+            </span>
+            <span class="onboard-check" aria-hidden="true">✓</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Theme & Accent Color -->
+      <div class="onboard-step hidden" data-onboard-step="2">
+        <p class="note" style="margin:0 0 12px">בחר את מצב התצוגה וצבע האפליקציה — השינוי מוצג מיידית:</p>
+        <label style="margin-top:0">מצב תצוגה</label>
+        <div class="theme-choice-row">
+          <button type="button" class="theme-choice" data-theme-mode="light" onclick="setAppThemeMode('light')">☀️ בהיר</button>
+          <button type="button" class="theme-choice" data-theme-mode="dark" onclick="setAppThemeMode('dark')">🌙 כהה</button>
+          <button type="button" class="theme-choice" data-theme-mode="system" onclick="setAppThemeMode('system')">📱 אוטומטי</button>
+        </div>
+        <label style="margin-top:16px">צבע האפליקציה</label>
+        <div class="pixel-color-row onboard-color-row">
+          <button type="button" class="pixel-color blue" data-app-color="blue" onclick="setAppAccentColor('blue')" aria-label="כחול"></button>
+          <button type="button" class="pixel-color green" data-app-color="green" onclick="setAppAccentColor('green')" aria-label="ירוק"></button>
+          <button type="button" class="pixel-color pink" data-app-color="pink" onclick="setAppAccentColor('pink')" aria-label="ורוד"></button>
+          <button type="button" class="pixel-color purple" data-app-color="purple" onclick="setAppAccentColor('purple')" aria-label="סגול"></button>
+          <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button>
+        </div>
+        <div class="onboard-preview-chip">
+          <span>✨ תצוגה מקדימה של הצבע שנבחר</span>
+          <strong class="onboard-preview-badge">מחברת</strong>
+        </div>
+      </div>
+
+      <!-- Step 3: Salary Rates (Optional — Skip uses built-in defaults) -->
+      <div class="onboard-step hidden" data-onboard-step="3">
+        <p class="note" style="margin:0 0 12px">הזן את נתוני השכר שלך עכשיו, או לחץ <strong>דלג</strong> לשימוש בברירת המחדל (אפשר לערוך הכל תמיד בהגדרות):</p>
+        <div class="grid onboard-salary-grid">
+          <div>
+            <label for="obBaseRate">שכר בסיס לשעה ₪</label>
+            <input id="obBaseRate" type="number" step="0.01" min="0" value="55">
+          </div>
+          <div>
+            <label for="obTravelPerDay">נסיעות ליום ₪</label>
+            <input id="obTravelPerDay" type="number" step="0.01" min="0" value="16">
+          </div>
+          <div>
+            <label for="obTravelMonthlyCap">תקרת נסיעות חודשית ₪</label>
+            <input id="obTravelMonthlyCap" type="number" step="0.01" min="0" value="315">
+          </div>
+          <div>
+            <label for="obPerDiemPerDay">אש״ל ליום ₪</label>
+            <input id="obPerDiemPerDay" type="number" step="0.01" min="0" value="29.25">
+          </div>
+          <div>
+            <label for="obNightPct">תוספת לילה %</label>
+            <input id="obNightPct" type="number" step="1" min="0" value="25">
+          </div>
+          <div>
+            <label for="obHolidayPct">תעריף חג %</label>
+            <input id="obHolidayPct" type="number" step="1" min="0" value="150">
+          </div>
+          <div>
+            <label for="obCreditPoints">נקודות זיכוי</label>
+            <input id="obCreditPoints" type="number" step="0.25" min="0" value="2.25">
+          </div>
+          <div>
+            <label for="obPensionPct">פנסיה עובד %</label>
+            <input id="obPensionPct" type="number" step="0.1" min="0" value="6.5">
+          </div>
+          <div>
+            <label for="obStudyFundPct">קרן השתלמות %</label>
+            <input id="obStudyFundPct" type="number" step="0.1" min="0" value="2.5">
+          </div>
+          <div>
+            <label for="obStudyFundBaseMode">בסיס קרן השתלמות</label>
+            <select id="obStudyFundBaseMode">
+              <option value="base">שכר בסיס (182 שע׳)</option>
+              <option value="gross">כל הברוטו</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <label for="obRosterDriverName">שם ברוסטר (אופציונלי לזיהוי אוטומטי)</label>
+          <input id="obRosterDriverName" type="text" placeholder="למשל: פראס נגאר" autocomplete="off">
+        </div>
+      </div>
+    </div>
+
+    <div class="onboard-footer">
+      <button type="button" id="onboardBackBtn" class="secondary hidden">חזור</button>
+      <button type="button" id="onboardSkipSalaryBtn" class="secondary hidden">דלג (ברירת מחדל)</button>
+      <button type="button" id="onboardNextBtn" class="primary">המשך</button>
+      <button type="button" id="onboardFinishBtn" class="primary hidden">שמור והתחל</button>
+    </div>
+  </div>
+</div>
+
+<div id="pdfPreviewModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="pdfPreviewBackdrop"></div>
+  <div class="modal-sheet pdf-preview-sheet" role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
+    <div class="modal-header pdf-preview-header">
+      <h2 id="pdfPreviewTitle" style="margin:0;font-size:16px">תצוגה מקדימה — PDF</h2>
+      <button type="button" class="modal-close" id="closePdfPreviewModal" aria-label="סגור">×</button>
+    </div>
+    <div class="pdf-preview-toolbar">
+      <button type="button" class="primary hidden" id="pdfOpenNativeBtn">📄 פתח כקובץ PDF</button>
+      <button type="button" class="primary" id="pdfShareBtn">📤 שתף PDF</button>
+      <button type="button" class="secondary" id="pdfPrintBtn">🖨️ הדפס / שמור PDF</button>
+    </div>
+    <div id="pdfPreviewStatus" class="pdf-preview-status hidden"></div>
+    <div class="pdf-preview-body">
+      <iframe id="pdfPreviewFrame" class="pdf-preview-frame" title="תצוגה מקדימה של מסמך PDF"></iframe>
+    </div>
+  </div>
+</div>
+
+<script src="./js/app.js?v=125"></script>
+<script src="./js/native-bridge.js?v=125"></script>
+<script src="./js/roster-import.js?v=125"></script>
+<script src="./js/company-compare.js?v=125"></script>
 
 
 <script type="module" src="./js/push.js"></script>

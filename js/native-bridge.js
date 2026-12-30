@@ -51,6 +51,21 @@
     }
   }
 
+  async function exportPdfFromHtml(html, title = 'mahberet-report', action = 'view'){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.exportPdfFromHtml !== 'function') return { ok: false, error: 'unavailable' };
+    try{
+      const cleanHtml = String(html || '').replace(/<script>[\s\S]*?window\.print\(\)[\s\S]*?<\/script>/gi, '');
+      return await plugin.exportPdfFromHtml({
+        html: cleanHtml,
+        title: String(title || 'mahberet-report'),
+        action: String(action || 'view')
+      });
+    }catch(err){
+      return { ok: false, error: String(err?.message || err || 'pdf_failed') };
+    }
+  }
+
   async function biometricAvailable(){
     const plugin = getPlugin();
     if(!plugin || typeof plugin.biometricCheck !== 'function') return false;
@@ -138,6 +153,42 @@
     try{
       await plugin.googleDriveClearToken({ full: !!full });
     }catch(_){}
+  }
+
+  async function checkWebOtaUpdate(currentWebVersion){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.checkWebOtaUpdate !== 'function') return null;
+    try{
+      const ver = Number(currentWebVersion || window.APP_VERSION || 0) || 0;
+      return await plugin.checkWebOtaUpdate({ currentWebVersion: ver });
+    }catch(err){
+      return { hasUpdate: false, error: String(err?.message || err || 'ota_check_failed') };
+    }
+  }
+
+  async function applyWebOtaUpdate(info){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.applyWebOtaUpdate !== 'function') return { ok: false, error: 'unavailable' };
+    try{
+      return await plugin.applyWebOtaUpdate({
+        remoteWebVersion: Number(info?.remoteWebVersion || 0),
+        remoteDisplayVersion: String(info?.remoteDisplayVersion || ''),
+        baseUrl: String(info?.baseUrl || ''),
+        otaFiles: Array.isArray(info?.otaFiles) ? info.otaFiles : []
+      });
+    }catch(err){
+      return { ok: false, error: String(err?.message || err || 'ota_failed') };
+    }
+  }
+
+  async function resetWebOta(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.resetWebOta !== 'function') return { ok: false };
+    try{
+      return await plugin.resetWebOta({});
+    }catch(_){
+      return { ok: false };
+    }
   }
 
   function ltrRange(a, b){
@@ -266,9 +317,10 @@
     const notifPrefs = settings.notificationPreferences || {};
     const shiftReminderOn = !!notifPrefs.shift?.enabled;
     const shiftLeadMin = Math.max(1, Number(notifPrefs.shift?.leadMinutes || 60));
-    const preTripOn = typeof window.isPreTripNotifEnabled === 'function'
+    const isSalaryOnly = typeof window.getAppMode === 'function' && window.getAppMode() === 'salary';
+    const preTripOn = !isSalaryOnly && (typeof window.isPreTripNotifEnabled === 'function'
       ? window.isPreTripNotifEnabled()
-      : (settings.preTripNotifEnabled !== false);
+      : (settings.preTripNotifEnabled !== false));
 
     const now = Date.now();
     const horizonShift = now + 14 * 86400 * 1000;
@@ -482,7 +534,14 @@
 
     window.addEventListener('salaryNativeAction', ev => handleNativeAction(ev?.detail));
 
+    try{
+      if(typeof plugin.confirmWebOtaBoot === 'function'){
+        plugin.confirmWebOtaBoot().catch(()=>{});
+      }
+    }catch(_){}
+
     let _pendingUpdateInfo = null;
+    let _pendingOtaInfo = null;
     let _updateDownloading = false;
     let _lastUpdateCheckAt = 0;
 
@@ -524,6 +583,28 @@
       }
     }
 
+    async function runWebOtaInstall(){
+      if(_updateDownloading || !_pendingOtaInfo) return;
+      _updateDownloading = true;
+      const btn = document.getElementById('applyUpdate');
+      const settingsBtn = document.getElementById('installNativeUpdateBtn');
+      if(btn){ btn.disabled = true; btn.textContent = 'מעדכן...'; }
+      if(settingsBtn){ settingsBtn.disabled = true; settingsBtn.textContent = 'מעדכן...'; }
+      setUpdateProgress(8, 'מוריד עדכון מהיר (OTA) — כל הנתונים והמשמרות יישמרו...');
+      try{
+        const res = await applyWebOtaUpdate(_pendingOtaInfo);
+        if(res?.ok){
+          setUpdateProgress(100, 'העדכון הותקן! טוען מחדש את מחברת...');
+        }else{
+          setUpdateProgress(-1, 'שגיאה בעדכון המהיר. בדוק חיבור אינטרנט ונסה שוב.');
+        }
+      }finally{
+        _updateDownloading = false;
+        if(btn){ btn.disabled = false; btn.textContent = 'עדכן עכשיו'; }
+        if(settingsBtn){ settingsBtn.disabled = false; settingsBtn.textContent = 'עדכן עכשיו (OTA)'; }
+      }
+    }
+
     async function checkNativeAppUpdate(interactive = false){
       _lastUpdateCheckAt = Date.now();
       const statusEl = document.getElementById('nativeAppUpdateStatus');
@@ -532,41 +613,73 @@
       if(interactive && statusEl) statusEl.textContent = 'בודק אם קיימת גרסה חדשה...';
       if(interactive && checkBtn) checkBtn.disabled = true;
       try{
-        const info = await checkForUpdate();
-        if(!info || info.error){
-          if(interactive && statusEl) statusEl.textContent = 'לא ניתן לבדוק עדכונים כרגע (אין חיבור לרשת).';
-          return info;
-        }
+        const [apkInfo, otaInfo] = await Promise.all([
+          checkForUpdate(),
+          checkWebOtaUpdate(window.APP_VERSION || 0)
+        ]);
+        const webLabel = window.APP_VERSION_LABEL || apkInfo?.localVersionName || '';
         const verEl = document.getElementById('nativeAppVersionText');
-        if(verEl && info.localVersionName){
-          verEl.textContent = `גרסה מותקנת: v${info.localVersionName} (בנייה ${info.localVersionCode || ''})`;
+        if(verEl && (webLabel || apkInfo?.localVersionCode)){
+          verEl.textContent = `גרסה מותקנת: v${webLabel}${apkInfo?.localVersionCode ? ` (בנייה ${apkInfo.localVersionCode})` : ''}`;
         }
-        if(info.hasUpdate){
-          _pendingUpdateInfo = info;
+
+        if(apkInfo?.hasUpdate){
+          _pendingUpdateInfo = apkInfo;
+          _pendingOtaInfo = null;
           const banner = document.getElementById('updateBanner');
           const title = document.getElementById('updateBannerTitle');
           const note = document.getElementById('updateBannerNote');
           const applyBtn = document.getElementById('applyUpdate');
-          if(title) title.textContent = `גרסה ${info.remoteVersionName || ''} זמינה לאנדרואיד`;
-          if(note) note.textContent = info.notes || 'העדכון מותקן על גבי האפליקציה בלי למחוק משמרות והגדרות.';
+          if(title) title.textContent = `גרסת אנדרואיד ${apkInfo.remoteVersionName || ''} זמינה`;
+          if(note) note.textContent = apkInfo.notes || 'העדכון מותקן על גבי האפליקציה בלי למחוק משמרות והגדרות.';
           if(applyBtn){
             applyBtn.textContent = 'עדכן עכשיו';
             applyBtn.disabled = false;
             applyBtn.onclick = runApkInstall;
           }
           if(banner) banner.classList.remove('hidden');
-          if(statusEl) statusEl.textContent = `זמינה גרסה חדשה v${info.remoteVersionName} (בנייה ${info.remoteVersionCode}).`;
+          if(statusEl) statusEl.textContent = `זמינה גרסת מערכת חדשה v${apkInfo.remoteVersionName} (בנייה ${apkInfo.remoteVersionCode}).`;
           if(installBtn){
+            installBtn.textContent = 'הורד והתקן עדכון';
             installBtn.classList.remove('hidden');
             installBtn.onclick = runApkInstall;
           }
-        }else{
-          if(installBtn) installBtn.classList.add('hidden');
-          if(interactive && statusEl){
-            statusEl.textContent = `האפליקציה מעודכנת לגרסה האחרונה (v${info.localVersionName || ''}).`;
+          return apkInfo;
+        }
+
+        if(otaInfo?.hasUpdate){
+          _pendingOtaInfo = otaInfo;
+          _pendingUpdateInfo = null;
+          const banner = document.getElementById('updateBanner');
+          const title = document.getElementById('updateBannerTitle');
+          const note = document.getElementById('updateBannerNote');
+          const applyBtn = document.getElementById('applyUpdate');
+          if(title) title.textContent = `עדכון מהיר v${otaInfo.remoteDisplayVersion || otaInfo.remoteWebVersion} זמין`;
+          if(note) note.textContent = 'מתעדכן ישירות בתוך האפליקציה תוך שניות — ללא התקנת APK וללא מחיקת נתונים.';
+          if(applyBtn){
+            applyBtn.textContent = 'עדכן עכשיו';
+            applyBtn.disabled = false;
+            applyBtn.onclick = runWebOtaInstall;
+          }
+          if(banner) banner.classList.remove('hidden');
+          if(statusEl) statusEl.textContent = `זמין עדכון מהיר (OTA) לגרסה v${otaInfo.remoteDisplayVersion || otaInfo.remoteWebVersion}.`;
+          if(installBtn){
+            installBtn.textContent = 'עדכן עכשיו (OTA)';
+            installBtn.classList.remove('hidden');
+            installBtn.onclick = runWebOtaInstall;
+          }
+          return otaInfo;
+        }
+
+        if(installBtn) installBtn.classList.add('hidden');
+        if(interactive && statusEl){
+          if((!apkInfo || apkInfo.error) && (!otaInfo || otaInfo.error)){
+            statusEl.textContent = 'לא ניתן לבדוק עדכונים כרגע (אין חיבור לרשת).';
+          }else{
+            statusEl.textContent = `האפליקציה מעודכנת לגרסה האחרונה (v${webLabel}).`;
           }
         }
-        return info;
+        return apkInfo || otaInfo;
       }finally{
         if(interactive && checkBtn) checkBtn.disabled = false;
       }
@@ -578,6 +691,10 @@
           const pct = Math.max(0, Math.min(100, Number(p?.percent || 0)));
           setUpdateProgress(pct, `מוריד עדכון... ${pct}%`);
         });
+        plugin.addListener('otaDownloadProgress', (p) => {
+          const pct = Math.max(0, Math.min(100, Number(p?.percent || 0)));
+          setUpdateProgress(pct, pct >= 100 ? 'העדכון הותקן! טוען מחדש...' : `מעדכן קבצים... ${pct}%`);
+        });
       }
     }catch(_){}
 
@@ -587,8 +704,9 @@
       nativeUpdateCard.classList.remove('hidden');
       getAppVersion().then(v => {
         const verEl = document.getElementById('nativeAppVersionText');
-        if(verEl && v?.versionName){
-          verEl.textContent = `גרסה מותקנת: v${v.versionName} (בנייה ${v.versionCode || ''})`;
+        const webLabel = window.APP_VERSION_LABEL || v?.versionName || '';
+        if(verEl && (webLabel || v?.versionCode)){
+          verEl.textContent = `גרסה מותקנת: v${webLabel}${v?.versionCode ? ` (בנייה ${v.versionCode})` : ''}`;
         }
       });
       const checkBtn = document.getElementById('checkNativeUpdateBtn');
@@ -689,6 +807,7 @@
     isNative,
     haptic,
     printHtml,
+    exportPdfFromHtml,
     biometricAvailable,
     biometricAuthenticate,
     getAppVersion,
@@ -697,6 +816,9 @@
     saveAndShareFile,
     googleDriveAuth,
     googleDriveClearToken,
+    checkWebOtaUpdate,
+    applyWebOtaUpdate,
+    resetWebOta,
     syncLiveState,
     syncAlarms,
     syncAll,
