@@ -489,6 +489,116 @@ function setAppAnimSpeed(speed){
   if(typeof hapticFeedback==='function') hapticFeedback('tick');
 }
 window.setAppAnimSpeed=setAppAnimSpeed;
+
+function getAppAnimDurationMs(kind='panel'){
+  const speed=getAppAnimSpeed();
+  if(speed==='off') return 0;
+  const table={
+    fast:   { panel: 180, modalOut: 155 },
+    normal: { panel: 250, modalOut: 210 },
+    slow:   { panel: 360, modalOut: 290 }
+  };
+  return (table[speed] || table.fast)[kind] || 180;
+}
+
+/* Universal smooth open/close height animation for EVERY <details> accordion (iOS Safari + Android) */
+(function initUniversalAccordionMotion(){
+  if(typeof document==='undefined' || document.__m3AccordionBound) return;
+  document.__m3AccordionBound=true;
+  document.addEventListener('click', (e)=>{
+    const summary=e.target?.closest?.('summary');
+    if(!summary) return;
+    const details=summary.parentElement;
+    if(!details || details.tagName!=='DETAILS') return;
+    // Do not intercept nested interactive buttons/inputs inside a summary
+    if(e.target.closest('button, a, input, select, textarea')) return;
+    const dur=getAppAnimDurationMs('panel');
+    if(dur<=0 || typeof details.animate!=='function') return;
+
+    e.preventDefault();
+    if(details._m3Anim){
+      try{ details._m3Anim.cancel(); }catch(_){}
+      details._m3Anim=null;
+    }
+
+    const cs=getComputedStyle(details);
+    const padBorderV=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)+(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+    const isClosing=details.open && !details.dataset.m3Closing;
+
+    if(isClosing){
+      const startH=details.offsetHeight;
+      const endH=Math.max(summary.offsetHeight+padBorderV, summary.getBoundingClientRect().height+padBorderV);
+      details.dataset.m3Closing='1';
+      details.style.overflow='hidden';
+      const anim=details.animate(
+        [{ height: `${startH}px` }, { height: `${endH}px` }],
+        { duration: Math.max(110, Math.round(dur*0.85)), easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)' }
+      );
+      details._m3Anim=anim;
+      const finishClose=(applyClosed)=>{
+        if(details._m3Anim!==anim) return;
+        details._m3Anim=null;
+        delete details.dataset.m3Closing;
+        if(applyClosed) details.open=false;
+        details.style.height='';
+        details.style.overflow='';
+      };
+      anim.onfinish=()=>finishClose(true);
+      anim.oncancel=()=>finishClose(false);
+    }else{
+      delete details.dataset.m3Closing;
+      const startH=details.offsetHeight;
+      details.style.overflow='hidden';
+      details.open=true;
+      const endH=details.offsetHeight;
+      if(endH<=startH+1){
+        details.style.overflow='';
+        return;
+      }
+      const anim=details.animate(
+        [{ height: `${startH}px` }, { height: `${endH}px` }],
+        { duration: dur, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' }
+      );
+      details._m3Anim=anim;
+      const finishOpen=()=>{
+        if(details._m3Anim!==anim) return;
+        details._m3Anim=null;
+        details.style.height='';
+        details.style.overflow='';
+      };
+      anim.onfinish=finishOpen;
+      anim.oncancel=finishOpen;
+    }
+  });
+})();
+
+/* Universal smooth slide-down + fade-out exit animation for ALL modals & bottom sheets */
+(function initUniversalModalExitMotion(){
+  if(typeof document==='undefined' || document.__m3ModalExitBound) return;
+  document.__m3ModalExitBound=true;
+  document.addEventListener('click', (e)=>{
+    const trigger=e.target?.closest?.('.modal-close, .modal-backdrop');
+    if(!trigger || trigger._m3BypassClose) return;
+    const modal=trigger.closest('.modal');
+    if(!modal || modal.classList.contains('hidden')) return;
+    const dur=getAppAnimDurationMs('modalOut');
+    if(dur<=0) return;
+    if(modal.classList.contains('m3-closing')){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    modal.classList.add('m3-closing');
+    setTimeout(()=>{
+      modal.classList.remove('m3-closing');
+      if(modal.classList.contains('hidden')) return;
+      trigger._m3BypassClose=true;
+      try{ trigger.click(); }finally{ trigger._m3BypassClose=false; }
+    }, dur);
+  }, true);
+})();
 function getAppThemePrefs(){try{return Object.assign({mode:'light',color:'blue'},JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'))}catch(_){return {mode:'light',color:'blue'}}}
 function resolvedAppTheme(m){return m==='system'&&window.matchMedia? (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m}
 function applyAppTheme(){

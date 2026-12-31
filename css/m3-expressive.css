@@ -169,9 +169,11 @@ button, .pill, .badge {
   font-variant-numeric: tabular-nums;
 }
 
-/* Respect Reduced Motion */
+/* Respect Reduced Motion unless user explicitly picked an animation speed */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html:not([data-anim-speed]) *,
+  html:not([data-anim-speed]) *::before,
+  html:not([data-anim-speed]) *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
@@ -1448,8 +1450,8 @@ html[data-theme="dark"] .shift-tools-icon {
 /* ---------------- 16. Compact Collapsible Shift Card Accordion ---------------- */
 .shift-card {
   padding: 13px 14px !important;
-  transition: transform calc(140ms * var(--m3-anim-scale)) cubic-bezier(0.2, 0, 0, 1),
-              box-shadow calc(180ms * var(--m3-anim-scale)) ease !important;
+  transition: transform var(--m3-dur-press) var(--m3-curve-std),
+              box-shadow var(--m3-dur-panel) ease !important;
 }
 .shift-card.is-collapsed {
   padding: 11px 13px !important;
@@ -1478,8 +1480,8 @@ html[data-theme="dark"] .shift-tools-icon {
   padding: 3px 6px;
   border-radius: var(--m3-r-pill);
   background: var(--m3-surface-low);
-  transition: opacity calc(160ms * var(--m3-anim-scale)) ease,
-              transform calc(160ms * var(--m3-anim-scale)) ease;
+  transition: opacity var(--m3-dur-press) ease,
+              transform var(--m3-dur-press) ease;
 }
 html[data-theme="dark"] .shift-card-status-dots {
   background: var(--m3-surface-container);
@@ -1527,8 +1529,8 @@ html[data-theme="dark"] .shift-card-status-dots {
   justify-content: center !important;
   flex: 0 0 auto !important;
   cursor: pointer;
-  transition: transform calc(140ms * var(--m3-anim-scale)) ease,
-              background-color calc(140ms * var(--m3-anim-scale)) ease !important;
+  transition: transform var(--m3-dur-press) ease,
+              background-color var(--m3-dur-press) ease !important;
 }
 html[data-theme="dark"] .shift-card-expand-btn {
   background: var(--m3-surface-container) !important;
@@ -1542,7 +1544,7 @@ html[data-theme="dark"] .shift-card-expand-btn {
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform calc(220ms * var(--m3-anim-scale)) cubic-bezier(0.05, 0.7, 0.1, 1);
+  transition: transform var(--m3-dur-panel) var(--m3-curve-emph);
 }
 .shift-card.is-expanded .shift-card-expand-btn {
   background: var(--app-soft) !important;
@@ -1567,9 +1569,9 @@ html[data-theme="dark"] .shift-card.is-expanded .shift-card-expand-btn {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows calc(230ms * var(--m3-anim-scale)) cubic-bezier(0.05, 0.7, 0.1, 1),
-              opacity calc(180ms * var(--m3-anim-scale)) ease,
-              margin-top calc(200ms * var(--m3-anim-scale)) ease;
+  transition: grid-template-rows var(--m3-dur-panel) var(--m3-curve-emph),
+              opacity var(--m3-dur-press) ease,
+              margin-top var(--m3-dur-panel) ease;
   margin-top: 0;
 }
 .shift-card.is-expanded .shift-card-collapsible {
@@ -1632,16 +1634,44 @@ html[data-theme="dark"] .search-pinned-close {
   background: var(--m3-surface-container) !important;
 }
 
-/* ---------------- 17. Fluid Material 3 Motion System + Speed Control ---------------- */
-:root {
-  --m3-anim-scale: 0.7;
+/* ---------------- 17. Fluid Material 3 Motion System + Speed Control ----------------
+   Uses concrete duration variables (no calc(ms * number)) for 100% iOS Safari & Android support. */
+:root,
+html[data-anim-speed="fast"] {
+  --m3-dur-press: 110ms;
+  --m3-dur-panel: 180ms;
+  --m3-dur-view: 190ms;
+  --m3-dur-sheet: 230ms;
+  --m3-dur-sheet-out: 155ms;
+  --m3-dur-backdrop: 170ms;
   --m3-curve-emph: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --m3-curve-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
   --m3-curve-std: cubic-bezier(0.2, 0, 0, 1);
 }
-html[data-anim-speed="off"]    { --m3-anim-scale: 0; }
-html[data-anim-speed="fast"]   { --m3-anim-scale: 0.7; }
-html[data-anim-speed="normal"] { --m3-anim-scale: 1; }
-html[data-anim-speed="slow"]   { --m3-anim-scale: 1.55; }
+html[data-anim-speed="normal"] {
+  --m3-dur-press: 140ms;
+  --m3-dur-panel: 250ms;
+  --m3-dur-view: 260ms;
+  --m3-dur-sheet: 310ms;
+  --m3-dur-sheet-out: 210ms;
+  --m3-dur-backdrop: 220ms;
+}
+html[data-anim-speed="slow"] {
+  --m3-dur-press: 195ms;
+  --m3-dur-panel: 360ms;
+  --m3-dur-view: 370ms;
+  --m3-dur-sheet: 430ms;
+  --m3-dur-sheet-out: 290ms;
+  --m3-dur-backdrop: 300ms;
+}
+html[data-anim-speed="off"] {
+  --m3-dur-press: 0ms;
+  --m3-dur-panel: 0ms;
+  --m3-dur-view: 0ms;
+  --m3-dur-sheet: 0ms;
+  --m3-dur-sheet-out: 0ms;
+  --m3-dur-backdrop: 0ms;
+}
 
 .anim-speed-row {
   display: grid;
@@ -1657,60 +1687,111 @@ html[data-anim-speed="slow"]   { --m3-anim-scale: 1.55; }
 @keyframes m3ViewEnter {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.992);
+    transform: translate3d(0, 12px, 0) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 @keyframes m3BackdropIn {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+@keyframes m3BackdropOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
 @keyframes m3SheetUp {
   from {
     opacity: 0;
-    transform: translateY(38px) scale(0.985);
+    transform: translate3d(0, 48px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes m3SheetDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 44px, 0) scale(0.98);
   }
 }
 @keyframes m3PanelExpand {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translate3d(0, -6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes m3BarRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .m3-view-enter {
-  animation: m3ViewEnter calc(220ms * var(--m3-anim-scale)) var(--m3-curve-emph) both;
+  animation: m3ViewEnter var(--m3-dur-view) var(--m3-curve-emph) both;
+  will-change: transform, opacity;
 }
 
-/* Every bottom sheet & modal glides smoothly into view */
+/* EVERY modal & bottom sheet glides smoothly on BOTH open AND close */
 .modal:not(.hidden) .modal-backdrop {
-  animation: m3BackdropIn calc(190ms * var(--m3-anim-scale)) ease-out both;
+  animation: m3BackdropIn var(--m3-dur-backdrop) ease-out both;
 }
 .modal:not(.hidden) .modal-sheet {
-  animation: m3SheetUp calc(260ms * var(--m3-anim-scale)) var(--m3-curve-emph) both;
+  animation: m3SheetUp var(--m3-dur-sheet) var(--m3-curve-emph) both;
+  will-change: transform, opacity;
+}
+.modal.m3-closing {
+  pointer-events: none !important;
+}
+.modal.m3-closing .modal-backdrop {
+  animation: m3BackdropOut var(--m3-dur-sheet-out) ease-in both !important;
+}
+.modal.m3-closing .modal-sheet {
+  animation: m3SheetDown var(--m3-dur-sheet-out) var(--m3-curve-exit) both !important;
+}
+.app-lock-overlay:not(.hidden) {
+  animation: m3BackdropIn var(--m3-dur-backdrop) ease-out both;
+}
+.app-lock-overlay:not(.hidden) .app-lock-card {
+  animation: m3SheetUp var(--m3-dur-sheet) var(--m3-curve-emph) both;
 }
 
-/* Smooth panel & accordion reveal */
+/* Universal smooth reveal for ALL <details> bodies, pickers, drawers, menus, and banners */
+details[open] > *:not(summary),
 .shift-sf-collapse:not(.hidden),
-details[open] > .shift-tools-grid,
-details[open] > .settings-accordion-body,
-details[open] > .summary-rich-body,
-details[open] > .shift-breakdown-list,
 .cal-jump-picker:not(.hidden),
 .global-month-picker:not(.hidden),
-.live-quick-menu:not(.hidden) {
-  animation: m3PanelExpand calc(190ms * var(--m3-anim-scale)) var(--m3-curve-emph) both;
+.live-quick-menu:not(.hidden),
+#updateBanner:not(.hidden),
+#iosInstallBanner:not(.hidden),
+#dispatcherClipboardBanner:not(.hidden) {
+  animation: m3PanelExpand var(--m3-dur-panel) var(--m3-curve-emph) both;
+}
+#bulkTopBar:not(.hidden),
+#bulkDeleteBar:not(.hidden),
+#ccFloatingBar:not(.hidden) {
+  animation: m3BarRise var(--m3-dur-panel) var(--m3-curve-emph) both;
+}
+details summary::after,
+details summary::before,
+.shift-acc-chevron::before {
+  transition: transform var(--m3-dur-panel) var(--m3-curve-emph) !important;
 }
 
 /* Tactile springy button/control feedback scaled by animation speed */
@@ -1720,12 +1801,13 @@ button,
 .theme-choice,
 .app-mode-choice,
 .cal-view-btn,
-.live-quick-chip {
-  transition: transform calc(130ms * var(--m3-anim-scale)) var(--m3-curve-std),
-              background-color calc(150ms * var(--m3-anim-scale)) ease,
-              border-color calc(150ms * var(--m3-anim-scale)) ease,
-              color calc(150ms * var(--m3-anim-scale)) ease,
-              box-shadow calc(150ms * var(--m3-anim-scale)) ease !important;
+.live-quick-chip,
+summary {
+  transition: transform var(--m3-dur-press) var(--m3-curve-std),
+              background-color var(--m3-dur-press) ease,
+              border-color var(--m3-dur-press) ease,
+              color var(--m3-dur-press) ease,
+              box-shadow var(--m3-dur-press) ease !important;
 }
 button:not(:disabled):active,
 .calendar-day:not(.empty):active,
