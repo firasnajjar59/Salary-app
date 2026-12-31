@@ -1,6 +1,6 @@
 {
-  "version": 134,
-  "displayVersion": "2.7.0",
+  "version": 135,
+  "displayVersion": "2.7.1",
   "released": "2026-12-31",
   "otaFiles": [
     "version.json",
@@ -12,6 +12,7 @@
     "css/m3-expressive.css",
     "js/app.js",
     "js/native-bridge.js",
+    "js/calendar-sync.js",
     "js/roster-import.js",
     "js/company-compare.js",
     "js/dispatcher-import.js",

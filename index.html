@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;600;700;800&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./css/app.css?v=134">
-  <link rel="stylesheet" href="./css/m3-expressive.css?v=134">
+  <link rel="stylesheet" href="./css/m3-expressive.css?v=135">
 </head>
 <body>
 <header>
@@ -1181,6 +1181,68 @@
           <div id="reportTypesList" class="report-settings-list"></div>
           <div style="height:10px"></div>
           <button class="secondary" id="resetReportTypesBtn" type="button">שחזר סוגי ברירת מחדל</button>
+        </div>
+      </details>
+    </div>
+
+<div class="card settings-accordion hidden" id="nativeCalendarSettingsCard">
+      <details>
+        <summary>
+          <span class="native-cal-head-row">
+            <span class="settings-summary-label">
+              <span class="settings-summary-icon"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/><path d="M9.5 14.5l1.8 1.8 3.7-3.8"/></svg></span>
+              <span>סנכרון ישיר ליומן (אנדרואיד)</span>
+            </span>
+            <span id="nativeCalendarBadge" class="filter-count">לא מחובר</span>
+          </span>
+        </summary>
+        <div class="settings-accordion-body">
+          <p class="note">חיבור ישיר של המשמרות ליומן הטלפון (כולל Google Calendar). משמרות מפוצלות נרשמות כשני בלוקים, ימי מחלה וחופש נרשמים בשעות <strong>08:00–09:00</strong>, וכל האירועים נוצרים <strong>ללא התראות</strong>. מחיקה או עריכה מעדכנת את היומן בלי כפילויות ורק באירועים ש"מחברת" יצרה.</p>
+
+          <div id="nativeCalendarUpgradeNotice" class="native-cal-box hidden">
+            <div class="small" style="font-weight:700">כדי להשתמש בסנכרון ישיר ליומן נדרש עדכון לאפליקציית האנדרואיד (APK v2.7.1 ומעלה).</div>
+          </div>
+
+          <div id="nativeCalendarControlsWrap">
+            <button type="button" id="nativeCalendarConnectBtn" class="primary" style="width:100%">📅 חבר יומן</button>
+
+            <div id="nativeCalendarPickerWrap" class="native-cal-box hidden">
+              <label for="nativeCalendarPickerSelect" style="display:block;margin-bottom:6px">בחר יומן לסנכרון</label>
+              <select id="nativeCalendarPickerSelect" style="width:100%;margin-bottom:10px"></select>
+              <div class="grid">
+                <button type="button" id="nativeCalendarPickerConfirmBtn" class="primary">אשר וחבר</button>
+                <button type="button" id="nativeCalendarPickerCancelBtn" class="secondary">ביטול</button>
+              </div>
+            </div>
+
+            <div id="nativeCalendarConnectedWrap" class="hidden">
+              <div style="margin-bottom:10px">
+                <label for="nativeCalendarActiveSelect" style="display:block;margin-bottom:5px">יומן יעד מחובר</label>
+                <select id="nativeCalendarActiveSelect" style="width:100%"></select>
+              </div>
+
+              <label class="drive-auto-toggle" style="margin-bottom:10px">
+                <input id="nativeCalendarAutoToggle" type="checkbox" checked>
+                <span>סנכרון אוטומטי בעת הוספה, עריכה או מחיקת משמרת</span>
+              </label>
+
+              <div class="grid">
+                <button type="button" id="nativeCalendarSyncNowBtn" class="primary">🔄 סנכרן עכשיו</button>
+                <button type="button" id="nativeCalendarDisconnectBtn" class="danger">🔌 נתק יומן</button>
+              </div>
+
+              <div id="nativeCalendarDisconnectConfirm" class="native-cal-disconnect-box hidden">
+                <p>איך תרצה לנתק את היומן?</p>
+                <div class="native-cal-disconnect-actions">
+                  <button type="button" id="nativeCalendarDisconnectKeepBtn" class="secondary">נתק והשאר אירועים ביומן</button>
+                  <button type="button" id="nativeCalendarDisconnectDeleteBtn" class="danger">נתק ומחק אירועי מחברת מהיומן</button>
+                  <button type="button" id="nativeCalendarDisconnectCancelBtn" class="secondary">ביטול</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="nativeCalendarStatusText" class="note" style="margin-top:10px">היומן עדיין לא מחובר.</div>
+          </div>
         </div>
       </details>
     </div>
@@ -2351,8 +2413,9 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=134"></script>
-<script src="./js/native-bridge.js?v=128"></script>
+<script src="./js/app.js?v=135"></script>
+<script src="./js/native-bridge.js?v=135"></script>
+<script src="./js/calendar-sync.js?v=135"></script>
 <script src="./js/roster-import.js?v=128"></script>
 <script src="./js/company-compare.js?v=128"></script>
 <script src="./js/dispatcher-import.js?v=128"></script>

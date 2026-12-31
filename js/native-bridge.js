@@ -483,6 +483,9 @@
         origSetItem.call(this, key, val);
         if(this === window.localStorage && (key === 'salaryApp.shifts.v1' || key === 'salaryApp.settings.v1')){
           scheduleStorageSync();
+          if(key === 'salaryApp.shifts.v1'){
+            window.NativeCalendarSync?.scheduleAutoSync?.(false);
+          }
         }
       };
       wrapped.__salaryNativeWrapped = true;
@@ -877,6 +880,7 @@
             setTimeout(() => {
               window.DispatcherImport?.checkClipboardForDispatcher?.('native-resume');
               window.DispatcherImport?.refreshNativeListenerUi?.();
+              window.NativeCalendarSync?.refreshUi?.();
             }, 320);
             if(Date.now() - _lastUpdateCheckAt > 30 * 60 * 1000){
               checkNativeAppUpdate(false);
@@ -908,6 +912,7 @@
     setTimeout(() => {
       window.DispatcherImport?.refreshNativeListenerUi?.();
       window.DispatcherImport?.checkClipboardForDispatcher?.('native-launch');
+      window.NativeCalendarSync?.refreshUi?.();
     }, 550);
     setTimeout(() => syncAll(true), 350);
     setTimeout(() => checkNativeAppUpdate(false), 1800);
@@ -988,6 +993,95 @@
     }
   }
 
+  function isCalendarSyncSupported(){
+    const plugin = getPlugin();
+    return !!(isNative() && plugin && typeof plugin.calendarStatus === 'function' && typeof plugin.calendarSyncEvents === 'function');
+  }
+
+  async function calendarStatus(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.calendarStatus !== 'function'){
+      return { supported: false, granted: false };
+    }
+    try{
+      const res = await plugin.calendarStatus();
+      return { supported: !!res?.supported, granted: !!res?.granted };
+    }catch(_){
+      return { supported: false, granted: false };
+    }
+  }
+
+  async function calendarRequestPermission(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.calendarRequestPermission !== 'function'){
+      return { supported: false, granted: false };
+    }
+    try{
+      const res = await plugin.calendarRequestPermission();
+      return { supported: !!res?.supported, granted: !!res?.granted };
+    }catch(_){
+      return { supported: true, granted: false };
+    }
+  }
+
+  async function calendarListCalendars(){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.calendarListCalendars !== 'function'){
+      return { ok: false, granted: false, calendars: [] };
+    }
+    try{
+      const res = await plugin.calendarListCalendars();
+      return {
+        ok: !!res?.ok,
+        granted: !!res?.granted,
+        calendars: Array.isArray(res?.calendars) ? res.calendars : []
+      };
+    }catch(e){
+      return { ok: false, granted: false, calendars: [], error: String(e?.message || e) };
+    }
+  }
+
+  async function calendarSyncEvents(payload = {}){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.calendarSyncEvents !== 'function'){
+      return { ok: false, error: 'unsupported' };
+    }
+    try{
+      return await plugin.calendarSyncEvents({
+        calendarId: String(payload.calendarId || ''),
+        events: Array.isArray(payload.events) ? payload.events : [],
+        pruneMissing: payload.pruneMissing !== false,
+        forceUpdate: !!payload.forceUpdate
+      });
+    }catch(e){
+      return { ok: false, error: String(e?.message || e) };
+    }
+  }
+
+  async function calendarClearAll(calendarId){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.calendarClearAll !== 'function'){
+      return { ok: false, deleted: 0 };
+    }
+    try{
+      return await plugin.calendarClearAll({ calendarId: String(calendarId || '') });
+    }catch(e){
+      return { ok: false, deleted: 0, error: String(e?.message || e) };
+    }
+  }
+
+  async function calendarForgetMapping(calendarId){
+    const plugin = getPlugin();
+    if(!plugin || typeof plugin.calendarForgetMapping !== 'function'){
+      return { ok: false };
+    }
+    try{
+      return await plugin.calendarForgetMapping({ calendarId: String(calendarId || '') });
+    }catch(_){
+      return { ok: false };
+    }
+  }
+
   window.SalaryNativeBridge = {
     isNative,
     haptic,
@@ -1009,6 +1103,13 @@
     openNotificationListenerSettings,
     setDispatcherListenerConfig,
     consumePendingDispatcherMessage,
+    isCalendarSyncSupported,
+    calendarStatus,
+    calendarRequestPermission,
+    calendarListCalendars,
+    calendarSyncEvents,
+    calendarClearAll,
+    calendarForgetMapping,
     syncLiveState,
     syncAlarms,
     syncAll,
