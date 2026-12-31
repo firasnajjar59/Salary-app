@@ -9827,12 +9827,12 @@ function samePeriodList(ym,dayLimit){
 }
 function pctDelta(current,previous){
   if(previous===0){
-    if(current===0) return {text:'ללא שינוי',cls:'same'};
-    return {text:'חדש לעומת 0 בחודש קודם',cls:'up'};
+    if(current===0) return {text:'0%',cls:'same'};
+    return {text:'▲ חדש',cls:'up'};
   }
   const pct=(current-previous)/previous*100;
-  if(Math.abs(pct)<0.05) return {text:'ללא שינוי',cls:'same'};
-  return {text:`${pct>0?'▲':'▼'} ${Math.abs(pct).toFixed(1)}%`,cls:pct>0?'up':'down'};
+  if(Math.abs(pct)<0.05) return {text:'0%',cls:'same'};
+  return {text:`${pct>0?'▲ +':'▼ -'}${Math.abs(pct).toFixed(1)}%`,cls:pct>0?'up':'down'};
 }
 function setCompareDelta(id,current,previous){
   const d=pctDelta(current,previous), el=$(id);
@@ -9848,15 +9848,32 @@ function historyMonths(endYm,count=6){
   for(let i=count-1;i>=0;i--) arr.push(addMonthsToYm(endYm,-i));
   return arr;
 }
-function renderMiniBarChart(containerId,rows,valueKey,formatter,currentYm){
+function compactBarCurrency(v){
+  const n=Number(v)||0;
+  if(n===0) return '₪0';
+  if(Math.abs(n)>=1000) return `₪${(n/1000).toFixed(1).replace(/\.0$/,'')}k`;
+  return `₪${Math.round(n)}`;
+}
+function compactBarHours(v){
+  const n=Math.round((Number(v)||0)*10)/10;
+  if(n===0) return '0ש׳';
+  return Number.isInteger(n) ? `${n}ש׳` : `${n.toFixed(1)}ש׳`;
+}
+function renderMiniBarChart(containerId,rows,valueKey,formatter,currentYm,barFormatter){
   const el=$(containerId); if(!el) return;
   const max=Math.max(0,...rows.map(r=>Number(r[valueKey])||0));
+  const fmtBar=barFormatter || formatter;
+  const curRow=rows.find(r=>r.ym===currentYm) || rows[rows.length-1];
+  const curValEl=el.closest('.chart-card')?.querySelector('[data-chart-current]');
+  if(curValEl && curRow){
+    curValEl.textContent=formatter(Number(curRow[valueKey])||0);
+  }
   el.innerHTML=rows.map(r=>{
     const v=Number(r[valueKey])||0;
-    const pct=max>0?Math.max(2,Math.round(v/max*100)):2;
+    const pct=max>0?(v>0?Math.max(6,Math.round(v/max*100)):0):0;
     const current=r.ym===currentYm?' mini-chart-current':'';
     return `<div class="mini-chart-col${current}" title="${escapeHtml(monthLabelHe(r.ym))}: ${escapeHtml(formatter(v))}">
-      <div class="mini-chart-value">${escapeHtml(formatter(v))}</div>
+      <div class="mini-chart-value" dir="ltr">${escapeHtml(fmtBar(v))}</div>
       <div class="mini-chart-bar-wrap"><div class="mini-chart-bar" style="height:${pct}%"></div></div>
       <div class="mini-chart-label">${escapeHtml(shortMonthLabel(r.ym))}</div>
     </div>`;
@@ -9911,14 +9928,14 @@ function renderDashboardAnalytics(){
     ? `ההשוואה היא לאותה נקודה בחודש: ${monthLabelHe(currentYm)} עד יום ${dayLimit} מול ${monthLabelHe(prevYm)} עד יום ${Math.min(dayLimit,prevDays)}. סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות.`
     : `השוואת חודש מלא: ${monthLabelHe(currentYm)} מול ${monthLabelHe(prevYm)} (סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות).`;
   const rows=historyMonths(currentYm,6).map(ym=>({ym,...analyticsTotalsForMonth(ym)}));
-  renderMiniBarChart('grossHistoryChart',rows,'gross',v=>currency(v),currentYm);
-  renderMiniBarChart('netHistoryChart',rows,'net',v=>currency(v),currentYm);
-  renderMiniBarChart('hoursHistoryChart',rows,'hours',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('regularHistoryChart',rows,'regular',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('ot125HistoryChart',rows,'ot125',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('ot150HistoryChart',rows,'ot150',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('saturdayHistoryChart',rows,'saturday',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('nightHistoryChart',rows,'night',v=>`${v.toFixed(1)}ש׳`,currentYm);
+  renderMiniBarChart('grossHistoryChart',rows,'gross',v=>currency(v),currentYm,compactBarCurrency);
+  renderMiniBarChart('netHistoryChart',rows,'net',v=>currency(v),currentYm,compactBarCurrency);
+  renderMiniBarChart('hoursHistoryChart',rows,'hours',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('regularHistoryChart',rows,'regular',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('ot125HistoryChart',rows,'ot125',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('ot150HistoryChart',rows,'ot150',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('saturdayHistoryChart',rows,'saturday',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('nightHistoryChart',rows,'night',v=>compactBarHours(v),currentYm,compactBarHours);
   applyAnalyticsChartLayout(analyticsChartLayoutDraft.length?analyticsChartLayoutDraft:getSavedAnalyticsChartLayout());
 }
 function shiftValueWeekdayLabel(day){

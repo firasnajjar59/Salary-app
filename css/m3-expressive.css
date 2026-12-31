@@ -3108,6 +3108,296 @@ html[data-theme="dark"] .leave-bal-bar-track {
   color: inherit;
 }
 
+/* ---------------- 21. Stitch Comparison & 6-Month Charts Widget ---------------- */
+@keyframes m3BarGrow {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+#homeWidgetAnalytics {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+}
+.analytics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.analytics-head h2 {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+}
+.analytics-period-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--m3-r-pill);
+  background: var(--app-soft);
+  color: var(--app-accent-text);
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+html[data-theme="dark"] .analytics-period-pill {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--m3-surface-container));
+  color: var(--m3-primary);
+}
+
+#homeWidgetAnalytics .comparison-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-top: 0 !important;
+  align-items: stretch;
+  font-variant-numeric: tabular-nums;
+}
+#homeWidgetAnalytics .comparison-box {
+  height: 100%;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-surface-low) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .comparison-box {
+  background: var(--m3-surface-container) !important;
+}
+#homeWidgetAnalytics .comparison-box > span {
+  display: block;
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: var(--m3-on-surface-variant) !important;
+  line-height: 1.3;
+}
+#homeWidgetAnalytics .comparison-box > strong {
+  display: block;
+  font-family: var(--m3-font-display) !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  color: var(--m3-on-surface) !important;
+}
+.comparison-delta-wrap {
+  display: flex;
+  align-items: center;
+}
+#homeWidgetAnalytics .comparison-delta {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0 !important;
+  padding: 3px 9px !important;
+  border-radius: var(--m3-r-pill);
+  font-family: var(--m3-font-display) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+#homeWidgetAnalytics .comparison-delta.up {
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+}
+#homeWidgetAnalytics .comparison-delta.down {
+  background: var(--m3-error-container) !important;
+  color: var(--m3-on-error-container) !important;
+}
+#homeWidgetAnalytics .comparison-delta.same {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .comparison-delta.same {
+  background: var(--m3-surface-high) !important;
+}
+
+.analytics-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.analytics-info-ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 2px;
+}
+#homeWidgetAnalytics .analytics-note {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.45 !important;
+  color: inherit !important;
+}
+
+/* 6-Month History Charts Stack */
+#analyticsChartsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#homeWidgetAnalytics .chart-card {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-surface-low) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .chart-card {
+  background: var(--m3-surface-container) !important;
+}
+.chart-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chart-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.chart-card-ic {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--app-accent);
+}
+html[data-theme="dark"] .chart-card-ic {
+  color: var(--m3-primary);
+}
+#homeWidgetAnalytics .chart-title {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+  line-height: 1.25;
+}
+.chart-current-val {
+  font-family: var(--m3-font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--app-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+html[data-theme="dark"] .chart-current-val {
+  color: var(--m3-primary);
+}
+
+#homeWidgetAnalytics .mini-chart {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  align-items: end;
+  height: auto !important;
+  padding-top: 0 !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#homeWidgetAnalytics .mini-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: auto !important;
+}
+#homeWidgetAnalytics .mini-chart-value {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.15 !important;
+  color: var(--m3-on-surface-variant) !important;
+  white-space: nowrap;
+  letter-spacing: -0.25px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-value {
+  color: var(--app-accent) !important;
+  font-weight: 700 !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-value {
+  color: var(--m3-primary) !important;
+}
+#homeWidgetAnalytics .mini-chart-bar-wrap {
+  width: 100% !important;
+  height: 80px !important;
+  border-radius: 10px !important;
+  background: var(--m3-surface-container) !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: stretch !important;
+  overflow: hidden;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-bar-wrap {
+  background: var(--m3-surface-low) !important;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-bar-wrap {
+  background: var(--app-soft) !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-bar-wrap {
+  background: color-mix(in srgb, var(--app-accent) 24%, var(--m3-surface-low)) !important;
+}
+#homeWidgetAnalytics .mini-chart-bar {
+  width: 100% !important;
+  min-height: 0 !important;
+  border-radius: 10px 10px 0 0 !important;
+  background: #C5D3EE !important;
+  transform-origin: bottom center;
+  animation: m3BarGrow var(--m3-dur-view) var(--m3-curve-emph) both;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-bar {
+  background: #3B4B6B !important;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-bar {
+  background: var(--app-accent) !important;
+}
+#homeWidgetAnalytics .mini-chart-label {
+  margin: 0 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  color: var(--m3-on-surface-variant) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-label {
+  font-family: var(--m3-font-display) !important;
+  font-weight: 800 !important;
+  color: var(--app-accent) !important;
+  text-decoration: none !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-label {
+  color: var(--m3-primary) !important;
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;

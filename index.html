@@ -156,64 +156,115 @@
     </div>
 
     <div id="homeWidgetAnalytics" class="card" data-home-widget="analytics">
-      <div class="shift-head" style="margin-bottom:4px">
-        <h2 style="margin:0">השוואה וגרפים</h2>
-        <span id="analyticsPeriodLabel" class="filter-count"></span>
+      <div class="analytics-head">
+        <h2>השוואה וגרפים</h2>
+        <span id="analyticsPeriodLabel" class="analytics-period-pill"></span>
       </div>
       <div class="comparison-grid">
         <div class="comparison-box">
           <span>ברוטו מול חודש קודם</span>
           <strong id="compareGross">₪0</strong>
-          <div id="compareGrossDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareGrossDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
           <span>שעות מול חודש קודם</span>
           <strong id="compareHours">0:00</strong>
-          <div id="compareHoursDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareHoursDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
           <span>משמרות מול חודש קודם</span>
           <strong id="compareShifts">0</strong>
-          <div id="compareShiftsDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareShiftsDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
           <span>נטו משוער מול חודש קודם</span>
           <strong id="compareNet">₪0</strong>
-          <div id="compareNetDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareNetDelta" class="comparison-delta same">—</div></div>
         </div>
       </div>
-      <p id="compareNote" class="analytics-note"></p>
+      <div class="analytics-footnote">
+        <svg class="analytics-info-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <p id="compareNote" class="analytics-note"></p>
+      </div>
       <div id="analyticsChartsContainer">
         <div class="chart-card" data-analytics-chart="gross">
-          <div class="chart-title">ברוטו — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V14M10 20V8M16 20V12M22 20H2"/></svg>
+              <div class="chart-title">ברוטו — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="grossHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="net">
-          <div class="chart-title">נטו משוער — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+              <div class="chart-title">נטו משוער — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="netHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="hours">
-          <div class="chart-title">שעות עבודה — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <div class="chart-title">שעות עבודה — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="hoursHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="regular">
-          <div class="chart-title">שעות רגילות — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <div class="chart-title">שעות רגילות — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="regularHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="ot125">
-          <div class="chart-title">שעות 125% — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+              <div class="chart-title">שעות 125% — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="ot125HistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="ot150">
-          <div class="chart-title">שעות 150% — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+              <div class="chart-title">שעות 150% — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="ot150HistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="saturday">
-          <div class="chart-title">שעות שבת 225% — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/></svg>
+              <div class="chart-title">שעות שבת 225% — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="saturdayHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="night">
-          <div class="chart-title">שעות לילה — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+              <div class="chart-title">שעות לילה — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="nightHistoryChart" class="mini-chart"></div>
         </div>
       </div>
