@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;600;700;800&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./css/app.css?v=134">
-  <link rel="stylesheet" href="./css/m3-expressive.css?v=136">
+  <link rel="stylesheet" href="./css/m3-expressive.css?v=137">
 </head>
 <body>
 <header>
@@ -244,10 +244,18 @@
         <div id="calJumpMonths" class="cal-jump-months"></div>
       </div>
       <div id="calendarWeekdays" class="calendar-weekdays" aria-hidden="true">
-        <div>א׳</div><div>ב׳</div><div>ג׳</div><div>ד׳</div><div>ה׳</div><div>ו׳</div><div>ש׳</div>
+        <div>א׳</div><div>ב׳</div><div>ג׳</div><div>ד׳</div><div>ה׳</div><div class="cal-dow-weekend">ו׳</div><div class="cal-dow-weekend">ש׳</div>
       </div>
       <div id="calendarGrid" class="calendar-grid"></div>
-      <p class="note" style="margin:10px 0 0">לחיצה על יום עם משמרת פותחת את פרטי המשמרת. לחיצה על יום ריק פותחת הוספת משמרת באותו תאריך.</p>
+      <footer class="cal-legend-footer">
+        <div class="cal-legend-items">
+          <span class="cal-legend-item"><i class="cal-leg-dot is-shift"></i>משמרת</span>
+          <span class="cal-legend-item"><i class="cal-leg-dot is-sick"></i>מחלה</span>
+          <span class="cal-legend-item"><i class="cal-leg-dot is-vacation"></i>חופש</span>
+          <span class="cal-legend-item"><i class="cal-leg-dot is-event"></i>אירועים</span>
+        </div>
+        <p class="cal-legend-hint">לחיצה על יום פותחת פירוט יום או הוספת משמרת</p>
+      </footer>
     </div>
     <div id="homeWidgetShiftValue" class="card" data-home-widget="shiftValue">
       <div class="shift-head" style="margin-bottom:8px">
@@ -2398,7 +2406,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=136"></script>
+<script src="./js/app.js?v=137"></script>
 <script src="./js/native-bridge.js?v=128"></script>
 <script src="./js/roster-import.js?v=128"></script>
 <script src="./js/company-compare.js?v=136"></script>

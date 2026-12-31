@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=136;
-const APP_VERSION_LABEL='2.7.2';
+const APP_VERSION=137;
+const APP_VERSION_LABEL='2.7.3';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -6738,7 +6738,7 @@ function displayDdNumber(type,number){
 }
 function lineLabel(line){
   const t=getDdTables();
-  return t.lines?.[line]?.label || String(line||'');
+  return t.lines?.[line]?.label || ({red:'אדום',yellow:'צהוב',green:'ירוק'}[line]) || String(line||'');
 }
 function shiftLine(sh){
   const line=String(sh?.line||'').trim();
@@ -10370,7 +10370,7 @@ function renderCalendarJumpPicker(){
   });
 }
 
-function renderDashboardCalendar(){
+function renderDashboardCalendar(opts={}){
   const todayIso=localDateIso();
   const ym=dashboardCalendarMonth||todayIso.slice(0,7);
   if(!dashboardCalendarWeekStart){
@@ -10391,42 +10391,80 @@ function renderDashboardCalendar(){
   if(weekdaysEl) weekdaysEl.classList.toggle('hidden',isWeek);
   if(grid) grid.classList.toggle('is-week-view',isWeek);
 
+  const CHEVRON_LEFT_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
+  const PLUS_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
   if(isWeek){
     $('calendarTitle').textContent=weekRangeTitleHe(dashboardCalendarWeekStart);
     const rows=[];
     for(let i=0;i<7;i++){
       const date=addDaysIso(dashboardCalendarWeekStart,i);
       const dayNum=Number(date.slice(8,10));
+      const isToday=date===todayIso;
+      const isWeekend=i===5 || i===6;
       const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
       const first=items[0];
       const events=calendarEventsForDate(date);
       const isLeave=first && isLeaveShift(first);
+      const isSick=first && first.dayType==='sick';
+      const isVacation=first && first.dayType==='vacation';
+      const isSplit=first && !isLeave && first.dayType==='split';
+      const lineKey=first && !isLeave ? shiftLine(first) : '';
+      const lineStr=first && !isLeave ? lineLabel(lineKey) : '';
       const dd=isLeave
-        ? (first.dayType==='sick'?'יום מחלה':'יום חופש')
+        ? (isSick?'יום מחלה':'יום חופש')
         : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : (first?'משמרת':''));
-      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
-      const lineStr=first && !isLeave ? lineLabel(shiftLine(first)) : '';
-      const timeStr=first && !isLeave ? `${first.start||''}–${first.end||''}` : '';
-      const cls=['cal-week-row',items.length?'has-shift':'',date===todayIso?'today':''].filter(Boolean).join(' ');
+      const endHm=first && !isLeave
+        ? ((isSplit && first.splitEnd2 && !first.splitDidNotReturn) ? first.splitEnd2 : (first.end||''))
+        : '';
+      const timeStr=first && !isLeave && (first.start||endHm) ? `${first.start||''}–${endHm}` : '';
+      const leaveSub=isLeave
+        ? (first.leavePayPercent!==undefined && first.leavePayPercent!==null && first.leavePayPercent!==''
+            ? `תשלום ${first.leavePayPercent}%`
+            : (isVacation?'תשלום 100%':'יום מחלה מתועד'))
+        : '';
+      const rowCls=[
+        'cal-week-row',
+        items.length?'has-shift':'is-empty',
+        isSplit?'is-split':'',
+        isSick?'is-sick-cell':'',
+        isVacation?'is-vacation-cell':'',
+        isToday?'today':'',
+        isWeekend?'is-weekend':''
+      ].filter(Boolean).join(' ');
       const evHtml=events.length
         ? `<div class="cal-week-events">${events.slice(0,3).map(ev=>`<span class="cal-week-ev"><i class="calendar-dot event-${ev.kind}"></i>${escapeHtml(ev.name)}</span>`).join('')}</div>`
         : '';
-      rows.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+      let mainHtml='';
+      if(first){
+        const titleText=isLeave
+          ? dd
+          : (isSplit ? `${dd} · פיצול` : `${dd}${lineStr?` · ${lineStr}`:''}`);
+        const badgeHtml=[
+          isSplit ? '<span class="cal-week-pill is-split">פיצול</span>' : '',
+          isToday ? '<span class="cal-week-pill is-today">היום</span>' : '',
+          items.length>1 ? `<span class="cal-week-pill is-more" dir="ltr">+${items.length-1}</span>` : ''
+        ].filter(Boolean).join('');
+        const dotHtml=!isLeave && lineKey ? `<i class="cal-line-dot line-${escapeHtml(lineKey)}" aria-hidden="true"></i>` : '';
+        mainHtml=`<div class="cal-week-shift-line">
+            <span class="cal-week-title">${escapeHtml(titleText)}</span>
+            ${dotHtml}
+            ${badgeHtml}
+          </div>
+          ${timeStr?`<span class="cal-week-hours" dir="ltr">${escapeHtml(timeStr)}</span>`:(leaveSub?`<span class="cal-week-sub">${escapeHtml(leaveSub)}</span>`:'')}`;
+      }else{
+        mainHtml=`<span class="cal-week-empty">יום חופשי / ללא משמרת</span>`;
+      }
+      rows.push(`<button type="button" class="${rowCls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
         <div class="cal-week-date">
           <span class="cal-week-dow">${HEBREW_DOW_SHORT[i]}</span>
           <span class="cal-week-daynum">${dayNum}</span>
         </div>
         <div class="cal-week-main">
-          ${first
-            ? `<div class="cal-week-shift-line">
-                <span class="cal-week-dd${ddCls}">${escapeHtml(dd)}${lineStr?` · ${escapeHtml(lineStr)}`:''}</span>
-                ${timeStr?`<span class="cal-week-hours">${escapeHtml(timeStr)}</span>`:''}
-                ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
-              </div>`
-            : `<span class="cal-week-empty">ללא משמרת</span>`}
+          ${mainHtml}
           ${evHtml}
         </div>
-        <span class="cal-week-arrow" aria-hidden="true">‹</span>
+        <span class="cal-week-arrow${first?'':' is-add'}" aria-hidden="true">${first?CHEVRON_LEFT_SVG:PLUS_SVG}</span>
       </button>`);
     }
     grid.innerHTML=rows.join('');
@@ -10435,31 +10473,70 @@ function renderDashboardCalendar(){
     $('calendarTitle').textContent=monthLabelHe(ym);
     const firstDay=new Date(y,m-1,1).getDay();
     const days=new Date(y,m,0).getDate();
+    const prevMonthDays=new Date(y,m-1,0).getDate();
     const cells=[];
 
-    for(let i=0;i<firstDay;i++) cells.push('<div class="calendar-day empty"></div>');
+    for(let i=0;i<firstDay;i++){
+      const prevNum=prevMonthDays-firstDay+1+i;
+      cells.push(`<div class="calendar-day empty" aria-hidden="true"><span class="calendar-num">${prevNum}</span></div>`);
+    }
 
     for(let day=1;day<=days;day++){
       const date=`${ym}-${String(day).padStart(2,'0')}`;
+      const isToday=date===todayIso;
       const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
       const first=items[0];
       const events=calendarEventsForDate(date);
       const isLeave=first && isLeaveShift(first);
+      const isSick=first && first.dayType==='sick';
+      const isVacation=first && first.dayType==='vacation';
+      const isSplit=first && !isLeave && first.dayType==='split';
+      const lineKey=first && !isLeave ? shiftLine(first) : '';
       const dd=isLeave
-        ? (first.dayType==='sick'?'מחלה':'חופש')
+        ? (isSick?'מחלה':'חופש')
         : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
-      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
-      const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
-      const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
+      const ddCls=isLeave?(isSick?' is-sick':' is-vacation'):(isSplit?' is-split':'');
+      const cls=[
+        'calendar-day',
+        items.length?'has-shift':'',
+        items.length>1?'has-more':'',
+        isSplit?'is-split':'',
+        isSick?'is-sick-cell':'',
+        isVacation?'is-vacation-cell':'',
+        events.length?'has-event':'',
+        isToday?'today':''
+      ].filter(Boolean).join(' ');
+
+      let marks='';
+      if(events.length){
+        marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
+      }else if(first && !isLeave){
+        const dotCls=isSplit ? 'line-yellow' : `line-${escapeHtml(lineKey||'red')}`;
+        marks=`<i class="calendar-dot cal-line-dot ${dotCls}"></i>`;
+      }
 
       cells.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+        ${items.length>1?`<span class="calendar-more" dir="ltr">+${items.length-1}</span>`:''}
         <span class="calendar-num">${day}</span>
         ${first?`<span class="calendar-dd${ddCls}">${escapeHtml(dd||'משמרת')}</span>`:''}
-        ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
         ${marks?`<span class="calendar-event-marks">${marks}</span>`:''}
       </button>`);
     }
+
+    const rem=cells.length%7;
+    if(rem>0){
+      const trailing=7-rem;
+      for(let d=1;d<=trailing;d++){
+        cells.push(`<div class="calendar-day empty" aria-hidden="true"><span class="calendar-num">${d}</span></div>`);
+      }
+    }
     grid.innerHTML=cells.join('');
+  }
+
+  if(opts.animate && grid){
+    grid.classList.remove('m3-view-enter');
+    void grid.offsetWidth;
+    grid.classList.add('m3-view-enter');
   }
 
   grid.querySelectorAll('[data-calendar-date]').forEach(btn=>{
@@ -10515,7 +10592,7 @@ document.querySelectorAll('[data-cal-view]').forEach(btn=>{
         : weekStartSundayIso(`${ym}-01`);
     }
     setCalendarJumpPickerOpen(false);
-    renderDashboardCalendar();
+    renderDashboardCalendar({animate:true});
   });
 });
 $('calendarTodayBtn')?.addEventListener('click',()=>{
