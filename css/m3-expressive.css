@@ -1305,6 +1305,43 @@ html[data-theme="dark"] .global-month-nav {
   font-size: 13px !important;
 }
 
+/* Native Android Calendar Sync Settings Box */
+.native-cal-box {
+  background: var(--m3-surface-low);
+  border-radius: var(--m3-r-tile);
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+html[data-theme="dark"] .native-cal-box {
+  background: var(--m3-surface-container);
+}
+.native-cal-disconnect-box {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-radius: var(--m3-r-tile);
+  padding: 12px 14px;
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.native-cal-disconnect-box p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m3-on-error-container) !important;
+}
+.native-cal-disconnect-actions {
+  display: grid;
+  gap: 8px;
+}
+.native-cal-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
 /* Top Smart Banners (Update / iOS / Clipboard Dispatcher) */
 #updateBanner,
 #iosInstallBanner,
