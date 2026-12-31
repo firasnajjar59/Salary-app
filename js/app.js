@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=134;
-const APP_VERSION_LABEL='2.7.0';
+const APP_VERSION=136;
+const APP_VERSION_LABEL='2.7.2';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -443,16 +443,22 @@ function openAddShiftForDate(date){
 const MATERIAL_ICONS={
   home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8 12 3.8l8.5 7v9.4H14.8v-5.7H9.2v5.7H3.5z"/></svg>',
   today:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 9.5h16"/><circle cx="12" cy="14.2" r="2.3"/></svg>',
+  compare:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>',
   shifts:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h5"/></svg>',
   summary:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-8"/><path d="M3.5 19.5h17"/></svg>',
   add:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   trip:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16.5h14M7 16.5l1-7.2c.15-1.1 1.1-1.9 2.2-1.9h3.6c1.1 0 2.05.8 2.2 1.9l1 7.2"/><circle cx="8" cy="18.5" r="1.4"/><circle cx="16" cy="18.5" r="1.4"/><path d="M8.2 12h7.6"/></svg>',
   report:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h4"/></svg>',
-  approval:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.2 2.4 2.4 5.2-5.4"/></svg>'
+  approval:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.2 2.4 2.4 5.2-5.4"/></svg>',
+  calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7m2 0-.8 12.2a2 2 0 0 1-2 1.8H9.8a2 2 0 0 1-2-1.8L7 7"/></svg>',
+  pdf:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5"/></svg>',
+  chevronDown:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
 };
 function materialIcon(name,cls='modern-icon'){return `<span class="${cls}">${MATERIAL_ICONS[name]||''}</span>`}
 function upgradeModernIcons(){
-  const navMap={mainDashboard:'home',todayDashboard:'today',shifts:'shifts',summary:'summary'};
+  const navMap={mainDashboard:'home',todayDashboard:'today',companyComparePage:'compare',shifts:'shifts',summary:'summary'};
   document.querySelectorAll('.tab[data-tab]').forEach(btn=>{
     const name=navMap[btn.dataset.tab];
     const el=btn.querySelector('.tab-icon');
@@ -464,6 +470,135 @@ function upgradeModernIcons(){
 document.addEventListener('DOMContentLoaded',upgradeModernIcons);
 
 const APP_THEME_KEY='salaryApp.theme.v1';
+const APP_ANIM_KEY='salaryApp.animSpeed.v1';
+function getAppAnimSpeed(){
+  try{
+    const v=String(localStorage.getItem(APP_ANIM_KEY)||'fast').trim();
+    return ['off','fast','normal','slow'].includes(v)?v:'fast';
+  }catch(_){ return 'fast'; }
+}
+function applyAppAnimSpeed(){
+  const speed=getAppAnimSpeed();
+  document.documentElement.dataset.animSpeed=speed;
+  document.querySelectorAll('[data-anim-speed]').forEach(b=>b.classList.toggle('selected',b.dataset.animSpeed===speed));
+}
+function setAppAnimSpeed(speed){
+  const clean=['off','fast','normal','slow'].includes(speed)?speed:'fast';
+  try{ localStorage.setItem(APP_ANIM_KEY,clean); }catch(_){}
+  applyAppAnimSpeed();
+  if(typeof hapticFeedback==='function') hapticFeedback('tick');
+}
+window.setAppAnimSpeed=setAppAnimSpeed;
+
+function getAppAnimDurationMs(kind='panel'){
+  const speed=getAppAnimSpeed();
+  if(speed==='off') return 0;
+  const table={
+    fast:   { panel: 180, modalOut: 155 },
+    normal: { panel: 250, modalOut: 210 },
+    slow:   { panel: 360, modalOut: 290 }
+  };
+  return (table[speed] || table.fast)[kind] || 180;
+}
+
+/* Universal smooth open/close height animation for EVERY <details> accordion (iOS Safari + Android) */
+(function initUniversalAccordionMotion(){
+  if(typeof document==='undefined' || document.__m3AccordionBound) return;
+  document.__m3AccordionBound=true;
+  document.addEventListener('click', (e)=>{
+    const summary=e.target?.closest?.('summary');
+    if(!summary) return;
+    const details=summary.parentElement;
+    if(!details || details.tagName!=='DETAILS') return;
+    // Do not intercept nested interactive buttons/inputs inside a summary
+    if(e.target.closest('button, a, input, select, textarea')) return;
+    const dur=getAppAnimDurationMs('panel');
+    if(dur<=0 || typeof details.animate!=='function') return;
+
+    e.preventDefault();
+    if(details._m3Anim){
+      try{ details._m3Anim.cancel(); }catch(_){}
+      details._m3Anim=null;
+    }
+
+    const cs=getComputedStyle(details);
+    const padBorderV=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)+(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+    const isClosing=details.open && !details.dataset.m3Closing;
+
+    if(isClosing){
+      const startH=details.offsetHeight;
+      const endH=Math.max(summary.offsetHeight+padBorderV, summary.getBoundingClientRect().height+padBorderV);
+      details.dataset.m3Closing='1';
+      details.style.overflow='hidden';
+      const anim=details.animate(
+        [{ height: `${startH}px` }, { height: `${endH}px` }],
+        { duration: Math.max(110, Math.round(dur*0.85)), easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)' }
+      );
+      details._m3Anim=anim;
+      const finishClose=(applyClosed)=>{
+        if(details._m3Anim!==anim) return;
+        details._m3Anim=null;
+        delete details.dataset.m3Closing;
+        if(applyClosed) details.open=false;
+        details.style.height='';
+        details.style.overflow='';
+      };
+      anim.onfinish=()=>finishClose(true);
+      anim.oncancel=()=>finishClose(false);
+    }else{
+      delete details.dataset.m3Closing;
+      const startH=details.offsetHeight;
+      details.style.overflow='hidden';
+      details.open=true;
+      const endH=details.offsetHeight;
+      if(endH<=startH+1){
+        details.style.overflow='';
+        return;
+      }
+      const anim=details.animate(
+        [{ height: `${startH}px` }, { height: `${endH}px` }],
+        { duration: dur, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' }
+      );
+      details._m3Anim=anim;
+      const finishOpen=()=>{
+        if(details._m3Anim!==anim) return;
+        details._m3Anim=null;
+        details.style.height='';
+        details.style.overflow='';
+      };
+      anim.onfinish=finishOpen;
+      anim.oncancel=finishOpen;
+    }
+  });
+})();
+
+/* Universal smooth slide-down + fade-out exit animation for ALL modals & bottom sheets */
+(function initUniversalModalExitMotion(){
+  if(typeof document==='undefined' || document.__m3ModalExitBound) return;
+  document.__m3ModalExitBound=true;
+  document.addEventListener('click', (e)=>{
+    const trigger=e.target?.closest?.('.modal-close, .modal-backdrop');
+    if(!trigger || trigger._m3BypassClose) return;
+    const modal=trigger.closest('.modal');
+    if(!modal || modal.classList.contains('hidden')) return;
+    const dur=getAppAnimDurationMs('modalOut');
+    if(dur<=0) return;
+    if(modal.classList.contains('m3-closing')){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    modal.classList.add('m3-closing');
+    setTimeout(()=>{
+      modal.classList.remove('m3-closing');
+      if(modal.classList.contains('hidden')) return;
+      trigger._m3BypassClose=true;
+      try{ trigger.click(); }finally{ trigger._m3BypassClose=false; }
+    }, dur);
+  }, true);
+})();
 function getAppThemePrefs(){try{return Object.assign({mode:'light',color:'blue'},JSON.parse(localStorage.getItem(APP_THEME_KEY)||'{}'))}catch(_){return {mode:'light',color:'blue'}}}
 function resolvedAppTheme(m){return m==='system'&&window.matchMedia? (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m}
 function applyAppTheme(){
@@ -475,6 +610,7 @@ function applyAppTheme(){
   if(metaTheme) metaTheme.setAttribute('content',theme==='dark'?'#0F141E':'#F4F7FC');
   document.querySelectorAll('[data-theme-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.themeMode===p.mode));
   document.querySelectorAll('[data-app-color]').forEach(b=>b.classList.toggle('selected',b.dataset.appColor===p.color));
+  applyAppAnimSpeed();
 }
 function setAppThemeMode(mode){const p=getAppThemePrefs();p.mode=mode;localStorage.setItem(APP_THEME_KEY,JSON.stringify(p));applyAppTheme()}
 function setAppAccentColor(color){const p=getAppThemePrefs();p.color=color;localStorage.setItem(APP_THEME_KEY,JSON.stringify(p));applyAppTheme()}
@@ -4393,8 +4529,208 @@ function toggleShiftSortOrder(){
   renderShifts();
 }
 
+const SHIFTS_VIEW_KEY='salaryApp.shiftsViewMode.v1';
+const expandedShiftCardIds=new Set();
+const expandedShiftTableRowIds=new Set();
+function getShiftsViewMode(){
+  try{
+    return localStorage.getItem(SHIFTS_VIEW_KEY)==='table' ? 'table' : 'cards';
+  }catch(_){ return 'cards'; }
+}
+function syncShiftsViewToggleUi(){
+  const mode=getShiftsViewMode();
+  document.querySelectorAll('[data-shifts-view]').forEach(btn=>{
+    const active=btn.dataset.shiftsView===mode;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-selected',active?'true':'false');
+  });
+}
+function setShiftsViewMode(mode){
+  const clean=mode==='table'?'table':'cards';
+  if(clean===getShiftsViewMode()){
+    syncShiftsViewToggleUi();
+    return;
+  }
+  try{ localStorage.setItem(SHIFTS_VIEW_KEY,clean); }catch(_){}
+  syncShiftsViewToggleUi();
+  renderShifts();
+  const list=$('shiftList');
+  if(list){
+    list.classList.remove('m3-view-enter');
+    void list.offsetWidth;
+    list.classList.add('m3-view-enter');
+  }
+  if(typeof hapticFeedback==='function') hapticFeedback('tick');
+}
+window.setShiftsViewMode=setShiftsViewMode;
+
+function toggleShiftTableRow(id){
+  if(!id) return;
+  const opening=!expandedShiftTableRowIds.has(id);
+  if(opening) expandedShiftTableRowIds.add(id);
+  else expandedShiftTableRowIds.delete(id);
+  const row=document.querySelector(`.shift-table-item[data-shift-id="${CSS.escape(String(id))}"]`);
+  if(row){
+    row.classList.toggle('is-expanded',opening);
+    row.classList.toggle('is-collapsed',!opening);
+    const main=row.querySelector('.shift-table-row');
+    if(main) main.setAttribute('aria-expanded',opening?'true':'false');
+    const drawer=row.querySelector('.shift-table-drawer');
+    if(drawer) drawer.setAttribute('aria-hidden',opening?'false':'true');
+  }
+  if(typeof hapticFeedback==='function') hapticFeedback('tick');
+}
+window.toggleShiftTableRow=toggleShiftTableRow;
+
+function toggleAllFilteredTableShifts(checked){
+  const list=getFilteredShifts();
+  list.forEach(sh=>{
+    if(!sh || !sh.id) return;
+    if(checked) selectedShiftIds.add(sh.id);
+    else selectedShiftIds.delete(sh.id);
+  });
+  document.querySelectorAll('#shiftList .shift-select').forEach(cb=>{
+    cb.checked=!!checked;
+  });
+  updateBulkDeleteBar();
+  if(typeof hapticFeedback==='function') hapticFeedback('tick');
+}
+window.toggleAllFilteredTableShifts=toggleAllFilteredTableShifts;
+
+function renderShiftsTable(filtered, isSalaryMode){
+  const allSelected=filtered.length>0 && filtered.every(sh=>selectedShiftIds.has(sh.id));
+  let totalGrossMin=0, totalPay=0;
+
+  const rowsHtml=filtered.map(sh=>{
+    const c=calcShift(sh);
+    totalGrossMin+=Number(c.grossMinutes||0);
+    totalPay+=Number(c.pay||0);
+
+    const isLeave=!!c.isLeave;
+    const route=isLeave?{start:'',end:''}:shiftRouteEndpoints(sh);
+    const label=isLeave
+      ? leaveTypeLabel(c.type)
+      : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]));
+    const selected=selectedShiftIds.has(sh.id);
+    const isExpanded=expandedShiftTableRowIds.has(sh.id);
+    const reports=normalizedReports(sh);
+    const approvals=normalizedApprovals(sh);
+    const complianceWarnings=validateShiftCompliance(sh);
+    const hasDd=!isLeave && (sh.ddType && sh.ddNumber!=='');
+    const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
+    const lineKey=shiftLine(sh);
+    const lineName=lineLabel(lineKey);
+    const shortWeekday=String(dayNameHe(sh.date)||'').replace(/^יום\s+/,'');
+
+    const dots=[];
+    const hasRedTag=complianceWarnings.length>0 || (!isSalaryMode && reports.length>0) || c.type==='sick';
+    const hasGreenTag=(!isSalaryMode && approvals.length>0) || c.type==='vacation';
+    const hasLoopExtra=Boolean(sh.extraLoopType && sh.extraLoopType!=='none');
+    const hasNightLineExtra=Boolean(sh.nightLineType && sh.nightLineType!=='none');
+    const hasAmberTag=isLeave
+      ? Number(c.bonus||0)>0
+      : Boolean(hasLoopExtra || hasNightLineExtra || c.splitBonusMinutes>0 || c.nightMin>0 || c.type==='saturday');
+    const hasBlueNote=Boolean(String(sh.notes||'').trim());
+    if(hasRedTag) dots.push('<span class="st-dot dot-red" title="חריגה / דוח / מחלה"></span>');
+    if(hasGreenTag) dots.push('<span class="st-dot dot-green" title="אישור / חופש"></span>');
+    if(hasAmberTag) dots.push('<span class="st-dot dot-amber" title="תוספות / לילה / שבת / פיצול"></span>');
+    if(hasBlueNote) dots.push('<span class="st-dot dot-blue" title="יש הערה למשמרת"></span>');
+
+    let pillHtml='';
+    if(isLeave){
+      const leaveCls=c.type==='sick'?'st-pill-sick':'st-pill-vacation';
+      const shortLeave=c.type==='sick'?'מחלה':'חופש';
+      pillHtml=`<span class="st-pill ${leaveCls}">${shortLeave} ${c.leavePayPct}%</span>`;
+    }else if(sh.dayType==='split'){
+      const splitLabel=ddCode ? `${escapeHtml(ddCode)} פיצול` : 'פיצול';
+      pillHtml=`<span class="st-pill st-pill-split"><span class="st-line-dot line-${escapeHtml(lineKey)}"></span><span>${splitLabel}</span></span>`;
+    }else{
+      const codeText=ddCode || label;
+      pillHtml=`<span class="st-pill"><span class="st-line-dot line-${escapeHtml(lineKey)}"></span><span>${escapeHtml(codeText)}</span></span>`;
+    }
+
+    const timeHtml=isLeave
+      ? `<span class="st-time st-time-muted" dir="ltr">08:00–09:00</span>${c.grossMinutes?`<span class="st-dur">${fmtMin(c.grossMinutes)} שע׳</span>`:`<span class="st-dur">ללא תשלום</span>`}`
+      : `<span class="st-time" dir="ltr">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}</span><span class="st-dur">${fmtMin(c.grossMinutes)} שע׳</span>`;
+
+    const routeSummary=isLeave
+      ? `${escapeHtml(label)} · תשלום ${c.leavePayPct}%`
+      : ((route.start || route.end)
+        ? `${route.start?`מתחיל: ${escapeHtml(route.start)}`:''}${route.start&&route.end?' · ':''}${route.end?`מסיים: ${escapeHtml(route.end)}`:''}`
+        : (sh.dayType==='split'
+          ? `פיצול: ${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` / ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
+          : `${escapeHtml(label)} · ${fmtMin(c.grossMinutes)} שעות לתשלום`));
+
+    const extraBadges=[];
+    if(!isLeave && c.type==='saturday') extraBadges.push('<span class="pill">שבת 225%</span>');
+    if(!isLeave && c.nightMin) extraBadges.push(`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`);
+    if(hasLoopExtra) extraBadges.push(`<span class="pill">${sh.extraLoopType==='half'?'חצי סיבוב':'סיבוב'}</span>`);
+    if(hasNightLineExtra) extraBadges.push(`<span class="pill">${sh.nightLineType==='to2'?'קווי לילה עד 02:00':(sh.nightLineType==='to3'?'קווי לילה עד 03:00':'קווי לילה מעל 03:00')}</span>`);
+    complianceWarnings.forEach(w=>extraBadges.push(`<span class="pill pill-warning">${escapeHtml(w.badge)}</span>`));
+    if(!isSalaryMode && reports.length) extraBadges.push(`<span class="pill pill-report">${reports.length===1?'דוח נהג':`${reports.length} דוחות`}</span>`);
+    if(!isSalaryMode && approvals.length) extraBadges.push(`<span class="pill pill-approval">${approvals.length===1?'אישור / שינוי':`${approvals.length} אישורים`}</span>`);
+
+    return `<div class="shift-table-item${isExpanded?' is-expanded':' is-collapsed'}" data-shift-id="${escapeHtml(sh.id)}">
+      <div class="shift-table-row" role="button" tabindex="0" aria-expanded="${isExpanded?'true':'false'}" onclick="toggleShiftTableRow('${sh.id}')">
+        <input
+          type="checkbox"
+          class="shift-select st-check"
+          aria-label="בחר משמרת ${escapeHtml(formatDateHe(sh.date))}"
+          ${selected?'checked':''}
+          onclick="event.stopPropagation()"
+          onchange="toggleShiftSelection('${sh.id}',this.checked)"
+        >
+        <div class="st-col-date">
+          <strong>${sh.date.slice(8,10)}/${sh.date.slice(5,7)}</strong>
+          <span>${escapeHtml(shortWeekday)}</span>
+        </div>
+        <div class="st-col-dd">${pillHtml}</div>
+        <div class="st-col-time">${timeHtml}</div>
+        <div class="st-col-pay">
+          <strong>${currency(c.pay)}</strong>
+          ${dots.length?`<div class="st-dots" aria-hidden="true">${dots.join('')}</div>`:''}
+        </div>
+      </div>
+
+      <div class="shift-table-drawer" aria-hidden="${isExpanded?'false':'true'}">
+        <div class="shift-table-drawer-inner">
+          <div class="st-drawer-box">
+            <div class="st-drawer-head">
+              <span class="st-drawer-route">${routeSummary}</span>
+              ${!isLeave && lineName?`<span class="st-drawer-line">קו ${escapeHtml(lineName)}</span>`:''}
+            </div>
+            ${extraBadges.length?`<div class="st-drawer-pills">${extraBadges.join('')}</div>`:''}
+            ${sh.notes?`<div class="st-drawer-note">${escapeHtml(sh.notes)}</div>`:''}
+            <div class="st-drawer-actions">
+              <button type="button" class="st-act-btn st-act-primary m3-btn-icon" onclick="event.stopPropagation();openShiftDetails('${sh.id}')"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-7 7"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></svg><span>פרטים</span></button>
+              <button type="button" class="st-act-btn st-act-neutral m3-btn-icon" onclick="event.stopPropagation();editShift('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>ערוך</span></button>
+              <button type="button" class="st-act-btn st-act-danger m3-btn-icon" onclick="event.stopPropagation();deleteShift('${sh.id}')">${materialIcon('trash','m3-ic-wrap')}<span>מחק</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<section class="shift-table-card" aria-label="טבלת משמרות">
+    <div class="shift-table-head">
+      <input type="checkbox" id="shiftTableSelectAll" class="st-check" aria-label="בחר הכול" ${allSelected?'checked':''} onchange="toggleAllFilteredTableShifts(this.checked)">
+      <span>תאריך</span>
+      <span>סידור / קו</span>
+      <span>שעות</span>
+      <span class="st-head-pay">שכר</span>
+    </div>
+    <div class="shift-table-body">${rowsHtml}</div>
+    <footer class="shift-table-footer">
+      <span>סה״כ מוצגות: ${filtered.length} ${filtered.length===1?'משמרת':'משמרות'} · ${fmtMin(totalGrossMin)} שע׳</span>
+      <strong>${currency(totalPay)}</strong>
+    </footer>
+  </section>`;
+}
+
 function renderShifts(){
   updateShiftSortUi();
+  syncShiftsViewToggleUi();
   renderShiftReportTypeFilter();
   renderShiftSpecialExtrasFilter();
   renderShiftLocationFilter();
@@ -4434,6 +4770,13 @@ function renderShifts(){
     return;
   }
 
+  const isSalaryMode=getAppMode()==='salary';
+  if(getShiftsViewMode()==='table'){
+    $('shiftList').innerHTML=renderShiftsTable(filtered,isSalaryMode);
+    updateBulkDeleteBar();
+    return;
+  }
+
   $('shiftList').innerHTML=filtered.map(sh=>{
     const c=calcShift(sh);
     const isLeave=!!c.isLeave;
@@ -4442,6 +4785,7 @@ function renderShifts(){
       ? leaveTypeLabel(c.type)
       : (sh.dayType==='split'?'פיצול':({regular:'רגיל',friday:'שישי',saturday:'שבת',holiday:'חג'}[c.type]));
     const selected=selectedShiftIds.has(sh.id);
+    const isExpanded=expandedShiftCardIds.has(sh.id);
     const reports=normalizedReports(sh);
     const approvals=normalizedApprovals(sh);
     const complianceWarnings=validateShiftCompliance(sh);
@@ -4455,7 +4799,40 @@ function renderShifts(){
     const lineName=lineLabel(shiftLine(sh));
     const nextRest=isLeave?null:nextDayRestInfo(sh);
     const regHours=Number(getSettings().regularDailyHours||8.4);
-    return `<article class="shift shift-card" data-shift-id="${escapeHtml(sh.id)}">
+
+    // Colored status dots shown when collapsed (reflecting hidden tags/badges/notes)
+    const statusDots=[];
+    const hasRedTag=complianceWarnings.length>0 || (!isSalaryMode && reports.length>0) || c.type==='sick';
+    const hasGreenTag=(!isSalaryMode && approvals.length>0) || c.type==='vacation';
+    const hasLoopExtra=Boolean(sh.extraLoopType && sh.extraLoopType!=='none');
+    const hasNightLineExtra=Boolean(sh.nightLineType && sh.nightLineType!=='none');
+    const hasAmberTag=isLeave
+      ? Number(c.bonus||0)>0
+      : Boolean(hasLoopExtra || hasNightLineExtra || c.splitBonusMinutes>0 || c.nightMin>0 || c.type==='saturday');
+    const hasBlueNote=Boolean(String(sh.notes||'').trim());
+    if(hasRedTag){
+      const redTip=[
+        complianceWarnings.length?'חריגת זמנים':'',
+        (!isSalaryMode && reports.length)?reportBadgeText:'',
+        c.type==='sick'?'יום מחלה':''
+      ].filter(Boolean).join(' · ');
+      statusDots.push(`<span class="shift-status-dot dot-red" title="${escapeHtml(redTip)}"></span>`);
+    }
+    if(hasGreenTag){
+      const greenTip=[
+        (!isSalaryMode && approvals.length)?approvalBadgeText:'',
+        c.type==='vacation'?'יום חופש':''
+      ].filter(Boolean).join(' · ');
+      statusDots.push(`<span class="shift-status-dot dot-green" title="${escapeHtml(greenTip)}"></span>`);
+    }
+    if(hasAmberTag){
+      statusDots.push(`<span class="shift-status-dot dot-amber" title="תוספות / לילה / שבת / פיצול"></span>`);
+    }
+    if(hasBlueNote){
+      statusDots.push(`<span class="shift-status-dot dot-blue" title="יש הערה למשמרת"></span>`);
+    }
+
+    return `<article class="shift shift-card${isExpanded?' is-expanded':' is-collapsed'}" data-shift-id="${escapeHtml(sh.id)}">
       <div class="shift-card-top">
         <input
           type="checkbox"
@@ -4469,6 +4846,12 @@ function renderShifts(){
           ${isLeave
             ? `<span class="shift-leave-badge ${c.type}">${escapeHtml(label)} · ${c.leavePayPct}%</span>`
             : `${hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
+        </div>
+        <div class="shift-card-top-end">
+          ${statusDots.length?`<span class="shift-card-status-dots" aria-hidden="true">${statusDots.join('')}</span>`:''}
+          <button type="button" class="shift-card-expand-btn" aria-expanded="${isExpanded?'true':'false'}" aria-label="הרחב או כווץ משמרת" onclick="event.stopPropagation();toggleShiftCardExpand('${sh.id}')">
+            ${MATERIAL_ICONS.chevronDown}
+          </button>
         </div>
       </div>
 
@@ -4505,42 +4888,64 @@ function renderShifts(){
             </div>
           </div>`}
 
-      ${!isLeave && sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`:''}
+      <div class="shift-card-collapsible" aria-hidden="${isExpanded?'false':'true'}">
+        <div class="shift-card-collapsible-inner">
+          ${!isLeave && sh.dayType==='split'?`<div class="shift-split-meta">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`:''}
 
-      <div class="shift-card-pills">
-        ${isLeave
-          ? `<span class="pill pill-${c.type}">${escapeHtml(label)} ${c.leavePayPct}%</span>
-             ${c.grossMinutes?`<span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>`:`<span class="pill">0% · ללא תשלום</span>`}
-             ${c.bonus>0?`<span class="pill">תוספת ${currency(c.bonus)}</span>`:''}`
-          : `<span class="pill">${label}</span>
-             ${c.type==='saturday'?`<span class="pill">225%</span>`:''}
-             <span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>
-             ${c.isSplit?`<span class="pill">עבודה בפועל ${fmtMin(c.workedMinutes)}</span>`:''}
-             ${c.splitBonusMinutes?`<span class="pill">+1:00 פיצול</span>`:''}
-             ${c.nightMin?`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`:''}
-             ${sh.extraLoopType==='half'?`<span class="pill">חצי סיבוב</span>`:''}
-             ${sh.extraLoopType==='full'?`<span class="pill">סיבוב</span>`:''}
-             ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
-             ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
-             ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}`}
-        ${complianceWarnings.map(w=>`<span class="pill pill-warning" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
-        ${reports.length?`<span class="pill pill-report" data-feature="docs">${escapeHtml(reportBadgeText)}</span>`:''}
-        ${approvals.length?`<span class="pill pill-approval" data-feature="docs">${escapeHtml(approvalBadgeText)}</span>`:''}
-      </div>
+          <div class="shift-card-pills">
+            ${isLeave
+              ? `<span class="pill pill-${c.type}">${escapeHtml(label)} ${c.leavePayPct}%</span>
+                 ${c.grossMinutes?`<span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>`:`<span class="pill">0% · ללא תשלום</span>`}
+                 ${c.bonus>0?`<span class="pill">תוספת ${currency(c.bonus)}</span>`:''}`
+              : `<span class="pill">${label}</span>
+                 ${c.type==='saturday'?`<span class="pill">225%</span>`:''}
+                 <span class="pill">${fmtMin(c.grossMinutes)} שעות לתשלום</span>
+                 ${c.isSplit?`<span class="pill">עבודה בפועל ${fmtMin(c.workedMinutes)}</span>`:''}
+                 ${c.splitBonusMinutes?`<span class="pill">+1:00 פיצול</span>`:''}
+                 ${c.nightMin?`<span class="pill">${fmtMin(c.nightMin)} לילה</span>`:''}
+                 ${sh.extraLoopType==='half'?`<span class="pill">חצי סיבוב</span>`:''}
+                 ${sh.extraLoopType==='full'?`<span class="pill">סיבוב</span>`:''}
+                 ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
+                 ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
+                 ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}`}
+            ${complianceWarnings.map(w=>`<span class="pill pill-warning" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
+            ${reports.length?`<span class="pill pill-report" data-feature="docs">${escapeHtml(reportBadgeText)}</span>`:''}
+            ${approvals.length?`<span class="pill pill-approval" data-feature="docs">${escapeHtml(approvalBadgeText)}</span>`:''}
+          </div>
 
-      ${sh.notes?`<div class="muted" style="font-size:12.5px;margin-top:6px">${escapeHtml(sh.notes)}</div>`:''}
+          ${sh.notes?`<div class="muted" style="font-size:12.5px;margin-top:6px">${escapeHtml(sh.notes)}</div>`:''}
 
-      <div class="shift-card-pay muted">${isLeave?'תשלום ליום: ':'שכר למשמרת: '}<strong>${currency(c.pay)}</strong></div>
+          <div class="shift-card-pay muted">${isLeave?'תשלום ליום: ':'שכר למשמרת: '}<strong>${currency(c.pay)}</strong></div>
 
-      <div class="shift-card-actions">
-        <button type="button" class="secondary" onclick="editShift('${sh.id}')">ערוך</button>
-        <button type="button" class="danger" onclick="deleteShift('${sh.id}')">מחק</button>
+          <div class="shift-card-actions">
+            <button type="button" class="secondary m3-btn-icon" onclick="editShift('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>ערוך</span></button>
+            <button type="button" class="danger m3-btn-icon" onclick="deleteShift('${sh.id}')">${materialIcon('trash','m3-ic-wrap')}<span>מחק</span></button>
+          </div>
+        </div>
       </div>
     </article>`;
   }).join('');
 
   updateBulkDeleteBar();
 }
+
+function toggleShiftCardExpand(id){
+  if(!id) return;
+  const opening=!expandedShiftCardIds.has(id);
+  if(opening) expandedShiftCardIds.add(id);
+  else expandedShiftCardIds.delete(id);
+  const card=document.querySelector(`.shift-card[data-shift-id="${CSS.escape(String(id))}"]`);
+  if(card){
+    card.classList.toggle('is-expanded',opening);
+    card.classList.toggle('is-collapsed',!opening);
+    const btn=card.querySelector('.shift-card-expand-btn');
+    if(btn) btn.setAttribute('aria-expanded',opening?'true':'false');
+    const col=card.querySelector('.shift-card-collapsible');
+    if(col) col.setAttribute('aria-hidden',opening?'false':'true');
+  }
+  if(typeof hapticFeedback==='function') hapticFeedback('tick');
+}
+window.toggleShiftCardExpand=toggleShiftCardExpand;
 
 window.toggleShiftSelection=toggleShiftSelection;
 window.deleteSelectedShifts=deleteSelectedShifts;
@@ -4897,7 +5302,7 @@ function liveShiftQuickBarHtml(sh, isLeave=false){
   if(!sh) return '';
   if(isLeave){
     return `<div class="live-quick-bar live-quick-bar-slim">
-      <button type="button" class="secondary live-quick-edit-btn" style="width:100%" onclick="editShift('${sh.id}')">✏️ עריכת משמרת</button>
+      <button type="button" class="secondary live-quick-edit-btn m3-btn-icon" style="width:100%" onclick="editShift('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>עריכת משמרת</span></button>
     </div>`;
   }
   const loop=sh.extraLoopType||(sh.extraLoop?'full':'none');
@@ -4906,7 +5311,7 @@ function liveShiftQuickBarHtml(sh, isLeave=false){
   return `<div class="live-quick-bar">
     <div class="live-quick-bar-head">
       <span class="live-quick-bar-title">תוספות ועריכה מהירה</span>
-      <button type="button" class="secondary live-quick-edit-btn" onclick="editShift('${sh.id}')">✏️ עריכת משמרת</button>
+      <button type="button" class="secondary live-quick-edit-btn m3-btn-icon" onclick="editShift('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>עריכת משמרת</span></button>
     </div>
     <div class="live-quick-bar-row">
       <span class="live-quick-row-label">תוספת סיבוב</span>
@@ -5072,11 +5477,11 @@ function openShiftDetails(id,{historyMode='push'}={}){
   $('shiftDetailsPageTitle').textContent=formatDateHe(sh.date);
   if($('shiftDetailsTopActions')){
     const icsDirty=(sh.icsExportedSeq!==undefined && Number(sh.icsSeq||0)>Number(sh.icsExportedSeq||0));
-    const icsLabel=icsDirty ? '📅 עדכן יומן' : '📅 יומן';
+    const icsLabel=icsDirty ? 'עדכן יומן' : 'יומן';
     $('shiftDetailsTopActions').innerHTML=`
-      <button type="button" class="shift-top-btn${icsDirty?' ics-dirty':''}" onclick="exportSingleShiftToIcs('${sh.id}')" title="ייצוא או עדכון משמרת זו בלבד ביומן (.ics)">${icsLabel}</button>
-      <button type="button" class="shift-top-btn" onclick="editShiftFromDetails('${sh.id}')">עריכה</button>
-      <button type="button" class="shift-top-btn" onclick="exportShiftPdf('${sh.id}')">PDF</button>
+      <button type="button" class="shift-top-btn m3-btn-icon${icsDirty?' ics-dirty':''}" onclick="exportSingleShiftToIcs('${sh.id}')" title="ייצוא או עדכון משמרת זו בלבד ביומן (.ics)">${materialIcon('calendar','m3-ic-wrap')}<span>${icsLabel}</span></button>
+      <button type="button" class="shift-top-btn m3-btn-icon" onclick="editShiftFromDetails('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>עריכה</span></button>
+      <button type="button" class="shift-top-btn m3-btn-icon" onclick="exportShiftPdf('${sh.id}')">${materialIcon('pdf','m3-ic-wrap')}<span>PDF</span></button>
     `;
   }
 
@@ -9050,7 +9455,7 @@ window.renderAll=renderAll;
 function resetAppSettingsOnly(){
   if(!confirm('לאפס את הגדרות האפליקציה (מראה וצבע, גדלי טקסט, מסך ראשי, רטט, התראות ולוחות שנה) לברירת המחדל?\n\nהמשמרות ותעריפי השכר שלך יישמרו ללא שינוי.')) return;
   [
-    APP_THEME_KEY, APP_FONT_KEY, CALENDAR_PREFS_KEY,
+    APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY, CALENDAR_PREFS_KEY,
     APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY
   ].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
 
@@ -9111,7 +9516,7 @@ function resetAllAppData(){
   if(!confirm('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
   [
     KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
-    PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_FONT_KEY,
+    PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY,
     APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
     KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION,
     BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY,
@@ -10440,14 +10845,25 @@ window.closePdfReportPreview=closePdfReportPreview;
     box.classList.toggle('hidden',!open);
     btn.classList.toggle('open',open);
     btn.setAttribute('aria-expanded',open?'true':'false');
+    if(isSearch){
+      document.body.classList.toggle('shift-search-pinned',open);
+    }
   }
+
+  $('closeShiftSearchPinnedBtn')?.addEventListener('click',()=>{
+    setPanelState('search',false);
+    $('shiftDdSearch')?.blur();
+    if(typeof hapticFeedback==='function') hapticFeedback('tick');
+  });
 
   searchBtn.addEventListener('click',()=>{
     const opening=searchBox.classList.contains('hidden');
     setPanelState('search',opening);
     if(opening){
       setPanelState('filter',false);
-      setTimeout(()=>$('shiftDdSearch')?.focus(),40);
+      const inp=$('shiftDdSearch');
+      // Search bar docks fixed right below header at top of screen, so focus opens keyboard with zero clipping!
+      try{ inp?.focus({ preventScroll: true }); }catch(_){ inp?.focus?.(); }
     }
     if(typeof hapticFeedback==='function') hapticFeedback('tick');
   });
@@ -10718,16 +11134,37 @@ function showAppTab(tabId,{remember=true,historyMode='push',shiftId=null,dayDate
     }catch(e){}
   }
 
+  const prevActiveTab=currentActiveTab;
   currentActiveTab=tabId;
   currentRouteKey=nextRouteKey;
 
+  const isSalaryOnly=getAppMode()==='salary';
   document.querySelectorAll('.tab').forEach(btn=>{
-    const isActive=btn.dataset.tab===tabId || (tabId==='companyComparePage' && btn.dataset.tab==='summary');
+    const isActive=btn.dataset.tab===tabId || (!isSalaryOnly && tabId==='companyComparePage' && btn.dataset.tab==='summary');
     btn.classList.toggle('active',isActive);
   });
-  APP_TABS.forEach(id=>$(id)?.classList.add('hidden'));
-  $(tabId)?.classList.remove('hidden');
+  APP_TABS.forEach(id=>{
+    const sec=$(id);
+    if(sec){
+      sec.classList.add('hidden');
+      sec.classList.remove('m3-view-enter');
+    }
+  });
+  const nextSec=$(tabId);
+  if(nextSec){
+    nextSec.classList.remove('hidden');
+    if(prevActiveTab && prevActiveTab!==tabId){
+      void nextSec.offsetWidth;
+      nextSec.classList.add('m3-view-enter');
+    }
+  }
   document.body.classList.toggle('on-compare-page', tabId==='companyComparePage');
+  if(tabId!=='shifts' && document.body.classList.contains('shift-search-pinned')){
+    document.body.classList.remove('shift-search-pinned');
+    $('shiftSearchCollapse')?.classList.add('hidden');
+    $('toggleShiftSearchBtn')?.classList.remove('open');
+    $('toggleShiftSearchBtn')?.setAttribute('aria-expanded','false');
+  }
 
   updateGlobalMonthBarUi(tabId);
   if(tabId==='todayDashboard' || tabId==='mainDashboard') renderTodayDashboard();

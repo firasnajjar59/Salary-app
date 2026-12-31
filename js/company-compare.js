@@ -2000,7 +2000,14 @@
   }
 
   function refreshComparisonIfLoaded(){
-    if(!currentReport) return;
+    if(!currentReport){
+      const saved = loadReportFromSession();
+      if(saved && Array.isArray(saved.rows) && saved.rows.length){
+        applyLoadedReport(saved, { autoSyncMonth: false });
+        return;
+      }
+      return;
+    }
     const appShifts = typeof window.getAllShifts === 'function'
       ? window.getAllShifts()
       : (typeof shifts !== 'undefined' ? shifts : []);
@@ -2013,14 +2020,7 @@
     if(typeof window.showAppTab === 'function'){
       window.showAppTab('companyComparePage');
     }
-    if(currentReport){
-      refreshComparisonIfLoaded();
-    }else{
-      const saved = loadReportFromSession();
-      if(saved && Array.isArray(saved.rows) && saved.rows.length){
-        applyLoadedReport(saved, { autoSyncMonth: false });
-      }
-    }
+    refreshComparisonIfLoaded();
   }
 
   function initCompanyCompareUi(){
