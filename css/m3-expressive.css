@@ -2871,6 +2871,243 @@ html[data-theme="dark"] #homeWidgetCalendar .cal-week-row.today .cal-week-arrow 
   color: var(--m3-primary) !important;
 }
 
+/* ---------------- 20. Stitch Sick & Vacation Leave Balance Widget ---------------- */
+#leaveBalanceSummaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+}
+#leaveBalanceSummaryBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.leave-bal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.leave-bal-head h2 {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+}
+.leave-bal-edit-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  padding: 6px 12px !important;
+  min-height: 32px !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  flex: 0 0 auto;
+}
+.leave-bal-edit-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+html[data-theme="dark"] .leave-bal-edit-btn {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+
+#leaveBalanceSummaryCard .leave-bal-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin-top: 0 !important;
+  align-items: stretch;
+}
+#leaveBalanceSummaryCard .leave-bal-tile {
+  height: 100%;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px !important;
+}
+#leaveBalanceSummaryCard .leave-bal-tile.sick,
+html[data-theme="dark"] #leaveBalanceSummaryCard .leave-bal-tile.sick {
+  background: var(--m3-error-container) !important;
+  color: var(--m3-on-error-container) !important;
+}
+#leaveBalanceSummaryCard .leave-bal-tile.vacation,
+html[data-theme="dark"] #leaveBalanceSummaryCard .leave-bal-tile.vacation {
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+}
+.leave-bal-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.leave-bal-ic {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+}
+#leaveBalanceSummaryCard .leave-bal-tile.sick .leave-bal-ic {
+  color: var(--m3-error);
+}
+#leaveBalanceSummaryCard .leave-bal-tile.vacation .leave-bal-ic {
+  color: var(--m3-success);
+}
+#leaveBalanceSummaryCard .leave-bal-tile-lbl {
+  font-family: var(--m3-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: inherit !important;
+}
+.leave-bal-tile-num {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+#leaveBalanceSummaryCard .leave-bal-tile-val {
+  font-family: var(--m3-font-display) !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.3px;
+  color: inherit !important;
+}
+.leave-bal-tile-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.88;
+}
+#leaveBalanceSummaryCard .leave-bal-tile-sub {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  color: inherit !important;
+  opacity: 0.9;
+}
+
+/* Current Month Accrual Summary Tile */
+.leave-bal-accrual {
+  border-radius: var(--m3-r-tile);
+  background: var(--m3-surface-low);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-theme="dark"] .leave-bal-accrual {
+  background: var(--m3-surface-container);
+}
+.leave-bal-accrual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.leave-bal-accrual-month {
+  font-family: var(--m3-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+.leave-bal-pct-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--m3-r-pill);
+  background: var(--app-soft);
+  color: var(--app-accent-text);
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+html[data-theme="dark"] .leave-bal-pct-pill {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--m3-surface-low));
+  color: var(--m3-primary);
+}
+.leave-bal-bar-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.leave-bal-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--m3-r-pill);
+  background: var(--m3-surface-high);
+  overflow: hidden;
+}
+html[data-theme="dark"] .leave-bal-bar-track {
+  background: var(--m3-surface-low);
+}
+.leave-bal-bar-fill {
+  height: 100%;
+  border-radius: var(--m3-r-pill);
+  background: var(--app-accent);
+  transition: width var(--m3-dur-view) var(--m3-curve-emph);
+}
+.leave-bal-hours-sub {
+  font-size: 12px;
+  color: var(--m3-on-surface-variant);
+}
+.leave-bal-accrual-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.leave-bal-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--m3-r-pill);
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 600;
+}
+.leave-bal-chip.is-sick {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+.leave-bal-chip.is-vacation {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+/* Opening Balance Footnote */
+.leave-bal-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--m3-on-surface-variant);
+}
+.leave-bal-info-ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 2px;
+}
+.leave-bal-footnote p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: inherit;
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;

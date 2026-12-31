@@ -799,23 +799,55 @@ function renderLeaveBalanceUi(){
 
   const summaryBody=$('leaveBalanceSummaryBody');
   if(summaryBody){
+    const barPct=Math.max(0,Math.min(100,pctDisplay));
+    const SICK_SVG='<svg class="leave-bal-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+    const VAC_SVG='<svg class="leave-bal-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z"/><path d="M12 12v8a2 2 0 0 1-4 0"/></svg>';
+    const INFO_SVG='<svg class="leave-bal-info-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>';
     summaryBody.innerHTML=`
       <div class="leave-bal-grid">
         <div class="leave-bal-tile sick">
-          <span class="leave-bal-tile-lbl">יתרת ימי מחלה</span>
-          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentSick)} ימים</strong>
-          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.sickOpening)} · צבירה +${fmtDaysNum(b.sickAccrued)} · נוצלו −${b.sickUsed}</span>
+          <div class="leave-bal-tile-top">
+            ${SICK_SVG}
+            <span class="leave-bal-tile-lbl">יתרת ימי מחלה</span>
+          </div>
+          <div class="leave-bal-tile-num">
+            <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentSick)}</strong>
+            <span class="leave-bal-tile-unit">ימים</span>
+          </div>
+          <p class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.sickOpening)} · צבירה +${fmtDaysNum(b.sickAccrued)} · נוצלו −${b.sickUsed}</p>
         </div>
         <div class="leave-bal-tile vacation">
-          <span class="leave-bal-tile-lbl">יתרת ימי חופשה</span>
-          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentVac)} ימים</strong>
-          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.vacOpening)} · צבירה +${fmtDaysNum(b.vacAccrued)} · נוצלו −${b.vacUsed}</span>
+          <div class="leave-bal-tile-top">
+            ${VAC_SVG}
+            <span class="leave-bal-tile-lbl">יתרת ימי חופשה</span>
+          </div>
+          <div class="leave-bal-tile-num">
+            <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentVac)}</strong>
+            <span class="leave-bal-tile-unit">ימים</span>
+          </div>
+          <p class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.vacOpening)} · צבירה +${fmtDaysNum(b.vacAccrued)} · נוצלו −${b.vacUsed}</p>
         </div>
       </div>
-      <div class="leave-bal-meta">
-        <div><strong>יתרת פתיחה:</strong> ${escapeHtml(asOfText)} (רק ימים ומשמרות שאחרי תאריך זה נכללים בחישוב).</div>
-        <div><strong>חודש ${escapeHtml(monthLabelHe(b.activeYm))}:</strong> ${regHDisplay} / ${cfg.fullTimeHours} שע׳ רגילות (${pctDisplay}% משרה) ← +${fmtDaysNum(b.currentMonthInfo.mSick)} מחלה · +${fmtDaysNum(b.currentMonthInfo.mVac)} חופשה.</div>
-      </div>`;
+      <div class="leave-bal-accrual">
+        <div class="leave-bal-accrual-head">
+          <span class="leave-bal-accrual-month">חודש ${escapeHtml(monthLabelHe(b.activeYm))}</span>
+          <span class="leave-bal-pct-pill">${pctDisplay}% משרה</span>
+        </div>
+        <div class="leave-bal-bar-block">
+          <div class="leave-bal-bar-track" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100">
+            <div class="leave-bal-bar-fill" style="width:${barPct}%"></div>
+          </div>
+          <span class="leave-bal-hours-sub">${regHDisplay} / ${cfg.fullTimeHours} שע׳ רגילות</span>
+        </div>
+        <div class="leave-bal-accrual-chips">
+          <span class="leave-bal-chip is-sick">+${fmtDaysNum(b.currentMonthInfo.mSick)} מחלה</span>
+          <span class="leave-bal-chip is-vacation">+${fmtDaysNum(b.currentMonthInfo.mVac)} חופשה</span>
+        </div>
+      </div>
+      <footer class="leave-bal-footnote">
+        ${INFO_SVG}
+        <p>יתרת פתיחה: ${escapeHtml(asOfText)} · רק משמרות וימים שאחרי תאריך זה נכללים בחישוב</p>
+      </footer>`;
   }
 
   // Sync Settings inputs & preview
