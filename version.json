@@ -1,7 +1,7 @@
 {
-  "version": 133,
-  "displayVersion": "2.6.3",
-  "released": "2026-12-30",
+  "version": 134,
+  "displayVersion": "2.7.0",
+  "released": "2026-12-31",
   "otaFiles": [
     "version.json",
     "index.html",
@@ -9,6 +9,7 @@
     "manifest.json",
     "privacy.html",
     "css/app.css",
+    "css/m3-expressive.css",
     "js/app.js",
     "js/native-bridge.js",
     "js/roster-import.js",
