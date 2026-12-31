@@ -540,18 +540,31 @@
 
   <section id="summary" class="hidden">
     <input id="monthFilter" type="month" class="hidden" aria-hidden="true">
-    <div class="card">
-      <div class="shift-head" style="margin-bottom:12px">
-        <h2 style="margin:0">סיכום חודשי</h2>
-        <span id="summaryMonthBadge" class="filter-count"></span>
+    <div class="card" id="summaryMonthCard">
+      <div class="sum-head">
+        <h2>סיכום חודשי</h2>
+        <span id="summaryMonthBadge" class="sum-month-pill"></span>
       </div>
-      <div class="summary">
-        <div class="stat"><strong id="sumHours">0:00</strong><span>סה"כ שעות</span></div>
-        <div class="stat"><strong id="sumShifts">0</strong><span>משמרות</span></div>
-        <div class="stat"><strong id="sumNight">0:00</strong><span>שעות לילה</span></div>
-        <div class="stat"><strong id="sumWeekend">0:00</strong><span>שישי/שבת/חג</span></div>
-        <div class="stat"><strong id="gross" class="money">₪0</strong><span>ברוטו מחושב</span></div>
-        <div class="stat"><strong id="net" class="money">₪0</strong><span>נטו משוער</span></div>
+      <div class="sum-hero" id="sumHero">
+        <div class="sum-hero-main">
+          <span class="sum-hero-label">נטו משוער</span>
+          <strong class="sum-hero-val money" dir="ltr" data-sum-mirror="net">₪0</strong>
+          <span class="sum-hero-sub">ברוטו מחושב <b dir="ltr" data-sum-mirror="gross">₪0</b></span>
+        </div>
+        <div class="sum-ring" id="sumRing" aria-label="יחס נטו לברוטו">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="sum-ring-bg" cx="32" cy="32" r="26"/><circle class="sum-ring-fg" id="sumRingFg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
+          <span id="sumRingPct" dir="ltr">0%</span>
+        </div>
+      </div>
+      <div class="sum-grid">
+        <div class="sum-tile"><span class="sum-ic sum-ic-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><strong id="sumHours" dir="ltr">0:00</strong><span class="sum-lbl">סה"כ שעות</span></div>
+        <div class="sum-tile"><span class="sum-ic sum-ic-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3M8.5 14.5h.01M15.5 14.5h.01"/></svg></span><strong id="sumShifts" dir="ltr">0</strong><span class="sum-lbl">משמרות</span></div>
+        <div class="sum-tile"><span class="sum-ic sum-ic-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/></svg></span><strong id="sumNight" dir="ltr">0:00</strong><span class="sum-lbl">שעות לילה</span></div>
+        <div class="sum-tile"><span class="sum-ic sum-ic-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span><strong id="sumWeekend" dir="ltr">0:00</strong><span class="sum-lbl">שישי/שבת/חג</span></div>
+      </div>
+      <div class="sum-money-row">
+        <div class="sum-money sum-money-gross"><span>ברוטו מחושב</span><strong id="gross" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarGross" style="width:0"></b></i></div>
+        <div class="sum-money sum-money-net"><span>נטו משוער</span><strong id="net" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarNet" style="width:0"></b></i></div>
       </div>
       <details class="summary-rich-accordion" id="monthlyRichSummaryCard">
         <summary>
@@ -563,7 +576,7 @@
         </summary>
         <div class="summary-rich-body" id="monthlyRichSummaryBody"></div>
       </details>
-      <p class="note">הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</p>
+      <p class="note sum-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><span>הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</span></p>
     </div>
     <div class="card payroll-card">
       <div class="shift-head" style="margin-bottom:12px">

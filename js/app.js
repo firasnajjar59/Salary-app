@@ -6215,6 +6215,15 @@ function renderSummary(){
 
   const netDetails=estimateNetDetails(totals.pay);
   $('net').textContent=currency(netDetails.net);
+  document.querySelectorAll('[data-sum-mirror="gross"]').forEach(e=>e.textContent=currency(totals.pay));
+  document.querySelectorAll('[data-sum-mirror="net"]').forEach(e=>e.textContent=currency(netDetails.net));
+  {
+    const ratio=totals.pay>0?Math.max(0,Math.min(1,netDetails.net/totals.pay)):0;
+    const rf=$('sumRingFg'); if(rf) rf.style.strokeDashoffset=String(163.36*(1-ratio));
+    if($('sumRingPct')) $('sumRingPct').textContent=Math.round(ratio*100)+'%';
+    if($('sumBarGross')) $('sumBarGross').style.width=totals.pay>0?'100%':'0';
+    if($('sumBarNet')) $('sumBarNet').style.width=Math.round(ratio*100)+'%';
+  }
 
   const richBody=$('monthlyRichSummaryBody');
   if(richBody){

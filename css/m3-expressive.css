@@ -3398,6 +3398,54 @@ html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-lab
   color: var(--m3-primary) !important;
 }
 
+/* ==========================================================
+   22. Stitch Monthly Summary widget (#summaryMonthCard)
+   ========================================================== */
+@keyframes m3SumIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#summaryMonthCard{--sm-hero1:#DBE1FF;--sm-hero2:#E3EBFA;--sm-hero-on:#00174B;--sm-hero-sub:#182D63;--sm-tile:#EEF3FB;--sm-ic-blue-bg:#DBE1FF;--sm-ic-blue:#00174B;--sm-ic-sec-bg:#E3EBFA;--sm-ic-sec:#182D63;--sm-ic-amber-bg:#FEF3C7;--sm-ic-amber:#2F1500;--sm-ring-bg:#fff;--sm-ring:#2563EB;--sm-gross-bg:#DBE1FF;--sm-gross-on:#00174B;--sm-net-bg:#DCFCE7;--sm-net-on:#002109;--sm-bar-track:#fff;--sm-gross-bar:#2563EB;--sm-net-bar:#006E2D;--sm-muted:#434655;--sm-text:#191B23}
+html[data-theme="dark"] #summaryMonthCard{--sm-hero1:#2563EB;--sm-hero2:#171E2B;--sm-hero-on:#EEEFFF;--sm-hero-sub:#C3C6D7;--sm-tile:#212B3D;--sm-ic-blue-bg:#2563EB;--sm-ic-blue:#EEEFFF;--sm-ic-sec-bg:#33467E;--sm-ic-sec:#DBE1FF;--sm-ic-amber-bg:#6E3900;--sm-ic-amber:#FFDCC3;--sm-ring-bg:#283347;--sm-ring:#B4C5FF;--sm-gross-bg:#2563EB;--sm-gross-on:#EEEFFF;--sm-net-bg:#005320;--sm-net-on:#7FFC97;--sm-bar-track:#0F141E;--sm-gross-bar:#B4C5FF;--sm-net-bar:#62DF7D;--sm-muted:#C3C6D7;--sm-text:#E1E2ED}
+#summaryMonthCard .sum-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#summaryMonthCard .sum-head h2{margin:0;font-size:18px;font-weight:700;color:var(--sm-text)}
+#summaryMonthCard .sum-month-pill{display:inline-flex;align-items:center;border-radius:999px;background:var(--sm-ic-blue-bg);color:var(--sm-ic-blue);padding:4px 12px;font-size:12px;font-weight:600;line-height:16px}
+#summaryMonthCard .sum-month-pill:empty{display:none}
+#summaryMonthCard .sum-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px;padding:16px;margin-bottom:8px;background:linear-gradient(to bottom left,var(--sm-hero1),var(--sm-hero2));animation:m3SumIn var(--m3-dur-view,320ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#summaryMonthCard .sum-hero-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+#summaryMonthCard .sum-hero-label{font-size:12px;font-weight:600;color:var(--sm-hero-on)}
+#summaryMonthCard .sum-hero-val{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.5px;color:var(--sm-hero-on);font-variant-numeric:tabular-nums;text-align:right}
+#summaryMonthCard .sum-hero-sub{font-size:12px;color:var(--sm-hero-sub)}
+#summaryMonthCard .sum-hero-sub b{font-weight:600;font-variant-numeric:tabular-nums}
+#summaryMonthCard .sum-ring{position:relative;width:64px;height:64px;flex:none;display:flex;align-items:center;justify-content:center}
+#summaryMonthCard .sum-ring svg{width:64px;height:64px;transform:rotate(-90deg)}
+#summaryMonthCard .sum-ring circle{fill:none;stroke-width:6}
+#summaryMonthCard .sum-ring-bg{stroke:var(--sm-ring-bg)}
+#summaryMonthCard .sum-ring-fg{stroke:var(--sm-ring);stroke-linecap:round;transition:stroke-dashoffset var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1))}
+#summaryMonthCard .sum-ring span{position:absolute;font-size:12px;font-weight:700;color:var(--sm-hero-on);font-variant-numeric:tabular-nums}
+#summaryMonthCard .sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+#summaryMonthCard .sum-tile{background:var(--sm-tile);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;animation:m3SumIn var(--m3-dur-view,320ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#summaryMonthCard .sum-tile:nth-child(1){animation-delay:60ms}#summaryMonthCard .sum-tile:nth-child(2){animation-delay:90ms}#summaryMonthCard .sum-tile:nth-child(3){animation-delay:120ms}#summaryMonthCard .sum-tile:nth-child(4){animation-delay:150ms}
+#summaryMonthCard .sum-tile strong{display:block;font-size:22px;line-height:28px;font-weight:700;color:var(--sm-text);font-variant-numeric:tabular-nums;text-align:right}
+#summaryMonthCard .sum-tile .sum-lbl{font-size:12px;color:var(--sm-muted)}
+#summaryMonthCard .sum-ic{width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+#summaryMonthCard .sum-ic svg,#summaryMonthCard .sum-foot svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#summaryMonthCard .sum-ic-blue{background:var(--sm-ic-blue-bg);color:var(--sm-ic-blue)}
+#summaryMonthCard .sum-ic-sec{background:var(--sm-ic-sec-bg);color:var(--sm-ic-sec)}
+#summaryMonthCard .sum-ic-amber{background:var(--sm-ic-amber-bg);color:var(--sm-ic-amber)}
+#summaryMonthCard .sum-money-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#summaryMonthCard .sum-money{border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+#summaryMonthCard .sum-money>span{font-size:12px;font-weight:500}
+#summaryMonthCard .sum-money strong{font-size:16px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+#summaryMonthCard .sum-money-gross{background:var(--sm-gross-bg);color:var(--sm-gross-on)}
+#summaryMonthCard .sum-money-net{background:var(--sm-net-bg);color:var(--sm-net-on)}
+#summaryMonthCard .sum-money strong{color:inherit}
+#summaryMonthCard .sum-bar{display:block;height:6px;border-radius:999px;background:var(--sm-bar-track);overflow:hidden}
+#summaryMonthCard .sum-bar b{display:block;height:100%;border-radius:999px;transition:width var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1))}
+#summaryMonthCard .sum-money-gross .sum-bar b{background:var(--sm-gross-bar)}
+#summaryMonthCard .sum-money-net .sum-bar b{background:var(--sm-net-bar)}
+#summaryMonthCard .summary-rich-accordion{border-radius:16px!important;background:var(--sm-tile)!important;border:0!important;margin-top:0!important;overflow:hidden}
+#summaryMonthCard .sum-foot{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;font-size:12px;line-height:16px;color:var(--sm-muted)}
+#summaryMonthCard .sum-foot svg{margin-top:1px}
+@media (prefers-reduced-motion:reduce){#summaryMonthCard .sum-hero,#summaryMonthCard .sum-tile{animation:none}}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;
