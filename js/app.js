@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=133;
-const APP_VERSION_LABEL='2.6.3';
+const APP_VERSION=134;
+const APP_VERSION_LABEL='2.7.0';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -472,7 +472,7 @@ function applyAppTheme(){
   document.documentElement.dataset.theme=theme;
   document.documentElement.dataset.appColor=p.color;
   const metaTheme=document.querySelector('meta[name="theme-color"]');
-  if(metaTheme) metaTheme.setAttribute('content',theme==='dark'?'#202024':'#f7f8ff');
+  if(metaTheme) metaTheme.setAttribute('content',theme==='dark'?'#0F141E':'#F4F7FC');
   document.querySelectorAll('[data-theme-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.themeMode===p.mode));
   document.querySelectorAll('[data-app-color]').forEach(b=>b.classList.toggle('selected',b.dataset.appColor===p.color));
 }
@@ -9825,9 +9825,9 @@ function renderTodayDashboard(){
           <div class="today-chip"><span>${isLeave?'סוג יום':'DD / משמרת'}</span><strong>${escapeHtml(dd)}</strong></div>
           <div class="today-chip"><span>${isLeave?'אחוז תשלום':'שעות'}</span><strong>${isLeave
             ? `${c.leavePayPct}%`
-            : (sh.dayType==='split'
+            : `<span dir="ltr" style="unicode-bidi:isolate">${sh.dayType==='split'
               ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` / ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
-              : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`)}</strong></div>
+              : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`}</span>`}</strong></div>
           <div class="today-chip"><span>${isLeave?'שעות לתשלום':(c.isSplit?'עבודה / לתשלום':'משך')}</span><strong>${c.isSplit?`${fmtMin(c.workedMinutes)} / ${fmtMin(c.grossMinutes)}`:fmtMin(c.grossMinutes)}</strong></div>
           <div class="today-chip"><span>${isLeave?'תשלום ליום':'שכר צפוי'}</span><strong>${currency(c.pay)}</strong></div>
         </div>

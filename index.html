@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f8ff"/>
+  <meta name="theme-color" content="#F4F7FC"/>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="מחברת">
@@ -11,20 +11,30 @@
   <title>מחברת — שעות, שכר ותיעוד</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;600;700;800&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=128">
+  <link rel="stylesheet" href="./css/app.css?v=134">
+  <link rel="stylesheet" href="./css/m3-expressive.css?v=134">
 </head>
 <body>
 <header>
-  <div class="header-copy">
-    <h1>מחברת — שעות, שכר ותיעוד</h1>
-    <p>שעות, שכר ותיעוד משמרות — נשמר מקומית במכשיר</p>
+  <div class="header-brand">
+    <div class="header-brand-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14"/><path d="M9 4V2m6 2V2M8 2l8 0"/><circle cx="8.5" cy="14" r="1"/><circle cx="15.5" cy="14" r="1"/><path d="M8 17l-2 4m10-4l2 4"/></svg>
+    </div>
+    <div class="header-copy">
+      <h1>מחברת</h1>
+      <p>שעות, שכר ותיעוד</p>
+    </div>
   </div>
   <div class="header-actions">
-    <button id="openSettingsGear" class="header-settings-btn" type="button" aria-label="הגדרות" title="הגדרות" onclick="showAppTab('settings')">⚙</button>
     <button id="previewDdHeaderBtn" class="header-dd-preview-btn" type="button" aria-label="הצגת DD" title="הצגת DD">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+      <span class="header-dd-label">הצג DD</span>
     </button>
+    <button id="openSettingsGear" class="header-settings-btn" type="button" aria-label="הגדרות" title="הגדרות" onclick="showAppTab('settings')">⚙</button>
   </div>
 </header>
 <div id="globalMonthBar" class="global-month-bar hidden" aria-label="בחירת חודש לכל האפליקציה">
@@ -2341,7 +2351,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=128"></script>
+<script src="./js/app.js?v=134"></script>
 <script src="./js/native-bridge.js?v=128"></script>
 <script src="./js/roster-import.js?v=128"></script>
 <script src="./js/company-compare.js?v=128"></script>

@@ -1,0 +1,1320 @@
+/* ==========================================================================
+   Mahberet (מחברת) — Material 3 Expressive RTL Redesign (Google Stitch DNA)
+   Pure presentation layer loaded after css/app.css.
+   Zero JS / DOM ID / business-logic changes. Preserves 100% of functionality,
+   custom accent colors, font-size scales, Light/Dark modes, and Salary/Full modes.
+   ========================================================================== */
+
+:root {
+  /* Expressive Material 3 Light Tokens (from Stitch design_system.md) */
+  --m3-primary: #2563EB;
+  --m3-on-primary: #FFFFFF;
+  --m3-primary-container: #DBE1FF;
+  --m3-on-primary-container: #00174B;
+  --m3-secondary: #495C95;
+  --m3-secondary-container: #E3EBFA;
+  --m3-on-secondary-container: #182D63;
+  --m3-success: #006E2D;
+  --m3-live-green: #16A34A;
+  --m3-success-container: #DCFCE7;
+  --m3-on-success-container: #002109;
+  --m3-warning: #904D00;
+  --m3-labor-amber: #D97706;
+  --m3-warning-container: #FEF3C7;
+  --m3-on-warning-container: #2F1500;
+  --m3-error: #DC2626;
+  --m3-error-container: #FFDAD6;
+  --m3-on-error-container: #93000B;
+
+  --m3-surface: #F4F7FC;
+  --m3-surface-lowest: #FFFFFF;
+  --m3-surface-low: #EEF3FB;
+  --m3-surface-container: #E5ECF8;
+  --m3-surface-high: #DCE5F5;
+  --m3-surface-highest: #D3DDF0;
+  --m3-on-surface: #191B23;
+  --m3-on-surface-variant: #434655;
+  --m3-outline: #737686;
+  --m3-outline-variant: #C3C6D7;
+  --m3-inverse-surface: #2E3039;
+  --m3-inverse-on-surface: #F0F0FB;
+
+  /* Map onto existing app.css variables */
+  --bg: var(--m3-surface);
+  --card: var(--m3-surface-lowest);
+  --surface: var(--m3-surface-low);
+  --surface-2: var(--m3-surface-container);
+  --text: var(--m3-on-surface);
+  --muted: var(--m3-on-surface-variant);
+  --line: rgba(195, 198, 215, 0.55);
+  --ok: var(--m3-success);
+  --danger: var(--m3-error);
+
+  /* Default Expressive Blue Accent */
+  --app-accent: #2563EB;
+  --app-soft: #DBE1FF;
+  --app-softer: #EEF3FB;
+  --app-accent-text: #00174B;
+  --accent: var(--app-accent);
+  --accent-soft: var(--app-soft);
+  --accent-softer: var(--app-softer);
+
+  /* Expressive Radii & Motion */
+  --m3-r-sm: 8px;
+  --m3-r-md: 12px;
+  --m3-r-tile: 16px;
+  --m3-r-card: 24px;
+  --m3-r-hero: 28px;
+  --m3-r-pill: 9999px;
+  --m3-ease-press: 120ms ease-out;
+  --m3-ease-surface: 220ms cubic-bezier(0.2, 0, 0, 1);
+
+  --m3-font-display: 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --m3-font-body: 'Rubik', 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+}
+
+/* Harmonized Material 3 Expressive Custom Accent Palettes */
+html[data-app-color="green"] {
+  --app-accent: #15803D;
+  --app-soft: #DCFCE7;
+  --app-softer: #F0FDF4;
+  --app-accent-text: #052E16;
+}
+html[data-app-color="pink"] {
+  --app-accent: #BE185D;
+  --app-soft: #FCE7F3;
+  --app-softer: #FDF2F8;
+  --app-accent-text: #500724;
+}
+html[data-app-color="purple"] {
+  --app-accent: #6D28D9;
+  --app-soft: #EDE9FE;
+  --app-softer: #F5F3FF;
+  --app-accent-text: #2E1065;
+}
+html[data-app-color="orange"] {
+  --app-accent: #C2410C;
+  --app-soft: #FFEDD5;
+  --app-softer: #FFF7ED;
+  --app-accent-text: #431407;
+}
+
+/* Expressive Material 3 Dark Mode Tokens (from Stitch dark screen) */
+html[data-theme="dark"] {
+  --m3-primary: #B4C5FF;
+  --m3-on-primary: #002A78;
+  --m3-primary-container: #2563EB;
+  --m3-on-primary-container: #EEEFFF;
+  --m3-secondary-container: #25345E;
+  --m3-on-secondary-container: #DBE1FF;
+  --m3-success: #62DF7D;
+  --m3-success-container: #005320;
+  --m3-on-success-container: #7FFC97;
+  --m3-warning: #FFB77D;
+  --m3-warning-container: #5C3000;
+  --m3-on-warning-container: #FFDCC3;
+  --m3-error: #FFB4AB;
+  --m3-error-container: #7F1D1D;
+  --m3-on-error-container: #FFDAD6;
+
+  --m3-surface: #0F141E;
+  --m3-surface-lowest: #0B0F17;
+  --m3-surface-low: #171E2B;
+  --m3-surface-container: #212B3D;
+  --m3-surface-high: #283347;
+  --m3-surface-highest: #313E55;
+  --m3-on-surface: #E1E2ED;
+  --m3-on-surface-variant: #C3C6D7;
+  --m3-outline: #8D90A0;
+  --m3-outline-variant: #434655;
+  --m3-inverse-surface: #E1E2ED;
+  --m3-inverse-on-surface: #191B23;
+
+  --bg: var(--m3-surface);
+  --card: var(--m3-surface-low);
+  --surface: var(--m3-surface-container);
+  --surface-2: var(--m3-surface-high);
+  --text: var(--m3-on-surface);
+  --muted: var(--m3-on-surface-variant);
+  --line: rgba(141, 144, 160, 0.22);
+
+  --app-soft: color-mix(in srgb, var(--app-accent) 26%, #171E2B);
+  --app-softer: color-mix(in srgb, var(--app-accent) 16%, #171E2B);
+  --app-accent-text: #EBF1FF;
+}
+
+/* ---------------- Base Typography & Tabular Numerals ---------------- */
+html, body {
+  font-family: var(--m3-font-body) !important;
+  background: var(--m3-surface) !important;
+  color: var(--m3-on-surface) !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4,
+.today-title,
+.shift-head strong,
+.settings-summary-label,
+.modal-header h2,
+.stat b, .money, .forecast-box b,
+button, .pill, .badge {
+  font-family: var(--m3-font-display) !important;
+}
+
+.money, .stat b, .forecast-box b, .comparison-box b,
+.shift-time, .trip-time, .dd-badge, .filter-count,
+.calendar-day-num, input[type="time"], input[type="date"], input[type="number"],
+.cc-kpi-val, .payroll-val, .summary-kpi-val, .today-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---------------- 1. Stitch Global Top App Bar (<header>) ---------------- */
+header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 30 !important;
+  background: color-mix(in srgb, var(--m3-surface) 92%, transparent) !important;
+  color: var(--m3-on-surface) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  max-width: 780px;
+  margin: 0 auto !important;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.header-brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--m3-r-tile);
+  background: var(--app-soft);
+  color: var(--app-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--app-accent) 14%, transparent);
+}
+html[data-theme="dark"] .header-brand-icon {
+  background: var(--app-accent);
+  color: #FFFFFF;
+}
+.header-brand-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+header .header-copy {
+  min-width: 0;
+  padding: 0 !important;
+}
+header h1 {
+  font-family: var(--m3-font-display) !important;
+  font-size: 18.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.2px;
+  margin: 0 !important;
+  color: var(--m3-on-surface) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+header p {
+  margin: 1px 0 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: var(--m3-on-surface-variant) !important;
+  opacity: 1 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+header .header-actions {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 0 0 auto !important;
+}
+
+#previewDdHeaderBtn.header-dd-preview-btn {
+  width: auto !important;
+  height: 40px !important;
+  padding: 0 13px !important;
+  gap: 6px !important;
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+#previewDdHeaderBtn.header-dd-preview-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+  color: var(--app-accent);
+}
+#previewDdHeaderBtn.header-dd-preview-btn:hover {
+  background: var(--m3-surface-container) !important;
+}
+#previewDdHeaderBtn.header-dd-preview-btn:active {
+  transform: scale(0.95) !important;
+}
+
+#openSettingsGear.header-settings-btn {
+  width: 40px !important;
+  height: 40px !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-size: 20px !important;
+  box-shadow: none !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+#openSettingsGear.header-settings-btn:hover {
+  background: var(--m3-surface-container) !important;
+}
+#openSettingsGear.header-settings-btn:active {
+  transform: scale(0.95) !important;
+}
+html[data-theme="dark"] #previewDdHeaderBtn.header-dd-preview-btn,
+html[data-theme="dark"] #openSettingsGear.header-settings-btn {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+html[data-theme="dark"] #previewDdHeaderBtn.header-dd-preview-btn svg {
+  color: var(--m3-primary);
+}
+
+/* ---------------- 2. Stitch Global Month Switcher Bar ---------------- */
+.global-month-bar {
+  max-width: 780px !important;
+  margin: 0 auto 2px !important;
+  padding: 2px 16px 10px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.global-month-bar.hidden { display: none !important; }
+
+.global-month-inner {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.global-month-pill-group,
+.global-month-inner {
+  /* Pill surface on the bar itself */
+}
+.global-month-inner {
+  background: var(--m3-surface-lowest) !important;
+  border-radius: var(--m3-r-pill) !important;
+  padding: 5px 8px !important;
+  box-shadow: 0 2px 10px rgba(25, 27, 35, 0.05) !important;
+}
+html[data-theme="dark"] .global-month-inner {
+  background: var(--m3-surface-low) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28) !important;
+}
+
+.global-month-nav {
+  width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-size: 20px !important;
+  transition: background var(--m3-ease-press), transform var(--m3-ease-press) !important;
+}
+.global-month-nav:hover {
+  background: var(--m3-surface-low) !important;
+}
+html[data-theme="dark"] .global-month-nav:hover {
+  background: var(--m3-surface-container) !important;
+}
+.global-month-nav:active { transform: scale(0.92) !important; }
+
+.global-month-title {
+  flex: 1 1 auto !important;
+  min-height: 34px !important;
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--m3-on-surface) !important;
+  font-family: var(--m3-font-display) !important;
+  font-weight: 700 !important;
+  font-size: 14.5px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.global-month-today {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--app-soft) !important;
+  color: var(--app-accent-text) !important;
+  padding: 6px 14px !important;
+  min-height: 32px !important;
+  font-weight: 700 !important;
+  font-size: 12.5px !important;
+}
+html[data-theme="dark"] .global-month-today {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+}
+
+.global-month-picker {
+  margin-top: 8px !important;
+  border-radius: var(--m3-r-card) !important;
+  background: var(--m3-surface-lowest) !important;
+  border: 0 !important;
+  padding: 14px !important;
+  box-shadow: 0 12px 32px rgba(25, 27, 35, 0.12) !important;
+}
+html[data-theme="dark"] .global-month-picker {
+  background: var(--m3-surface-low) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48) !important;
+}
+.global-month-picker.hidden { display: none !important; }
+
+/* ---------------- 3. Main Canvas Spacing & Expressive Cards ---------------- */
+main {
+  max-width: 780px !important;
+  margin: 0 auto !important;
+  padding: 8px 16px calc(114px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.card {
+  background: var(--m3-surface-lowest) !important;
+  color: var(--m3-on-surface) !important;
+  border-radius: var(--m3-r-card) !important;
+  border: 0 !important;
+  padding: 18px !important;
+  margin-bottom: 14px !important;
+  box-shadow: 0 2px 10px rgba(25, 27, 35, 0.035) !important;
+  transition: background var(--m3-ease-surface), box-shadow var(--m3-ease-surface);
+}
+html[data-theme="dark"] .card {
+  background: var(--m3-surface-low) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.card h2 {
+  font-size: 17.5px !important;
+  font-weight: 800 !important;
+  color: var(--m3-on-surface) !important;
+  margin: 0 0 12px !important;
+  letter-spacing: -0.15px;
+}
+.card h3 {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+}
+.note {
+  color: var(--m3-on-surface-variant) !important;
+  line-height: 1.5 !important;
+}
+
+/* ---------------- 4. Expressive Pill Buttons & Tonal Inputs ---------------- */
+button.primary,
+.primary {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+  font-family: var(--m3-font-display) !important;
+  font-weight: 700 !important;
+  min-height: 44px;
+  padding: 10px 18px;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--app-accent) 24%, transparent) !important;
+  transition: transform var(--m3-ease-press), opacity var(--m3-ease-press), box-shadow var(--m3-ease-press) !important;
+}
+button.primary:active,
+.primary:active {
+  transform: scale(0.97) !important;
+  opacity: 0.92;
+}
+
+button.secondary,
+.secondary {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+  font-family: var(--m3-font-display) !important;
+  font-weight: 700 !important;
+  min-height: 42px;
+  padding: 9px 16px;
+  box-shadow: none !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+button.secondary:hover,
+.secondary:hover {
+  background: var(--m3-surface-container) !important;
+}
+button.secondary:active,
+.secondary:active {
+  transform: scale(0.97) !important;
+}
+html[data-theme="dark"] button.secondary,
+html[data-theme="dark"] .secondary {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] button.secondary:hover,
+html[data-theme="dark"] .secondary:hover {
+  background: var(--m3-surface-high) !important;
+}
+
+button.danger,
+.danger-btn {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-error-container) !important;
+  color: var(--m3-on-error-container) !important;
+  font-weight: 700 !important;
+}
+
+/* Tonal Filled Material 3 Inputs (no harsh borders) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  border-radius: var(--m3-r-tile) !important;
+  border: 1.5px solid transparent !important;
+  background-color: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+  font-family: var(--m3-font-body) !important;
+  padding: 11px 13px !important;
+  transition: border-color var(--m3-ease-press), background-color var(--m3-ease-press), box-shadow var(--m3-ease-press) !important;
+}
+select {
+  padding-left: 34px !important;
+}
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--app-accent) !important;
+  background-color: var(--m3-surface-lowest) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 16%, transparent) !important;
+}
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+html[data-theme="dark"] select:focus,
+html[data-theme="dark"] textarea:focus {
+  background-color: var(--m3-surface-high) !important;
+  border-color: var(--m3-primary) !important;
+}
+
+/* Preserve .ios-date-shell transparent date input over .ios-date-display */
+.ios-date-shell {
+  border-radius: var(--m3-r-tile) !important;
+  background-color: var(--m3-surface-low) !important;
+  transition: background-color var(--m3-ease-press), box-shadow var(--m3-ease-press);
+}
+html[data-theme="dark"] .ios-date-shell {
+  background-color: var(--m3-surface-container) !important;
+}
+.ios-date-shell:focus-within {
+  background-color: var(--m3-surface-lowest) !important;
+}
+html[data-theme="dark"] .ios-date-shell:focus-within {
+  background-color: var(--m3-surface-high) !important;
+}
+.ios-date-shell input[type="date"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.ios-date-shell input[type="date"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+html[data-theme="dark"] .ios-date-shell input[type="date"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="dark"] .ios-date-shell input[type="date"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.ios-date-display {
+  color: var(--m3-on-surface) !important;
+  font-family: var(--m3-font-body) !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600 !important;
+}
+.ios-date-display.placeholder {
+  color: var(--m3-on-surface-variant) !important;
+}
+
+label {
+  font-family: var(--m3-font-display);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant) !important;
+}
+
+/* ---------------- 5. Stitch 5-Slot Bottom Navigation + Center "+" FAB ---------------- */
+nav.tabs {
+  max-width: 780px !important;
+  margin: 0 auto !important;
+  background: color-mix(in srgb, var(--m3-surface-lowest) 96%, transparent) !important;
+  border-top: 0 !important;
+  border-radius: var(--m3-r-card) var(--m3-r-card) 0 0 !important;
+  box-shadow: 0 -6px 28px rgba(25, 27, 35, 0.08) !important;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+html[data-theme="dark"] nav.tabs {
+  background: color-mix(in srgb, var(--m3-surface-low) 96%, transparent) !important;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45) !important;
+}
+
+nav.tabs .tab {
+  min-height: 54px !important;
+  border-radius: var(--m3-r-tile) !important;
+  background: transparent !important;
+  color: var(--m3-on-surface-variant) !important;
+  gap: 4px !important;
+  padding: 4px 2px !important;
+  transition: color var(--m3-ease-press), transform var(--m3-ease-press) !important;
+}
+nav.tabs .tab .tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 30px;
+  border-radius: var(--m3-r-pill);
+  font-size: 19px !important;
+  transition: background var(--m3-ease-surface), color var(--m3-ease-press) !important;
+}
+nav.tabs .tab.active {
+  background: transparent !important;
+  color: var(--m3-on-surface) !important;
+  font-weight: 800 !important;
+}
+nav.tabs .tab.active .tab-icon {
+  background: var(--app-soft) !important;
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] nav.tabs .tab.active .tab-icon {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+}
+nav.tabs .tab:active {
+  transform: scale(0.94) !important;
+}
+
+/* Raised Circular Primary "+" FAB in Center Slot */
+nav.tabs .nav-add {
+  overflow: visible !important;
+}
+nav.tabs .nav-add-inner {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+  font-size: 30px !important;
+  font-weight: 500 !important;
+  transform: translateY(-14px) !important;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--app-accent) 40%, transparent) !important;
+  transition: transform var(--m3-ease-press), box-shadow var(--m3-ease-press) !important;
+}
+nav.tabs .nav-add:active .nav-add-inner {
+  transform: translateY(-12px) scale(0.93) !important;
+}
+html[data-theme="dark"] nav.tabs .nav-add-inner {
+  background: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Floating Lightning Live Quick-Action FAB */
+.live-quick-fab {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-inverse-surface) !important;
+  color: var(--m3-labor-amber) !important;
+  border: 0 !important;
+  box-shadow: 0 8px 22px rgba(25, 27, 35, 0.24) !important;
+  transition: transform var(--m3-ease-press) !important;
+}
+.live-quick-fab:active { transform: scale(0.93) !important; }
+.live-quick-menu {
+  border-radius: var(--m3-r-card) !important;
+  background: var(--m3-surface-lowest) !important;
+  border: 0 !important;
+  box-shadow: 0 14px 36px rgba(25, 27, 35, 0.18) !important;
+  padding: 8px !important;
+}
+html[data-theme="dark"] .live-quick-menu {
+  background: var(--m3-surface-container) !important;
+}
+.live-quick-menu button {
+  border-radius: var(--m3-r-pill) !important;
+}
+
+/* ---------------- 6. Home Dashboard (#mainDashboard) ---------------- */
+#homeWidgetMonth.card {
+  border-radius: var(--m3-r-hero) !important;
+  background: linear-gradient(155deg, var(--m3-surface-lowest) 0%, var(--app-softer) 100%) !important;
+  padding: 20px !important;
+}
+html[data-theme="dark"] #homeWidgetMonth.card {
+  background: linear-gradient(155deg, var(--m3-surface-low) 0%, color-mix(in srgb, var(--app-accent) 16%, #171E2B) 100%) !important;
+}
+
+.forecast-grid,
+.comparison-grid,
+.summary {
+  gap: 10px !important;
+}
+
+.forecast-box,
+.comparison-box,
+.stat {
+  border-radius: var(--m3-r-tile) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  padding: 13px 14px !important;
+}
+html[data-theme="dark"] .forecast-box,
+html[data-theme="dark"] .comparison-box,
+html[data-theme="dark"] .stat {
+  background: var(--m3-surface-container) !important;
+}
+
+.forecast-box b,
+.stat b {
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  color: var(--m3-on-surface) !important;
+}
+.stat .money {
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] .stat .money {
+  color: var(--m3-primary) !important;
+}
+
+.filter-count,
+.pill {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--app-soft) !important;
+  color: var(--app-accent-text) !important;
+  font-weight: 700 !important;
+  padding: 4px 11px !important;
+}
+html[data-theme="dark"] .filter-count,
+html[data-theme="dark"] .pill {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+}
+
+/* Goal Progress Bar */
+.goal-bar-track,
+.progress-track {
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-container) !important;
+  overflow: hidden;
+}
+.goal-bar-fill,
+.progress-fill {
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--app-accent) !important;
+}
+
+/* Calendar Expressive Styling */
+.cal-view-toggle,
+.dd-stats-scope,
+.loc-mode-toggle,
+.roster-tabs,
+.dd-preview-source-bar,
+.cc-seg-tabs {
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  border: 0 !important;
+  padding: 4px !important;
+  gap: 4px !important;
+}
+html[data-theme="dark"] .cal-view-toggle,
+html[data-theme="dark"] .dd-stats-scope,
+html[data-theme="dark"] .loc-mode-toggle,
+html[data-theme="dark"] .roster-tabs,
+html[data-theme="dark"] .dd-preview-source-bar,
+html[data-theme="dark"] .cc-seg-tabs {
+  background: var(--m3-surface-container) !important;
+}
+
+.cal-view-btn,
+.dd-stats-scope-btn,
+.loc-mode-btn,
+.roster-tab,
+.dd-preview-src-btn,
+.cc-seg-btn {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-weight: 700 !important;
+  transition: background var(--m3-ease-press), color var(--m3-ease-press) !important;
+}
+.cal-view-btn.active,
+.dd-stats-scope-btn.active,
+.loc-mode-btn.active,
+.roster-tab.active,
+.dd-preview-src-btn.active,
+.cc-seg-btn.active {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--app-accent) 26%, transparent) !important;
+}
+
+.calendar-cell {
+  border-radius: 14px !important;
+  border-color: transparent !important;
+  background: var(--m3-surface-low) !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+html[data-theme="dark"] .calendar-cell {
+  background: var(--m3-surface-container) !important;
+}
+.calendar-cell.today {
+  box-shadow: inset 0 0 0 2px var(--app-accent) !important;
+  background: var(--app-softer) !important;
+}
+html[data-theme="dark"] .calendar-cell.today {
+  box-shadow: inset 0 0 0 2px var(--m3-primary) !important;
+  background: color-mix(in srgb, var(--app-accent) 20%, #171E2B) !important;
+}
+.calendar-cell:active { transform: scale(0.95); }
+
+.chart-card {
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-surface-low) !important;
+  border: 0 !important;
+  padding: 14px !important;
+}
+html[data-theme="dark"] .chart-card {
+  background: var(--m3-surface-container) !important;
+}
+
+/* ---------------- 7. Live Shift (#todayDashboard) ---------------- */
+.today-hero {
+  border-radius: var(--m3-r-hero) !important;
+  border: 0 !important;
+  background: var(--m3-surface-lowest) !important;
+  padding: 20px !important;
+}
+html[data-theme="dark"] .today-hero {
+  background: var(--m3-surface-low) !important;
+}
+
+.today-info-card,
+.live-shift-panel,
+.trip-card,
+.live-quick-bar,
+.break-summary {
+  border-radius: var(--m3-r-tile) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+}
+html[data-theme="dark"] .today-info-card,
+html[data-theme="dark"] .live-shift-panel,
+html[data-theme="dark"] .trip-card,
+html[data-theme="dark"] .live-quick-bar,
+html[data-theme="dark"] .break-summary {
+  background: var(--m3-surface-container) !important;
+}
+
+.active-trip-card {
+  border-radius: var(--m3-r-card) !important;
+  border: 0 !important;
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+  padding: 16px !important;
+}
+html[data-theme="dark"] .active-trip-card {
+  background: color-mix(in srgb, #16A34A 22%, #171E2B) !important;
+  color: var(--m3-on-surface) !important;
+}
+
+.live-quick-chip {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-surface-lowest) !important;
+  color: var(--m3-on-surface) !important;
+  font-weight: 700 !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+html[data-theme="dark"] .live-quick-chip {
+  background: var(--m3-surface-high) !important;
+  color: var(--m3-on-surface) !important;
+}
+.live-quick-chip.active {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+}
+.live-quick-chip:active { transform: scale(0.96); }
+
+.shift-quick-actions button {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+}
+
+/* ---------------- 8. Shifts Screen (#shifts) ---------------- */
+.shift-tools-card {
+  border-radius: var(--m3-r-card) !important;
+  padding: 14px !important;
+}
+.shift-tools-grid button {
+  border-radius: var(--m3-r-pill) !important;
+  min-height: 40px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+
+.shift-sf-toggle-btn,
+.shift-sort-btn,
+.shift-sf-clear-btn {
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] .shift-sf-toggle-btn,
+html[data-theme="dark"] .shift-sort-btn,
+html[data-theme="dark"] .shift-sf-clear-btn {
+  background: var(--m3-surface-container) !important;
+}
+.shift-sf-toggle-btn.is-open,
+.shift-sf-toggle-btn.has-active {
+  background: var(--app-soft) !important;
+  color: var(--app-accent-text) !important;
+}
+html[data-theme="dark"] .shift-sf-toggle-btn.is-open,
+html[data-theme="dark"] .shift-sf-toggle-btn.has-active {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+}
+
+/* Shift Cards inside #shifts */
+.shift-item,
+.shift-card {
+  border-radius: var(--m3-r-card) !important;
+  border: 0 !important;
+  background: var(--m3-surface-lowest) !important;
+  box-shadow: 0 2px 10px rgba(25, 27, 35, 0.04) !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+html[data-theme="dark"] .shift-item,
+html[data-theme="dark"] .shift-card {
+  background: var(--m3-surface-low) !important;
+  box-shadow: none !important;
+}
+.shift-item:active,
+.shift-card:active {
+  transform: scale(0.99);
+}
+
+/* Bulk Selection Floating Bar */
+.bulk-bar,
+.bulk-top-bar {
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-inverse-surface) !important;
+  color: var(--m3-inverse-on-surface) !important;
+  border: 0 !important;
+  box-shadow: 0 10px 28px rgba(25, 27, 35, 0.24) !important;
+}
+
+/* Labor-law warning pill */
+.labor-warn-badge,
+.violation-badge,
+.shift-violation-pill {
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-warning-container) !important;
+  color: var(--m3-on-warning-container) !important;
+  border: 0 !important;
+  font-weight: 700 !important;
+}
+
+/* ---------------- 9. Summary & Payroll (#summary, #payslip) ---------------- */
+#summary > .card:first-child {
+  border-radius: var(--m3-r-hero) !important;
+  padding: 20px !important;
+}
+
+.summary-compare-actions {
+  gap: 8px !important;
+}
+.summary-compare-actions button {
+  border-radius: var(--m3-r-pill) !important;
+}
+
+.payroll-card .detail-row,
+.detail-row,
+.payroll-row {
+  border-radius: var(--m3-r-md) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  padding: 11px 13px !important;
+  margin-bottom: 6px !important;
+}
+html[data-theme="dark"] .payroll-card .detail-row,
+html[data-theme="dark"] .detail-row,
+html[data-theme="dark"] .payroll-row {
+  background: var(--m3-surface-container) !important;
+}
+
+.detail-total {
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+  border: 0 !important;
+  padding: 14px 16px !important;
+  font-weight: 800 !important;
+}
+html[data-theme="dark"] .detail-total {
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+}
+
+/* ---------------- 10. Settings Accordions (#settings) ---------------- */
+.settings-group-label {
+  font-family: var(--m3-font-display) !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.2px;
+  color: var(--app-accent) !important;
+  padding: 8px 6px 4px !important;
+}
+html[data-theme="dark"] .settings-group-label {
+  color: var(--m3-primary) !important;
+}
+
+.settings-accordion.card {
+  border-radius: var(--m3-r-card) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.settings-accordion details,
+.settings-accordion details > summary {
+  background: transparent !important;
+  border: 0 !important;
+}
+.settings-accordion details > summary {
+  padding: 16px 18px !important;
+  font-weight: 700 !important;
+}
+.settings-summary-icon {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: var(--m3-r-md) !important;
+  background: var(--app-soft) !important;
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] .settings-summary-icon {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-primary) !important;
+}
+
+.app-mode-choice {
+  border-radius: var(--m3-r-tile) !important;
+  border: 2px solid transparent !important;
+  background: var(--m3-surface-low) !important;
+  transition: border-color var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+html[data-theme="dark"] .app-mode-choice {
+  background: var(--m3-surface-container) !important;
+}
+.app-mode-choice.active {
+  border-color: var(--app-accent) !important;
+  background: var(--app-softer) !important;
+}
+html[data-theme="dark"] .app-mode-choice.active {
+  border-color: var(--m3-primary) !important;
+  background: color-mix(in srgb, var(--app-accent) 20%, #171E2B) !important;
+}
+
+/* ---------------- 11. Company Compare & Details Subpages ---------------- */
+.shift-page-topbar {
+  border-radius: var(--m3-r-card) !important;
+  background: var(--m3-surface-lowest) !important;
+  border: 0 !important;
+  padding: 12px 14px !important;
+  margin-bottom: 12px !important;
+}
+html[data-theme="dark"] .shift-page-topbar {
+  background: var(--m3-surface-low) !important;
+}
+.shift-page-back {
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  border: 0 !important;
+}
+html[data-theme="dark"] .shift-page-back {
+  background: var(--m3-surface-container) !important;
+}
+.cc-dropzone {
+  border-radius: var(--m3-r-card) !important;
+  border: 2px dashed var(--m3-outline-variant) !important;
+  background: var(--m3-surface-low) !important;
+}
+html[data-theme="dark"] .cc-dropzone {
+  background: var(--m3-surface-container) !important;
+  border-color: var(--m3-outline-variant) !important;
+}
+
+/* ---------------- 12. Stitch Expressive Bottom-Sheet Modals ---------------- */
+.modal-backdrop {
+  background: rgba(15, 20, 30, 0.56) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-sheet {
+  border-radius: var(--m3-r-hero) var(--m3-r-hero) 0 0 !important;
+  background: var(--m3-surface) !important;
+  color: var(--m3-on-surface) !important;
+  border: 0 !important;
+  box-shadow: 0 -12px 44px rgba(15, 20, 30, 0.25) !important;
+  overflow: hidden;
+}
+html[data-theme="dark"] .modal-sheet {
+  background: var(--m3-surface) !important;
+}
+
+.modal-header {
+  position: relative;
+  background: var(--m3-surface) !important;
+  border-bottom: 0 !important;
+  padding: 22px 20px 12px !important;
+}
+html[data-theme="dark"] .modal-header {
+  background: var(--m3-surface) !important;
+  border-bottom: 0 !important;
+}
+
+/* Stitch Material 3 Top Drag Handle Pill on Every Bottom Sheet */
+.modal-header::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 4px;
+  border-radius: var(--m3-r-pill);
+  background: var(--m3-outline-variant);
+  opacity: 0.85;
+}
+
+.modal-header h2 {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  color: var(--m3-on-surface) !important;
+}
+
+.modal-close {
+  width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-size: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: transform var(--m3-ease-press), background var(--m3-ease-press) !important;
+}
+html[data-theme="dark"] .modal-close {
+  background: var(--m3-surface-container) !important;
+}
+.modal-close:active { transform: scale(0.92) !important; }
+
+/* DD Preview Modal — Stitch dd.html Polish */
+.dd-preview-toolbar {
+  border-radius: var(--m3-r-card) !important;
+  background: var(--m3-surface-lowest) !important;
+  padding: 14px !important;
+  border: 0 !important;
+}
+html[data-theme="dark"] .dd-preview-toolbar {
+  background: var(--m3-surface-low) !important;
+}
+.dd-preview-toolbar select {
+  font-size: 13px !important;
+  padding: 10px 10px !important;
+  text-overflow: ellipsis;
+}
+
+/* ---------------- 13. Complete Dark-Mode Surface Harmonization ----------------
+   Overrides legacy v77 warm-grey !important rules in css/app.css so every
+   surface matches the Stitch Deep Navy Material 3 Expressive palette. */
+html[data-theme="dark"] body {
+  background: var(--m3-surface) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] header {
+  background: color-mix(in srgb, var(--m3-surface) 92%, transparent) !important;
+  border-color: transparent !important;
+}
+html[data-theme="dark"] details {
+  background: var(--m3-surface-low) !important;
+  border-color: var(--m3-outline-variant) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] details > summary {
+  background: var(--m3-surface-container) !important;
+  border-color: transparent !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .today-info-card,
+html[data-theme="dark"] .live-shift-panel,
+html[data-theme="dark"] .trip-card,
+html[data-theme="dark"] .today-shift-open {
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+  border-color: var(--m3-outline-variant) !important;
+}
+html[data-theme="dark"] .today-hero {
+  background: var(--m3-surface-low) !important;
+  border-color: transparent !important;
+}
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .live-stat,
+html[data-theme="dark"] .ops-metric,
+html[data-theme="dark"] .timeline-card,
+html[data-theme="dark"] .today-trip-pill,
+html[data-theme="dark"] .today-chip,
+html[data-theme="dark"] .theme-choice {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] .active-trip-card,
+html[data-theme="dark"] .detail-total,
+html[data-theme="dark"] .break-summary {
+  background: color-mix(in srgb, var(--app-accent) 18%, var(--m3-surface-low)) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] .theme-choice.selected {
+  background: color-mix(in srgb, var(--app-accent) 28%, var(--m3-surface-low)) !important;
+  color: #FFFFFF !important;
+  border-color: var(--m3-primary) !important;
+}
+html[data-theme="dark"] .today-date,
+html[data-theme="dark"] .today-status,
+html[data-theme="dark"] .active-trip-meta,
+html[data-theme="dark"] .stat span,
+html[data-theme="dark"] label {
+  color: var(--m3-on-surface-variant) !important;
+}
+html[data-theme="dark"] .summary-rich-accordion,
+html[data-theme="dark"] .summary-rich-accordion > summary {
+  background: var(--m3-surface-container) !important;
+  border-color: var(--m3-outline-variant) !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] .summary-rich-rows {
+  background: var(--m3-surface-low) !important;
+  border-color: var(--m3-outline-variant) !important;
+}
+html[data-theme="dark"] .summary-rich-pill {
+  background: var(--m3-surface-high) !important;
+  border-color: transparent !important;
+  color: var(--m3-on-surface) !important;
+}
+html[data-theme="dark"] .global-month-nav {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+  border-color: transparent !important;
+}
+.today-chip strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Payslip comparison table — crisp & compact on mobile */
+.compare-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--m3-r-tile);
+}
+.compare-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.compare-table th,
+.compare-table td {
+  padding: 9px 6px !important;
+  font-variant-numeric: tabular-nums;
+}
+.compare-table input {
+  min-width: 72px !important;
+  max-width: 96px;
+  padding: 7px 8px !important;
+  font-size: 13px !important;
+}
+
+/* Top Smart Banners (Update / iOS / Clipboard Dispatcher) */
+#updateBanner,
+#iosInstallBanner,
+#dispatcherClipboardBanner {
+  max-width: 748px !important;
+  margin: 8px auto 6px !important;
+  border-radius: var(--m3-r-card) !important;
+}
+
+/* Ensure .hidden ALWAYS wins */
+.hidden {
+  display: none !important;
+}
