@@ -2215,6 +2215,1306 @@ html[data-theme="dark"] .shift-table-footer strong {
   border-radius: var(--m3-r-card) !important;
 }
 
+/* ---------------- 19. Stitch Monthly & Weekly Calendar Widget ---------------- */
+@keyframes m3CalSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes m3CalSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes m3CalTitlePop {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.m3-cal-slide-next {
+  animation: m3CalSlideNext var(--m3-dur-view) var(--m3-curve-emph) both;
+  will-change: transform, opacity;
+}
+.m3-cal-slide-prev {
+  animation: m3CalSlidePrev var(--m3-dur-view) var(--m3-curve-emph) both;
+  will-change: transform, opacity;
+}
+.m3-cal-title-pop {
+  animation: m3CalTitlePop var(--m3-dur-panel) var(--m3-curve-emph) both;
+}
+
+#homeWidgetCalendar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+  overflow-x: clip;
+}
+#homeWidgetCalendar .calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0 !important;
+}
+#homeWidgetCalendar .calendar-nav {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  border: 0 !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .calendar-nav {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+#homeWidgetCalendar .calendar-title-btn {
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+  padding: 6px 14px !important;
+  min-height: 36px !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 15.5px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  gap: 6px !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .calendar-title-btn {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+}
+
+#homeWidgetCalendar .calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 !important;
+}
+#homeWidgetCalendar .cal-view-toggle {
+  flex: 1;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px !important;
+  gap: 4px !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  border: 0 !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-view-toggle {
+  background: var(--m3-surface-container) !important;
+}
+#homeWidgetCalendar .cal-view-btn {
+  min-height: 32px !important;
+  padding: 5px 10px !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface-variant) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#homeWidgetCalendar .cal-view-btn.active {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--app-accent) 28%, transparent) !important;
+}
+#homeWidgetCalendar .cal-today-btn {
+  flex: 0 0 auto;
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--app-soft) !important;
+  color: var(--app-accent-text) !important;
+  padding: 8px 16px !important;
+  min-height: 40px !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-today-btn {
+  background: color-mix(in srgb, var(--app-accent) 24%, var(--m3-surface-container)) !important;
+  color: var(--m3-primary) !important;
+}
+
+#homeWidgetCalendar .cal-jump-picker {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-surface-low) !important;
+  padding: 12px !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-jump-picker {
+  background: var(--m3-surface-container) !important;
+}
+#homeWidgetCalendar .cal-jump-month-btn {
+  border: 0 !important;
+  background: var(--m3-surface-lowest) !important;
+  color: var(--m3-on-surface) !important;
+  border-radius: 12px !important;
+  font-family: var(--m3-font-display) !important;
+  font-weight: 700 !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-jump-month-btn {
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+}
+#homeWidgetCalendar .cal-jump-month-btn.active {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+}
+#homeWidgetCalendar .cal-jump-month-btn.is-current:not(.active) {
+  box-shadow: inset 0 0 0 1.5px var(--app-accent) !important;
+  color: var(--app-accent) !important;
+}
+
+/* Weekday Row */
+#homeWidgetCalendar #calendarWeekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px 0 0 !important;
+  margin: 0 !important;
+  text-align: center;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+#homeWidgetCalendar #calendarWeekdays .cal-dow-weekend {
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarWeekdays .cal-dow-weekend {
+  color: var(--m3-primary) !important;
+}
+
+/* Monthly 7-Column Grid */
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  font-variant-numeric: tabular-nums;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day {
+  position: relative;
+  min-width: 0;
+  min-height: 58px !important;
+  padding: 5px 3px !important;
+  border-radius: 12px !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: var(--m3-surface) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 2px !important;
+  text-align: center !important;
+  overflow: hidden;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day {
+  background: #131A26 !important;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.empty {
+  visibility: visible !important;
+  background: var(--m3-surface) !important;
+  opacity: 0.48;
+  pointer-events: none;
+  cursor: default;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.empty {
+  visibility: visible !important;
+  background: #0F141E !important;
+  opacity: 0.44;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.has-shift {
+  background: var(--m3-surface-low) !important;
+  justify-content: space-between !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.has-shift {
+  background: var(--m3-surface-container) !important;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.has-event:not(.has-shift) {
+  background: var(--m3-surface) !important;
+  justify-content: space-between !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.has-event:not(.has-shift) {
+  background: #131A26 !important;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.is-split,
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.is-split {
+  background: var(--m3-warning-container) !important;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.is-sick-cell,
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.is-sick-cell {
+  background: var(--m3-error-container) !important;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.is-vacation-cell,
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.is-vacation-cell {
+  background: var(--m3-success-container) !important;
+}
+#homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.today {
+  background: var(--app-soft) !important;
+  box-shadow: inset 0 0 0 2px var(--app-accent) !important;
+  outline: none !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid:not(.is-week-view) .calendar-day.today {
+  background: color-mix(in srgb, var(--app-accent) 22%, #171E2B) !important;
+  box-shadow: inset 0 0 0 2px var(--m3-primary) !important;
+}
+
+#homeWidgetCalendar #calendarGrid .calendar-num {
+  width: 20px !important;
+  height: 20px !important;
+  margin: 0 auto !important;
+  border-radius: var(--m3-r-pill) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  color: var(--m3-on-surface-variant) !important;
+  background: transparent;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.has-more .calendar-num {
+  align-self: flex-start !important;
+  margin: 0 2px 0 0 !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.has-shift .calendar-num {
+  color: var(--m3-on-surface) !important;
+  font-weight: 700 !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.is-split .calendar-num {
+  color: var(--m3-on-warning-container) !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.is-sick-cell .calendar-num {
+  color: var(--m3-on-error-container) !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.is-vacation-cell .calendar-num {
+  color: var(--m3-on-success-container) !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.today .calendar-num {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+
+#homeWidgetCalendar #calendarGrid .calendar-dd {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 2px 2px !important;
+  border-radius: 6px !important;
+  background: var(--m3-surface-lowest) !important;
+  color: var(--m3-on-surface) !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  text-align: center !important;
+  letter-spacing: -0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid .calendar-dd {
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.is-split .calendar-dd,
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid .calendar-day.is-split .calendar-dd {
+  color: var(--m3-on-warning-container) !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-day.today .calendar-dd {
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid .calendar-day.today .calendar-dd {
+  background: rgba(11, 15, 23, 0.72) !important;
+  color: var(--m3-primary) !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-dd.is-sick,
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid .calendar-dd.is-sick {
+  background: transparent !important;
+  color: var(--m3-on-error-container) !important;
+  font-size: 10.5px !important;
+  padding: 1px 0 !important;
+}
+#homeWidgetCalendar #calendarGrid .calendar-dd.is-vacation,
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid .calendar-dd.is-vacation {
+  background: transparent !important;
+  color: var(--m3-on-success-container) !important;
+  font-size: 10.5px !important;
+  padding: 1px 0 !important;
+}
+
+#homeWidgetCalendar #calendarGrid .calendar-more {
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  bottom: auto !important;
+  right: auto !important;
+  padding: 1px 3.5px !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 8px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  z-index: 2;
+}
+
+#homeWidgetCalendar #calendarGrid .calendar-event-marks {
+  position: static !important;
+  transform: none !important;
+  right: auto !important;
+  bottom: auto !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 3px !important;
+  min-height: 6px;
+}
+#homeWidgetCalendar .calendar-dot,
+#homeWidgetCalendar .cal-line-dot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  display: inline-block !important;
+  flex: 0 0 auto;
+}
+.cal-line-dot.line-red { background: #DC2626 !important; }
+.cal-line-dot.line-yellow { background: #D97706 !important; }
+.cal-line-dot.line-green { background: #16A34A !important; }
+html[data-theme="dark"] .cal-line-dot.line-red { background: #F87171 !important; }
+html[data-theme="dark"] .cal-line-dot.line-yellow { background: #FBBF24 !important; }
+html[data-theme="dark"] .cal-line-dot.line-green { background: #4ADE80 !important; }
+
+/* Compact Legend & Hint Footer */
+.cal-legend-footer {
+  border-radius: var(--m3-r-tile);
+  background: var(--m3-surface-low);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+html[data-theme="dark"] .cal-legend-footer {
+  background: var(--m3-surface-container);
+}
+.cal-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m3-on-surface);
+}
+.cal-leg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+.cal-leg-dot.is-shift { background: var(--app-accent); }
+.cal-leg-dot.is-sick { background: #DC2626; }
+.cal-leg-dot.is-vacation { background: #16A34A; }
+.cal-leg-dot.is-event { background: #D97706; }
+.cal-legend-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--m3-on-surface-variant);
+}
+
+/* Weekly 7-Day Vertical Agenda List */
+#homeWidgetCalendar #calendarGrid.is-week-view {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+#homeWidgetCalendar #calendarGrid.is-week-view .cal-week-row {
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 4px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--m3-surface-low) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: right;
+}
+html[data-theme="dark"] #homeWidgetCalendar #calendarGrid.is-week-view .cal-week-row {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+#homeWidgetCalendar #calendarGrid.is-week-view .cal-week-row:last-child {
+  border-bottom: 0 !important;
+}
+#homeWidgetCalendar #calendarGrid.is-week-view .cal-week-row:active {
+  transform: scale(0.99);
+}
+
+#homeWidgetCalendar .cal-week-date {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  border-radius: 14px !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface) !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  flex: 0 0 44px;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-date {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+}
+#homeWidgetCalendar .cal-week-row.is-empty .cal-week-date {
+  background: var(--m3-surface) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-row.is-empty .cal-week-date {
+  background: #131A26 !important;
+}
+#homeWidgetCalendar .cal-week-row.is-split .cal-week-date {
+  background: var(--m3-warning-container) !important;
+  color: var(--m3-on-warning-container) !important;
+}
+#homeWidgetCalendar .cal-week-row.is-sick-cell .cal-week-date {
+  background: var(--m3-error-container) !important;
+  color: var(--m3-on-error-container) !important;
+}
+#homeWidgetCalendar .cal-week-row.is-vacation-cell .cal-week-date {
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+}
+#homeWidgetCalendar .cal-week-row.today .cal-week-date {
+  background: var(--app-accent) !important;
+  color: #FFFFFF !important;
+}
+
+#homeWidgetCalendar .cal-week-dow {
+  font-family: var(--m3-font-display) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  opacity: 0.88;
+}
+#homeWidgetCalendar .cal-week-row.is-weekend:not(.today):not(.is-split):not(.is-sick-cell):not(.is-vacation-cell) .cal-week-dow {
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-row.is-weekend:not(.today):not(.is-split):not(.is-sick-cell):not(.is-vacation-cell) .cal-week-dow {
+  color: var(--m3-primary) !important;
+}
+#homeWidgetCalendar .cal-week-daynum {
+  font-family: var(--m3-font-display) !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+}
+
+#homeWidgetCalendar .cal-week-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#homeWidgetCalendar .cal-week-shift-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#homeWidgetCalendar .cal-week-title {
+  font-family: var(--m3-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  line-height: 1.25;
+}
+#homeWidgetCalendar .cal-week-row.today .cal-week-title {
+  color: var(--app-accent);
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-row.today .cal-week-title {
+  color: var(--m3-primary);
+}
+#homeWidgetCalendar .cal-week-row.is-sick-cell .cal-week-title {
+  color: var(--m3-on-error-container);
+}
+#homeWidgetCalendar .cal-week-row.is-vacation-cell .cal-week-title {
+  color: var(--m3-on-success-container);
+}
+#homeWidgetCalendar .cal-week-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--m3-r-pill);
+  font-family: var(--m3-font-display);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#homeWidgetCalendar .cal-week-pill.is-split {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+#homeWidgetCalendar .cal-week-pill.is-today {
+  background: var(--app-soft);
+  color: var(--app-accent-text);
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-pill.is-today {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--m3-surface-container));
+  color: var(--m3-primary);
+}
+#homeWidgetCalendar .cal-week-pill.is-more {
+  background: var(--app-accent);
+  color: #FFFFFF;
+}
+#homeWidgetCalendar .cal-week-hours,
+#homeWidgetCalendar .cal-week-sub {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--m3-on-surface-variant) !important;
+  align-self: flex-start;
+  line-height: 1.3;
+}
+#homeWidgetCalendar .cal-week-empty {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+#homeWidgetCalendar .cal-week-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+#homeWidgetCalendar .cal-week-ev {
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: var(--m3-r-pill);
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-ev {
+  background: var(--m3-surface-container) !important;
+}
+
+#homeWidgetCalendar .cal-week-arrow {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--m3-on-surface-variant) !important;
+  flex: 0 0 auto;
+}
+#homeWidgetCalendar .cal-week-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+#homeWidgetCalendar .cal-week-arrow.is-add {
+  color: var(--m3-outline) !important;
+}
+#homeWidgetCalendar .cal-week-row.today .cal-week-arrow {
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] #homeWidgetCalendar .cal-week-row.today .cal-week-arrow {
+  color: var(--m3-primary) !important;
+}
+
+/* ---------------- 20. Stitch Sick & Vacation Leave Balance Widget ---------------- */
+#leaveBalanceSummaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+}
+#leaveBalanceSummaryBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.leave-bal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.leave-bal-head h2 {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+}
+.leave-bal-edit-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  padding: 6px 12px !important;
+  min-height: 32px !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  flex: 0 0 auto;
+}
+.leave-bal-edit-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+html[data-theme="dark"] .leave-bal-edit-btn {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+
+#leaveBalanceSummaryCard .leave-bal-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin-top: 0 !important;
+  align-items: stretch;
+}
+#leaveBalanceSummaryCard .leave-bal-tile {
+  height: 100%;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px !important;
+}
+#leaveBalanceSummaryCard .leave-bal-tile.sick,
+html[data-theme="dark"] #leaveBalanceSummaryCard .leave-bal-tile.sick {
+  background: var(--m3-error-container) !important;
+  color: var(--m3-on-error-container) !important;
+}
+#leaveBalanceSummaryCard .leave-bal-tile.vacation,
+html[data-theme="dark"] #leaveBalanceSummaryCard .leave-bal-tile.vacation {
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+}
+.leave-bal-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.leave-bal-ic {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+}
+#leaveBalanceSummaryCard .leave-bal-tile.sick .leave-bal-ic {
+  color: var(--m3-error);
+}
+#leaveBalanceSummaryCard .leave-bal-tile.vacation .leave-bal-ic {
+  color: var(--m3-success);
+}
+#leaveBalanceSummaryCard .leave-bal-tile-lbl {
+  font-family: var(--m3-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: inherit !important;
+}
+.leave-bal-tile-num {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+#leaveBalanceSummaryCard .leave-bal-tile-val {
+  font-family: var(--m3-font-display) !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.3px;
+  color: inherit !important;
+}
+.leave-bal-tile-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.88;
+}
+#leaveBalanceSummaryCard .leave-bal-tile-sub {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  color: inherit !important;
+  opacity: 0.9;
+}
+
+/* Current Month Accrual Summary Tile */
+.leave-bal-accrual {
+  border-radius: var(--m3-r-tile);
+  background: var(--m3-surface-low);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-theme="dark"] .leave-bal-accrual {
+  background: var(--m3-surface-container);
+}
+.leave-bal-accrual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.leave-bal-accrual-month {
+  font-family: var(--m3-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+.leave-bal-pct-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--m3-r-pill);
+  background: var(--app-soft);
+  color: var(--app-accent-text);
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+html[data-theme="dark"] .leave-bal-pct-pill {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--m3-surface-low));
+  color: var(--m3-primary);
+}
+.leave-bal-bar-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.leave-bal-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--m3-r-pill);
+  background: var(--m3-surface-high);
+  overflow: hidden;
+}
+html[data-theme="dark"] .leave-bal-bar-track {
+  background: var(--m3-surface-low);
+}
+.leave-bal-bar-fill {
+  height: 100%;
+  border-radius: var(--m3-r-pill);
+  background: var(--app-accent);
+  transition: width var(--m3-dur-view) var(--m3-curve-emph);
+}
+.leave-bal-hours-sub {
+  font-size: 12px;
+  color: var(--m3-on-surface-variant);
+}
+.leave-bal-accrual-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.leave-bal-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--m3-r-pill);
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 600;
+}
+.leave-bal-chip.is-sick {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+.leave-bal-chip.is-vacation {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+/* Opening Balance Footnote */
+.leave-bal-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--m3-on-surface-variant);
+}
+.leave-bal-info-ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 2px;
+}
+.leave-bal-footnote p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: inherit;
+}
+
+/* ---------------- 21. Stitch Comparison & 6-Month Charts Widget ---------------- */
+@keyframes m3BarGrow {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+#homeWidgetAnalytics {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px !important;
+}
+.analytics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.analytics-head h2 {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+}
+.analytics-period-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--m3-r-pill);
+  background: var(--app-soft);
+  color: var(--app-accent-text);
+  font-family: var(--m3-font-display);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+html[data-theme="dark"] .analytics-period-pill {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--m3-surface-container));
+  color: var(--m3-primary);
+}
+
+#homeWidgetAnalytics .comparison-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-top: 0 !important;
+  align-items: stretch;
+  font-variant-numeric: tabular-nums;
+}
+#homeWidgetAnalytics .comparison-box {
+  height: 100%;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-surface-low) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .comparison-box {
+  background: var(--m3-surface-container) !important;
+}
+#homeWidgetAnalytics .comparison-box > span {
+  display: block;
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: var(--m3-on-surface-variant) !important;
+  line-height: 1.3;
+}
+#homeWidgetAnalytics .comparison-box > strong {
+  display: block;
+  font-family: var(--m3-font-display) !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  color: var(--m3-on-surface) !important;
+}
+.comparison-delta-wrap {
+  display: flex;
+  align-items: center;
+}
+#homeWidgetAnalytics .comparison-delta {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0 !important;
+  padding: 3px 9px !important;
+  border-radius: var(--m3-r-pill);
+  font-family: var(--m3-font-display) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+#homeWidgetAnalytics .comparison-delta.up {
+  background: var(--m3-success-container) !important;
+  color: var(--m3-on-success-container) !important;
+}
+#homeWidgetAnalytics .comparison-delta.down {
+  background: var(--m3-error-container) !important;
+  color: var(--m3-on-error-container) !important;
+}
+#homeWidgetAnalytics .comparison-delta.same {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .comparison-delta.same {
+  background: var(--m3-surface-high) !important;
+}
+
+.analytics-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.analytics-info-ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 2px;
+}
+#homeWidgetAnalytics .analytics-note {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.45 !important;
+  color: inherit !important;
+}
+
+/* 6-Month History Charts Stack */
+#analyticsChartsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#homeWidgetAnalytics .chart-card {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-tile) !important;
+  background: var(--m3-surface-low) !important;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .chart-card {
+  background: var(--m3-surface-container) !important;
+}
+.chart-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chart-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.chart-card-ic {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--app-accent);
+}
+html[data-theme="dark"] .chart-card-ic {
+  color: var(--m3-primary);
+}
+#homeWidgetAnalytics .chart-title {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: var(--m3-on-surface) !important;
+  line-height: 1.25;
+}
+.chart-current-val {
+  font-family: var(--m3-font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--app-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+html[data-theme="dark"] .chart-current-val {
+  color: var(--m3-primary);
+}
+
+#homeWidgetAnalytics .mini-chart {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  align-items: end;
+  height: auto !important;
+  padding-top: 0 !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#homeWidgetAnalytics .mini-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: auto !important;
+}
+#homeWidgetAnalytics .mini-chart-value {
+  margin: 0 !important;
+  font-family: var(--m3-font-display) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.15 !important;
+  color: var(--m3-on-surface-variant) !important;
+  white-space: nowrap;
+  letter-spacing: -0.25px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-value {
+  color: var(--app-accent) !important;
+  font-weight: 700 !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-value {
+  color: var(--m3-primary) !important;
+}
+#homeWidgetAnalytics .mini-chart-bar-wrap {
+  width: 100% !important;
+  height: 80px !important;
+  border-radius: 10px !important;
+  background: var(--m3-surface-container) !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: stretch !important;
+  overflow: hidden;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-bar-wrap {
+  background: var(--m3-surface-low) !important;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-bar-wrap {
+  background: var(--app-soft) !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-bar-wrap {
+  background: color-mix(in srgb, var(--app-accent) 24%, var(--m3-surface-low)) !important;
+}
+#homeWidgetAnalytics .mini-chart-bar {
+  width: 100% !important;
+  min-height: 0 !important;
+  border-radius: 10px 10px 0 0 !important;
+  background: #C5D3EE !important;
+  transform-origin: bottom center;
+  animation: m3BarGrow var(--m3-dur-view) var(--m3-curve-emph) both;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-bar {
+  background: #3B4B6B !important;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-bar {
+  background: var(--app-accent) !important;
+}
+#homeWidgetAnalytics .mini-chart-label {
+  margin: 0 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  color: var(--m3-on-surface-variant) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+#homeWidgetAnalytics .mini-chart-current .mini-chart-label {
+  font-family: var(--m3-font-display) !important;
+  font-weight: 800 !important;
+  color: var(--app-accent) !important;
+  text-decoration: none !important;
+}
+html[data-theme="dark"] #homeWidgetAnalytics .mini-chart-current .mini-chart-label {
+  color: var(--m3-primary) !important;
+}
+
+/* ==========================================================
+   22. Stitch Monthly Summary widget (#summaryMonthCard)
+   ========================================================== */
+@keyframes m3SumIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#summaryMonthCard{--sm-hero1:#DBE1FF;--sm-hero2:#E3EBFA;--sm-hero-on:#00174B;--sm-hero-sub:#182D63;--sm-tile:#EEF3FB;--sm-ic-blue-bg:#DBE1FF;--sm-ic-blue:#00174B;--sm-ic-sec-bg:#E3EBFA;--sm-ic-sec:#182D63;--sm-ic-amber-bg:#FEF3C7;--sm-ic-amber:#2F1500;--sm-ring-bg:#fff;--sm-ring:#2563EB;--sm-gross-bg:#DBE1FF;--sm-gross-on:#00174B;--sm-net-bg:#DCFCE7;--sm-net-on:#002109;--sm-bar-track:#fff;--sm-gross-bar:#2563EB;--sm-net-bar:#006E2D;--sm-muted:#434655;--sm-text:#191B23}
+html[data-theme="dark"] #summaryMonthCard{--sm-hero1:#2563EB;--sm-hero2:#171E2B;--sm-hero-on:#EEEFFF;--sm-hero-sub:#C3C6D7;--sm-tile:#212B3D;--sm-ic-blue-bg:#2563EB;--sm-ic-blue:#EEEFFF;--sm-ic-sec-bg:#33467E;--sm-ic-sec:#DBE1FF;--sm-ic-amber-bg:#6E3900;--sm-ic-amber:#FFDCC3;--sm-ring-bg:#283347;--sm-ring:#B4C5FF;--sm-gross-bg:#2563EB;--sm-gross-on:#EEEFFF;--sm-net-bg:#005320;--sm-net-on:#7FFC97;--sm-bar-track:#0F141E;--sm-gross-bar:#B4C5FF;--sm-net-bar:#62DF7D;--sm-muted:#C3C6D7;--sm-text:#E1E2ED}
+#summaryMonthCard .sum-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#summaryMonthCard .sum-head h2{margin:0;font-size:18px;font-weight:700;color:var(--sm-text)}
+#summaryMonthCard .sum-month-pill{display:inline-flex;align-items:center;border-radius:999px;background:var(--sm-ic-blue-bg);color:var(--sm-ic-blue);padding:4px 12px;font-size:12px;font-weight:600;line-height:16px}
+#summaryMonthCard .sum-month-pill:empty{display:none}
+#summaryMonthCard .sum-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px;padding:16px;margin-bottom:8px;background:linear-gradient(to bottom left,var(--sm-hero1),var(--sm-hero2));animation:m3SumIn var(--m3-dur-view,320ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#summaryMonthCard .sum-hero-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+#summaryMonthCard .sum-hero-label{font-size:12px;font-weight:600;color:var(--sm-hero-on)}
+#summaryMonthCard .sum-hero-val{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.5px;color:var(--sm-hero-on);font-variant-numeric:tabular-nums;text-align:right}
+#summaryMonthCard .sum-hero-sub{font-size:12px;color:var(--sm-hero-sub)}
+#summaryMonthCard .sum-hero-sub b{font-weight:600;font-variant-numeric:tabular-nums}
+#summaryMonthCard .sum-ring{position:relative;width:64px;height:64px;flex:none;display:flex;align-items:center;justify-content:center}
+#summaryMonthCard .sum-ring svg{width:64px;height:64px;transform:rotate(-90deg)}
+#summaryMonthCard .sum-ring circle{fill:none;stroke-width:6}
+#summaryMonthCard .sum-ring-bg{stroke:var(--sm-ring-bg)}
+#summaryMonthCard .sum-ring-fg{stroke:var(--sm-ring);stroke-linecap:round;transition:stroke-dashoffset var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1))}
+#summaryMonthCard .sum-ring span{position:absolute;font-size:12px;font-weight:700;color:var(--sm-hero-on);font-variant-numeric:tabular-nums}
+#summaryMonthCard .sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+#summaryMonthCard .sum-tile{background:var(--sm-tile);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;animation:m3SumIn var(--m3-dur-view,320ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#summaryMonthCard .sum-tile:nth-child(1){animation-delay:60ms}#summaryMonthCard .sum-tile:nth-child(2){animation-delay:90ms}#summaryMonthCard .sum-tile:nth-child(3){animation-delay:120ms}#summaryMonthCard .sum-tile:nth-child(4){animation-delay:150ms}
+#summaryMonthCard .sum-tile strong{display:block;font-size:22px;line-height:28px;font-weight:700;color:var(--sm-text);font-variant-numeric:tabular-nums;text-align:right}
+#summaryMonthCard .sum-tile .sum-lbl{font-size:12px;color:var(--sm-muted)}
+#summaryMonthCard .sum-ic{width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+#summaryMonthCard .sum-ic svg,#summaryMonthCard .sum-foot svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#summaryMonthCard .sum-ic-blue{background:var(--sm-ic-blue-bg);color:var(--sm-ic-blue)}
+#summaryMonthCard .sum-ic-sec{background:var(--sm-ic-sec-bg);color:var(--sm-ic-sec)}
+#summaryMonthCard .sum-ic-amber{background:var(--sm-ic-amber-bg);color:var(--sm-ic-amber)}
+#summaryMonthCard .sum-money-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#summaryMonthCard .sum-money{border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+#summaryMonthCard .sum-money>span{font-size:12px;font-weight:500}
+#summaryMonthCard .sum-money strong{font-size:16px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+#summaryMonthCard .sum-money-gross{background:var(--sm-gross-bg);color:var(--sm-gross-on)}
+#summaryMonthCard .sum-money-net{background:var(--sm-net-bg);color:var(--sm-net-on)}
+#summaryMonthCard .sum-money strong{color:inherit}
+#summaryMonthCard .sum-bar{display:block;height:6px;border-radius:999px;background:var(--sm-bar-track);overflow:hidden}
+#summaryMonthCard .sum-bar b{display:block;height:100%;border-radius:999px;transition:width var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1))}
+#summaryMonthCard .sum-money-gross .sum-bar b{background:var(--sm-gross-bar)}
+#summaryMonthCard .sum-money-net .sum-bar b{background:var(--sm-net-bar)}
+#summaryMonthCard .summary-rich-accordion{border-radius:16px!important;background:var(--sm-tile)!important;border:0!important;margin-top:0!important;overflow:hidden}
+#summaryMonthCard .sum-foot{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;font-size:12px;line-height:16px;color:var(--sm-muted)}
+#summaryMonthCard .sum-foot svg{margin-top:1px}
+@media (prefers-reduced-motion:reduce){#summaryMonthCard .sum-hero,#summaryMonthCard .sum-tile{animation:none}}
+
+/* ==========================================================
+   23. Stitch Payroll Calculation widget (#payrollCard)
+   ========================================================== */
+@keyframes m3PrRow{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@keyframes m3PrBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#payrollCard{--pr-tile:#EEF3FB;--pr-text:#191B23;--pr-muted:#434655;--pr-ic-bg:#DBE1FF;--pr-ic:#00174B;--pr-amber-bg:#FEF3C7;--pr-amber:#2F1500;--pr-sub-bg:#DBE1FF;--pr-sub:#00174B;--pr-red:#93000B;--pr-red-bar:#DC2626;--pr-track:#E5ECF8;--pr-h1:#DCFCE7;--pr-h2:#EEF3FB;--pr-hon:#002109;--pr-hpill:#fff;--pr-net:#006E2D;--pr-tax:#DC2626;--pr-pen:#2563EB;--pr-chip:#fff}
+html[data-theme="dark"] #payrollCard{--pr-tile:#212B3D;--pr-text:#E1E2ED;--pr-muted:#C3C6D7;--pr-ic-bg:#2563EB;--pr-ic:#EEEFFF;--pr-amber-bg:#6E3900;--pr-amber:#FFDCC3;--pr-sub-bg:#2563EB;--pr-sub:#EEEFFF;--pr-red:#FFB4AB;--pr-red-bar:#FFB4AB;--pr-track:#283347;--pr-h1:#005320;--pr-h2:#171E2B;--pr-hon:#7FFC97;--pr-hpill:#0F141E;--pr-net:#62DF7D;--pr-tax:#FFB4AB;--pr-pen:#B4C5FF;--pr-chip:#0F141E}
+#payrollCard svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#payrollCard .pr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#payrollCard .pr-head-title{display:flex;align-items:center;gap:8px}
+#payrollCard .pr-head h2{margin:0;font-size:18px;font-weight:700;color:var(--pr-text)}
+#payrollCard .pr-head-ic{width:36px;height:36px;border-radius:16px;background:var(--pr-ic-bg);color:var(--pr-ic);display:flex;align-items:center;justify-content:center}
+#payrollCard .pr-head-ic svg{width:20px;height:20px}
+#payrollCard .pr-export{display:inline-flex!important;align-items:center;gap:4px;width:auto!important;min-height:0!important;border-radius:999px!important;padding:6px 12px!important;font-size:12px!important;font-weight:600}
+#payrollCard .pr-export svg{width:16px;height:16px}
+#payrollCard .payroll-flow{display:flex;flex-direction:column;gap:8px}
+#payrollCard .pr-sec{display:flex;align-items:center;gap:4px;padding:4px 4px 0;font-size:12px;font-weight:600;color:var(--pr-muted)}
+#payrollCard .pr-dot{width:8px;height:8px;border-radius:999px;display:inline-block;margin-inline-end:4px}
+#payrollCard .pr-dot-blue{background:#2563EB}#payrollCard .pr-dot-red{background:#DC2626}
+#payrollCard .payroll-accordion{border:0!important;border-radius:16px!important;background:transparent!important;overflow:visible}
+#payrollCard .payroll-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;cursor:pointer;color:var(--pr-text);background:var(--pr-tile)!important;border-radius:16px;padding:12px!important;font-family:inherit}
+#payrollCard .payroll-toggle strong{font-size:15px;font-weight:600}
+#payrollCard .payroll-amount{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:inherit}
+#payrollCard .payroll-arrow{width:20px;flex:0 0 20px;display:inline-block;position:relative;height:20px;transition:transform var(--m3-dur-press,160ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1))}
+#payrollCard .payroll-arrow::before{content:"";position:absolute;inset:5px 6px;border-inline-start:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-1px,-1px);opacity:.7}
+#payrollCard .payroll-toggle.open .payroll-arrow{transform:rotate(180deg)}
+#payrollCard .pr-gross .payroll-toggle{background:var(--pr-sub-bg)!important;color:var(--pr-sub)}
+#payrollCard .pr-gross .payroll-amount{font-size:20px;font-weight:800}
+#payrollCard .payroll-details{border:0!important;padding:8px 0 0!important;display:flex;flex-direction:column;gap:4px}
+#payrollCard .payroll-details.hidden{display:none!important}
+#payrollCard .payroll-details .payroll-row:not(.pr-tile){display:flex;justify-content:space-between;gap:12px;padding:8px 12px!important;border:0!important;border-radius:12px;background:var(--pr-tile);font-size:13px;color:var(--pr-text)}
+#payrollCard .payroll-details .note{padding:4px 12px}
+#payrollCard .pr-tile{display:flex!important;align-items:center;gap:8px;background:var(--pr-tile)!important;border:0!important;border-radius:16px;padding:12px!important;color:var(--pr-text);animation:m3PrRow var(--m3-dur-view,320ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#payrollCard .pr-tile:nth-child(2){animation-delay:40ms}#payrollCard .pr-tile:nth-child(3){animation-delay:80ms}#payrollCard .pr-tile:nth-child(4){animation-delay:120ms}#payrollCard .pr-tile:nth-child(5){animation-delay:160ms}#payrollCard .pr-tile:nth-child(n+6){animation-delay:200ms}
+#payrollCard .pr-tile.pr-ot{background:var(--pr-amber-bg)!important;color:var(--pr-amber)}
+#payrollCard .pr-ico{width:32px;height:32px;flex:0 0 32px;border-radius:999px;background:var(--pr-ic-bg);color:var(--pr-ic);display:flex;align-items:center;justify-content:center}
+#payrollCard .pr-ot .pr-ico{background:var(--pr-chip);color:var(--pr-amber)}
+#payrollCard .pr-ico svg{width:16px;height:16px}
+#payrollCard .pr-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+#payrollCard .pr-txt b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#payrollCard .pr-txt small{font-size:12px;opacity:.8;font-variant-numeric:tabular-nums}
+#payrollCard .pr-chip{display:inline-block;border-radius:999px;background:var(--pr-chip);padding:1px 6px;font-size:11px;font-weight:600}
+#payrollCard .pr-amt{flex:none;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+#payrollCard .pr-ded-list{display:flex;flex-direction:column;gap:8px;background:var(--pr-tile);border-radius:16px;padding:8px}
+#payrollCard .pr-ded .payroll-toggle{background:transparent!important;padding:8px 4px 4px!important;border-radius:12px}
+#payrollCard .pr-ded .payroll-toggle strong{font-weight:500}
+#payrollCard .pr-ded .payroll-amount{color:var(--pr-red);font-size:14px}
+#payrollCard .pr-ded-bar{display:block;height:4px;border-radius:999px;background:var(--pr-track);overflow:hidden;margin:0 4px 4px}
+#payrollCard .pr-ded-bar b{display:block;height:100%;border-radius:999px;background:var(--pr-red-bar);transform-origin:right center;animation:m3PrBar var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#payrollCard .pr-hero{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 0!important;border-radius:24px!important;padding:16px!important;background:linear-gradient(to bottom left,var(--pr-h1),var(--pr-h2))!important;color:var(--pr-hon)!important}
+#payrollCard .pr-hero-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+#payrollCard .pr-hero-label{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600}
+#payrollCard .pr-hero-label svg{width:16px;height:16px}
+#payrollCard .pr-hero strong{font-size:36px!important;line-height:1;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;text-align:right}
+#payrollCard .pr-hero-pill{flex:none;border-radius:999px;background:var(--pr-hpill);padding:4px 8px;font-size:12px;font-weight:500}
+#payrollCard .pr-split{display:flex;flex-direction:column;gap:8px}
+#payrollCard .pr-split-bar{display:flex;width:100%;height:10px;border-radius:999px;overflow:hidden;background:var(--pr-track);transform-origin:right center;animation:m3PrBar var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) 120ms both}
+#payrollCard .pr-split-bar i{display:block;height:100%}
+#payrollCard .pr-seg-net{background:var(--pr-net)}#payrollCard .pr-seg-tax{background:var(--pr-tax)}#payrollCard .pr-seg-pen{background:var(--pr-pen)}
+#payrollCard .pr-split-legend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font-size:12px;color:var(--pr-muted)}
+#payrollCard .pr-split-legend span{display:inline-flex;align-items:center;gap:4px}
+#payrollCard .pr-split-legend i{width:10px;height:10px;border-radius:999px;display:inline-block}
+#payrollCard .pr-foot{margin:0;font-size:12px;line-height:16px;color:var(--pr-muted)}
+#payrollCard .pr-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:24px 16px;border-radius:16px;background:var(--pr-tile);color:var(--pr-text)}
+#payrollCard .pr-empty-ic{width:48px;height:48px;border-radius:999px;background:var(--pr-ic-bg);color:var(--pr-ic);display:flex;align-items:center;justify-content:center}
+#payrollCard .pr-empty-ic svg{width:24px;height:24px}
+#payrollCard .pr-empty small{font-size:12px;color:var(--pr-muted)}
+@media (prefers-reduced-motion:reduce){#payrollCard .pr-tile,#payrollCard .pr-ded-bar b,#payrollCard .pr-split-bar{animation:none}}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;

@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;600;700;800&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./css/app.css?v=134">
-  <link rel="stylesheet" href="./css/m3-expressive.css?v=136">
+  <link rel="stylesheet" href="./css/m3-expressive.css?v=137">
 </head>
 <body>
 <header>
@@ -156,64 +156,115 @@
     </div>
 
     <div id="homeWidgetAnalytics" class="card" data-home-widget="analytics">
-      <div class="shift-head" style="margin-bottom:4px">
-        <h2 style="margin:0">השוואה וגרפים</h2>
-        <span id="analyticsPeriodLabel" class="filter-count"></span>
+      <div class="analytics-head">
+        <h2>השוואה וגרפים</h2>
+        <span id="analyticsPeriodLabel" class="analytics-period-pill"></span>
       </div>
       <div class="comparison-grid">
         <div class="comparison-box">
           <span>ברוטו מול חודש קודם</span>
           <strong id="compareGross">₪0</strong>
-          <div id="compareGrossDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareGrossDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
           <span>שעות מול חודש קודם</span>
           <strong id="compareHours">0:00</strong>
-          <div id="compareHoursDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareHoursDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
           <span>משמרות מול חודש קודם</span>
           <strong id="compareShifts">0</strong>
-          <div id="compareShiftsDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareShiftsDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
           <span>נטו משוער מול חודש קודם</span>
           <strong id="compareNet">₪0</strong>
-          <div id="compareNetDelta" class="comparison-delta same">—</div>
+          <div class="comparison-delta-wrap"><div id="compareNetDelta" class="comparison-delta same">—</div></div>
         </div>
       </div>
-      <p id="compareNote" class="analytics-note"></p>
+      <div class="analytics-footnote">
+        <svg class="analytics-info-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <p id="compareNote" class="analytics-note"></p>
+      </div>
       <div id="analyticsChartsContainer">
         <div class="chart-card" data-analytics-chart="gross">
-          <div class="chart-title">ברוטו — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V14M10 20V8M16 20V12M22 20H2"/></svg>
+              <div class="chart-title">ברוטו — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="grossHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="net">
-          <div class="chart-title">נטו משוער — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+              <div class="chart-title">נטו משוער — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="netHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="hours">
-          <div class="chart-title">שעות עבודה — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <div class="chart-title">שעות עבודה — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="hoursHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="regular">
-          <div class="chart-title">שעות רגילות — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <div class="chart-title">שעות רגילות — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="regularHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="ot125">
-          <div class="chart-title">שעות 125% — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+              <div class="chart-title">שעות 125% — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="ot125HistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="ot150">
-          <div class="chart-title">שעות 150% — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+              <div class="chart-title">שעות 150% — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="ot150HistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="saturday">
-          <div class="chart-title">שעות שבת 225% — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/></svg>
+              <div class="chart-title">שעות שבת 225% — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="saturdayHistoryChart" class="mini-chart"></div>
         </div>
         <div class="chart-card" data-analytics-chart="night">
-          <div class="chart-title">שעות לילה — 6 חודשים אחרונים</div>
+          <div class="chart-card-head">
+            <div class="chart-card-title-wrap">
+              <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+              <div class="chart-title">שעות לילה — 6 חודשים אחרונים</div>
+            </div>
+            <span class="chart-current-val" data-chart-current></span>
+          </div>
           <div id="nightHistoryChart" class="mini-chart"></div>
         </div>
       </div>
@@ -244,10 +295,18 @@
         <div id="calJumpMonths" class="cal-jump-months"></div>
       </div>
       <div id="calendarWeekdays" class="calendar-weekdays" aria-hidden="true">
-        <div>א׳</div><div>ב׳</div><div>ג׳</div><div>ד׳</div><div>ה׳</div><div>ו׳</div><div>ש׳</div>
+        <div>א׳</div><div>ב׳</div><div>ג׳</div><div>ד׳</div><div>ה׳</div><div class="cal-dow-weekend">ו׳</div><div class="cal-dow-weekend">ש׳</div>
       </div>
       <div id="calendarGrid" class="calendar-grid"></div>
-      <p class="note" style="margin:10px 0 0">לחיצה על יום עם משמרת פותחת את פרטי המשמרת. לחיצה על יום ריק פותחת הוספת משמרת באותו תאריך.</p>
+      <footer class="cal-legend-footer">
+        <div class="cal-legend-items">
+          <span class="cal-legend-item"><i class="cal-leg-dot is-shift"></i>משמרת</span>
+          <span class="cal-legend-item"><i class="cal-leg-dot is-sick"></i>מחלה</span>
+          <span class="cal-legend-item"><i class="cal-leg-dot is-vacation"></i>חופש</span>
+          <span class="cal-legend-item"><i class="cal-leg-dot is-event"></i>אירועים</span>
+        </div>
+        <p class="cal-legend-hint">לחיצה על יום פותחת פירוט יום או הוספת משמרת</p>
+      </footer>
     </div>
     <div id="homeWidgetShiftValue" class="card" data-home-widget="shiftValue">
       <div class="shift-head" style="margin-bottom:8px">
@@ -269,9 +328,12 @@
     </div>
 
     <div id="leaveBalanceSummaryCard" class="card" data-home-widget="leaveBalance">
-      <div class="shift-head" style="margin-bottom:4px">
-        <h2 style="margin:0">יתרת ימי מחלה וחופשה</h2>
-        <button class="goal-edit-btn" id="editLeaveBalanceFromSummary" type="button">עדכן יתרת פתיחה</button>
+      <div class="leave-bal-head">
+        <h2>יתרת ימי מחלה וחופשה</h2>
+        <button class="leave-bal-edit-btn" id="editLeaveBalanceFromSummary" type="button">
+          <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          <span>עדכן יתרת פתיחה</span>
+        </button>
       </div>
       <div id="leaveBalanceSummaryBody"></div>
     </div>
@@ -478,18 +540,31 @@
 
   <section id="summary" class="hidden">
     <input id="monthFilter" type="month" class="hidden" aria-hidden="true">
-    <div class="card">
-      <div class="shift-head" style="margin-bottom:12px">
-        <h2 style="margin:0">סיכום חודשי</h2>
-        <span id="summaryMonthBadge" class="filter-count"></span>
+    <div class="card" id="summaryMonthCard">
+      <div class="sum-head">
+        <h2>סיכום חודשי</h2>
+        <span id="summaryMonthBadge" class="sum-month-pill"></span>
       </div>
-      <div class="summary">
-        <div class="stat"><strong id="sumHours">0:00</strong><span>סה"כ שעות</span></div>
-        <div class="stat"><strong id="sumShifts">0</strong><span>משמרות</span></div>
-        <div class="stat"><strong id="sumNight">0:00</strong><span>שעות לילה</span></div>
-        <div class="stat"><strong id="sumWeekend">0:00</strong><span>שישי/שבת/חג</span></div>
-        <div class="stat"><strong id="gross" class="money">₪0</strong><span>ברוטו מחושב</span></div>
-        <div class="stat"><strong id="net" class="money">₪0</strong><span>נטו משוער</span></div>
+      <div class="sum-hero" id="sumHero">
+        <div class="sum-hero-main">
+          <span class="sum-hero-label">נטו משוער</span>
+          <strong class="sum-hero-val money" dir="ltr" data-sum-mirror="net">₪0</strong>
+          <span class="sum-hero-sub">ברוטו מחושב <b dir="ltr" data-sum-mirror="gross">₪0</b></span>
+        </div>
+        <div class="sum-ring" id="sumRing" aria-label="יחס נטו לברוטו">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="sum-ring-bg" cx="32" cy="32" r="26"/><circle class="sum-ring-fg" id="sumRingFg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
+          <span id="sumRingPct" dir="ltr">0%</span>
+        </div>
+      </div>
+      <div class="sum-grid">
+        <div class="sum-tile"><span class="sum-ic sum-ic-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><strong id="sumHours" dir="ltr">0:00</strong><span class="sum-lbl">סה"כ שעות</span></div>
+        <div class="sum-tile"><span class="sum-ic sum-ic-sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3M8.5 14.5h.01M15.5 14.5h.01"/></svg></span><strong id="sumShifts" dir="ltr">0</strong><span class="sum-lbl">משמרות</span></div>
+        <div class="sum-tile"><span class="sum-ic sum-ic-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/></svg></span><strong id="sumNight" dir="ltr">0:00</strong><span class="sum-lbl">שעות לילה</span></div>
+        <div class="sum-tile"><span class="sum-ic sum-ic-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span><strong id="sumWeekend" dir="ltr">0:00</strong><span class="sum-lbl">שישי/שבת/חג</span></div>
+      </div>
+      <div class="sum-money-row">
+        <div class="sum-money sum-money-gross"><span>ברוטו מחושב</span><strong id="gross" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarGross" style="width:0"></b></i></div>
+        <div class="sum-money sum-money-net"><span>נטו משוער</span><strong id="net" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarNet" style="width:0"></b></i></div>
       </div>
       <details class="summary-rich-accordion" id="monthlyRichSummaryCard">
         <summary>
@@ -501,12 +576,15 @@
         </summary>
         <div class="summary-rich-body" id="monthlyRichSummaryBody"></div>
       </details>
-      <p class="note">הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</p>
+      <p class="note sum-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><span>הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</span></p>
     </div>
-    <div class="card payroll-card">
-      <div class="shift-head" style="margin-bottom:12px">
-        <h2 style="margin:0">חישוב שכר</h2>
-        <button class="secondary" id="exportPdfBtn" type="button">ייצוא PDF</button>
+    <div class="card payroll-card" id="payrollCard">
+      <div class="pr-head">
+        <div class="pr-head-title">
+          <span class="pr-head-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+          <h2>חישוב שכר</h2>
+        </div>
+        <button class="secondary pr-export" id="exportPdfBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg><span>ייצוא PDF</span></button>
       </div>
       <div id="breakdown"></div>
     </div>
@@ -2398,7 +2476,7 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=136"></script>
+<script src="./js/app.js?v=137"></script>
 <script src="./js/native-bridge.js?v=128"></script>
 <script src="./js/roster-import.js?v=128"></script>
 <script src="./js/company-compare.js?v=136"></script>

@@ -5,8 +5,8 @@ const KEY_DD_TABLES_PREV='salaryApp.ddTablesPrev.v1';
 const KEY_DD_SERVER_VERSION='salaryApp.ddServerVersion.v1';
 const DD_SERVER_URL='./dd.json';
 const DD_REMOTE_SERVER_URL='https://firasnajjar59.github.io/Salary-app/dd.json';
-const APP_VERSION=136;
-const APP_VERSION_LABEL='2.7.2';
+const APP_VERSION=137;
+const APP_VERSION_LABEL='2.7.3';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
 const APP_MODE_KEY='salaryApp.appMode.v1';
@@ -799,23 +799,55 @@ function renderLeaveBalanceUi(){
 
   const summaryBody=$('leaveBalanceSummaryBody');
   if(summaryBody){
+    const barPct=Math.max(0,Math.min(100,pctDisplay));
+    const SICK_SVG='<svg class="leave-bal-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+    const VAC_SVG='<svg class="leave-bal-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z"/><path d="M12 12v8a2 2 0 0 1-4 0"/></svg>';
+    const INFO_SVG='<svg class="leave-bal-info-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>';
     summaryBody.innerHTML=`
       <div class="leave-bal-grid">
         <div class="leave-bal-tile sick">
-          <span class="leave-bal-tile-lbl">יתרת ימי מחלה</span>
-          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentSick)} ימים</strong>
-          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.sickOpening)} · צבירה +${fmtDaysNum(b.sickAccrued)} · נוצלו −${b.sickUsed}</span>
+          <div class="leave-bal-tile-top">
+            ${SICK_SVG}
+            <span class="leave-bal-tile-lbl">יתרת ימי מחלה</span>
+          </div>
+          <div class="leave-bal-tile-num">
+            <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentSick)}</strong>
+            <span class="leave-bal-tile-unit">ימים</span>
+          </div>
+          <p class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.sickOpening)} · צבירה +${fmtDaysNum(b.sickAccrued)} · נוצלו −${b.sickUsed}</p>
         </div>
         <div class="leave-bal-tile vacation">
-          <span class="leave-bal-tile-lbl">יתרת ימי חופשה</span>
-          <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentVac)} ימים</strong>
-          <span class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.vacOpening)} · צבירה +${fmtDaysNum(b.vacAccrued)} · נוצלו −${b.vacUsed}</span>
+          <div class="leave-bal-tile-top">
+            ${VAC_SVG}
+            <span class="leave-bal-tile-lbl">יתרת ימי חופשה</span>
+          </div>
+          <div class="leave-bal-tile-num">
+            <strong class="leave-bal-tile-val">${fmtDaysNum(b.currentVac)}</strong>
+            <span class="leave-bal-tile-unit">ימים</span>
+          </div>
+          <p class="leave-bal-tile-sub">פתיחה ${fmtDaysNum(b.vacOpening)} · צבירה +${fmtDaysNum(b.vacAccrued)} · נוצלו −${b.vacUsed}</p>
         </div>
       </div>
-      <div class="leave-bal-meta">
-        <div><strong>יתרת פתיחה:</strong> ${escapeHtml(asOfText)} (רק ימים ומשמרות שאחרי תאריך זה נכללים בחישוב).</div>
-        <div><strong>חודש ${escapeHtml(monthLabelHe(b.activeYm))}:</strong> ${regHDisplay} / ${cfg.fullTimeHours} שע׳ רגילות (${pctDisplay}% משרה) ← +${fmtDaysNum(b.currentMonthInfo.mSick)} מחלה · +${fmtDaysNum(b.currentMonthInfo.mVac)} חופשה.</div>
-      </div>`;
+      <div class="leave-bal-accrual">
+        <div class="leave-bal-accrual-head">
+          <span class="leave-bal-accrual-month">חודש ${escapeHtml(monthLabelHe(b.activeYm))}</span>
+          <span class="leave-bal-pct-pill">${pctDisplay}% משרה</span>
+        </div>
+        <div class="leave-bal-bar-block">
+          <div class="leave-bal-bar-track" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100">
+            <div class="leave-bal-bar-fill" style="width:${barPct}%"></div>
+          </div>
+          <span class="leave-bal-hours-sub">${regHDisplay} / ${cfg.fullTimeHours} שע׳ רגילות</span>
+        </div>
+        <div class="leave-bal-accrual-chips">
+          <span class="leave-bal-chip is-sick">+${fmtDaysNum(b.currentMonthInfo.mSick)} מחלה</span>
+          <span class="leave-bal-chip is-vacation">+${fmtDaysNum(b.currentMonthInfo.mVac)} חופשה</span>
+        </div>
+      </div>
+      <footer class="leave-bal-footnote">
+        ${INFO_SVG}
+        <p>יתרת פתיחה: ${escapeHtml(asOfText)} · רק משמרות וימים שאחרי תאריך זה נכללים בחישוב</p>
+      </footer>`;
   }
 
   // Sync Settings inputs & preview
@@ -6183,6 +6215,15 @@ function renderSummary(){
 
   const netDetails=estimateNetDetails(totals.pay);
   $('net').textContent=currency(netDetails.net);
+  document.querySelectorAll('[data-sum-mirror="gross"]').forEach(e=>e.textContent=currency(totals.pay));
+  document.querySelectorAll('[data-sum-mirror="net"]').forEach(e=>e.textContent=currency(netDetails.net));
+  {
+    const ratio=totals.pay>0?Math.max(0,Math.min(1,netDetails.net/totals.pay)):0;
+    const rf=$('sumRingFg'); if(rf) rf.style.strokeDashoffset=String(163.36*(1-ratio));
+    if($('sumRingPct')) $('sumRingPct').textContent=Math.round(ratio*100)+'%';
+    if($('sumBarGross')) $('sumBarGross').style.width=totals.pay>0?'100%':'0';
+    if($('sumBarNet')) $('sumBarNet').style.width=Math.round(ratio*100)+'%';
+  }
 
   const richBody=$('monthlyRichSummaryBody');
   if(richBody){
@@ -6258,124 +6299,131 @@ function renderSummary(){
         </div>`).join('')
     : `<div class="muted" style="padding:10px 0">אין תוספות מיוחדות בחודש זה.</div>`;
 
+  const PR_IC={
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    bolt:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/>',
+    moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/>',
+    train:'<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+  };
+  const prRow=(ic,label,sub,amt,tone='')=>`
+    <div class="payroll-row pr-tile ${tone}">
+      <span class="pr-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${PR_IC[ic]||PR_IC.plus}</svg></span>
+      <span class="pr-txt"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span>
+      <span class="pr-amt" dir="ltr">${amt}</span>
+    </div>`;
   const grossRows = `
-    <div class="payroll-row"><span>שעות רגילות / תעריף יום</span><span>${currency(totals.regPay)}</span></div>
-    ${totals.saturdayMin?`<div class="payroll-row"><span>שבת 225% <span class="muted">(${fmtMin(totals.saturdayMin)} שעות)</span></span><span>${currency(totals.saturdayPay)}</span></div>`:''}
-    ${totals.sickCount?`<div class="payroll-row"><span>ימי מחלה <span class="muted">(${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'})</span></span><span>${currency(totals.sickPay)}</span></div>`:''}
-    ${totals.vacationCount?`<div class="payroll-row"><span>ימי חופש <span class="muted">(${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'})</span></span><span>${currency(totals.vacationPay)}</span></div>`:''}
-    <div class="payroll-row"><span>שעות נוספות 125%</span><span>${currency(totals.ot1Pay)}</span></div>
-    <div class="payroll-row"><span>שעות נוספות 150%</span><span>${currency(totals.ot2Pay)}</span></div>
-    <div class="payroll-row"><span>תוספת לילה</span><span>${currency(totals.nightExtra)}</span></div>
-    <div class="payroll-row">
-      <span>נסיעות <span class="muted">(${travelInfo.workDays} ימים × ${currency(travelInfo.perDay)}${travelInfo.cap>0?`, תקרה ${currency(travelInfo.cap)}`:''})</span></span>
-      <span>${currency(totals.travel)}</span>
-    </div>
-    <div class="payroll-row"><span>אש״ל</span><span>${currency(totals.perDiem)}</span></div>
-    <div class="payroll-row"><span>תוספות מיוחדות</span><span>${currency(totals.specialPay)}</span></div>
-    ${specialDetails}
-    <div class="payroll-row"><span>תוספת ידנית</span><span>${currency(totals.bonus)}</span></div>
+    ${prRow('clock','שעות רגילות / תעריף יום',totals.regWorkMin?`${fmtMin(totals.regWorkMin)} שעות`:'',currency(totals.regPay))}
+    ${totals.saturdayMin?prRow('sun','שבת <span class="pr-chip" dir="ltr">225%</span>',`${fmtMin(totals.saturdayMin)} שעות`,currency(totals.saturdayPay),'pr-ot'):''}
+    ${totals.sickCount?prRow('cal','ימי מחלה',`${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'}`,currency(totals.sickPay)):''}
+    ${totals.vacationCount?prRow('cal','ימי חופש',`${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'}`,currency(totals.vacationPay)):''}
+    ${prRow('bolt','שעות נוספות <span class="pr-chip" dir="ltr">125%</span>',totals.ot1Min?`${fmtMin(totals.ot1Min)} שעות`:'',currency(totals.ot1Pay),'pr-ot')}
+    ${prRow('bolt','שעות נוספות <span class="pr-chip" dir="ltr">150%</span>',totals.ot2Min?`${fmtMin(totals.ot2Min)} שעות`:'',currency(totals.ot2Pay),'pr-ot')}
+    ${prRow('moon','תוספת לילה',totals.nightMin?`${fmtMin(totals.nightMin)} שעות לילה`:'',currency(totals.nightExtra))}
+    ${prRow('train','נסיעות',`${travelInfo.workDays} ימים × ${currency(travelInfo.perDay)}${travelInfo.cap>0?`, תקרה ${currency(travelInfo.cap)}`:''}`,currency(totals.travel))}
+    ${Number(totals.perDiem)?prRow('plus','אש״ל','',currency(totals.perDiem)):''}
+    ${Number(totals.specialPay)?prRow('plus','תוספות מיוחדות','',currency(totals.specialPay)):''}
+    ${specialItems.map(([name,count,amount])=>prRow('plus',name,`× ${count}`,currency(amount))).join('')}
+    ${Number(totals.bonus)?prRow('plus','תוספת ידנית','',currency(totals.bonus)):''}
   `;
 
   const settings=getSettings();
   const creditPoints=Number(settings.creditPoints||0);
 
+  const prGross=Number(totals.pay)||0;
+  const prPct=v=>prGross>0?Math.max(0,Math.min(100,(Number(v)||0)/prGross*100)):0;
+  const prTaxes=(netDetails.tax||0)+(netDetails.nationalInsurance||0)+(netDetails.healthInsurance||0)+(netDetails.unionDeduction||0);
+  const prPens=(netDetails.pension||0)+(netDetails.studyFund||0);
+  const prNetPct=prPct(netDetails.net), prTaxPct=prPct(prTaxes), prPensPct=prPct(prPens);
+  const dedBar=v=>`<i class="pr-ded-bar"><b style="width:${prPct(v).toFixed(1)}%"></b></i>`;
+  const dedAcc=(id,title,amount,body,extra='')=>`
+      <div class="payroll-accordion pr-ded">
+        <button type="button" class="payroll-toggle" data-payroll-toggle="${id}">
+          <span class="payroll-toggle-main"><span class="payroll-arrow"></span><strong>${title}</strong></span>
+          <span class="payroll-amount" dir="ltr">− ${currency(amount)}</span>
+        </button>
+        ${dedBar(amount)}
+        <div id="${id}" class="payroll-details hidden">${body}</div>
+      </div>`;
+  if(!filtered.length){
+    $('breakdown').innerHTML=`
+      <div class="pr-empty">
+        <span class="pr-empty-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg></span>
+        <strong>אין משמרות לחישוב בחודש זה</strong>
+        <small>ברגע שתוסיף משמרות, פירוט השכר, השעות הנוספות והנטו המשוער יופיעו כאן אוטומטית.</small>
+      </div>`;
+  } else {
   $('breakdown').innerHTML = `
     <div class="payroll-flow">
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="grossDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>מרכיבי שכר ברוטו</strong></span>
-          <span class="payroll-amount">${currency(totals.pay)}</span>
+      <div class="pr-sec"><i class="pr-dot pr-dot-blue"></i>שכר בסיס ותוספות</div>
+      <div class="payroll-accordion pr-gross">
+        <button type="button" class="payroll-toggle open" data-payroll-toggle="grossDetails">
+          <span class="payroll-toggle-main"><span class="payroll-arrow"></span><strong>סה״כ ברוטו</strong></span>
+          <span class="payroll-amount" dir="ltr">${currency(totals.pay)}</span>
         </button>
-        <div id="grossDetails" class="payroll-details hidden">${grossRows}</div>
+        <div id="grossDetails" class="payroll-details">${grossRows}</div>
       </div>
 
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="taxDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ניכוי מס הכנסה</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.tax)}</span>
-        </button>
-        <div id="taxDetails" class="payroll-details hidden">
+      <div class="pr-sec"><i class="pr-dot pr-dot-red"></i>ניכויים</div>
+      <div class="pr-ded-list">
+      ${dedAcc('taxDetails','ניכוי מס הכנסה',netDetails.tax,`
           <div class="payroll-row"><span>מס לפני זיכויים</span><span>${currency(netDetails.taxBeforeCredits)}</span></div>
           <div class="payroll-row"><span>נקודות זיכוי</span><span>${netDetails.creditPoints} × ${currency(netDetails.creditPointValue)}</span></div>
           <div class="payroll-row"><span>זיכוי מנקודות זיכוי</span><span>− ${currency(netDetails.taxCredits)}</span></div>
           ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי פנסיה (סעיף 45א · 35%)</span><span>− ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}
           <div class="payroll-row"><strong>מס הכנסה לאחר זיכויים</strong><strong>${currency(netDetails.tax)}</strong></div>
-          <div class="note" style="padding-top:8px">${netDetails.customTaxUsed?'מדרגות מס מותאמות מההגדרות.':'מדרגות ברירת מחדל 2026.'}</div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="nationalInsuranceDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ביטוח לאומי</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.nationalInsurance)}</span>
-        </button>
-        <div id="nationalInsuranceDetails" class="payroll-details hidden">
+          <div class="note" style="padding-top:8px">${netDetails.customTaxUsed?'מדרגות מס מותאמות מההגדרות.':'מדרגות ברירת מחדל 2026.'}</div>`)}
+      ${dedAcc('nationalInsuranceDetails','ביטוח לאומי',netDetails.nationalInsurance,`
           <div class="payroll-row"><span>ביטוח לאומי</span><span>${currency(netDetails.nationalInsurance)}</span></div>
-          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="healthInsuranceDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ביטוח בריאות</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.healthInsurance)}</span>
-        </button>
-        <div id="healthInsuranceDetails" class="payroll-details hidden">
+          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>`)}
+      ${dedAcc('healthInsuranceDetails','ביטוח בריאות',netDetails.healthInsurance,`
           <div class="payroll-row"><span>ביטוח בריאות</span><span>${currency(netDetails.healthInsurance)}</span></div>
-          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="pensionDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>פנסיה עובד</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.pension)}</span>
-        </button>
-        <div id="pensionDetails" class="payroll-details hidden">
+          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>`)}
+      ${dedAcc('pensionDetails','פנסיה עובד',netDetails.pension,`
           <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.pensionBaseHours} שע׳ × ${currency(Number(settings.baseRate||0))}, עד הברוטו)</span></span><span>${currency(netDetails.pensionBase)}</span></div>
           <div class="payroll-row"><span>אחוז פנסיה עובד</span><span>${netDetails.pensionPct}%</span></div>
           <div class="payroll-row"><strong>ניכוי פנסיה עובד</strong><strong>${currency(netDetails.pension)}</strong></div>
-          ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי מס הכנסה (סעיף 45א · 35%)</span><span>+ ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="studyFundDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>קרן השתלמות עובד</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.studyFund)}</span>
-        </button>
-        <div id="studyFundDetails" class="payroll-details hidden">
+          ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי מס הכנסה (סעיף 45א · 35%)</span><span>+ ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}`)}
+      ${dedAcc('studyFundDetails','קרן השתלמות עובד',netDetails.studyFund,`
           <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.studyFundBaseMode==='gross'?'לפי כל הברוטו':`שכר בסיס · ${netDetails.pensionBaseHours} שע׳`})</span></span><span>${currency(netDetails.studyFundBase)}</span></div>
           <div class="payroll-row"><span>אחוז קרן השתלמות</span><span>${netDetails.studyFundPct}%</span></div>
-          <div class="payroll-row"><strong>ניכוי קרן השתלמות</strong><strong>${currency(netDetails.studyFund)}</strong></div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="unionDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ניכוי ועד</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.unionDeduction)}</span>
-        </button>
-        <div id="unionDetails" class="payroll-details hidden">
+          <div class="payroll-row"><strong>ניכוי קרן השתלמות</strong><strong>${currency(netDetails.studyFund)}</strong></div>`)}
+      ${dedAcc('unionDetails','ניכוי ועד',netDetails.unionDeduction,`
           <div class="payroll-row"><span>אחוז ניכוי</span><span>${Number(settings.otherDeductPct||0)}%</span></div>
-          <div class="payroll-row"><span>סה״כ ניכוי ועד</span><span>${currency(netDetails.unionDeduction)}</span></div>
-        </div>
+          <div class="payroll-row"><span>סה״כ ניכוי ועד</span><span>${currency(netDetails.unionDeduction)}</span></div>`)}
       </div>
 
-      <div class="payroll-net">
-        <div><small>נטו משוער</small><strong>${currency(netDetails.net)}</strong></div>
-        <div style="text-align:left;opacity:.8">לאחר ניכויים</div>
+      <div class="payroll-net pr-hero">
+        <div class="pr-hero-main">
+          <span class="pr-hero-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>נטו משוער לתשלום</span>
+          <strong dir="ltr">${currency(netDetails.net)}</strong>
+        </div>
+        <span class="pr-hero-pill">הערכה בלבד</span>
       </div>
+
+      <div class="pr-split">
+        <div class="pr-split-bar" aria-hidden="true">
+          <i class="pr-seg-net" style="width:${prNetPct.toFixed(1)}%"></i><i class="pr-seg-tax" style="width:${prTaxPct.toFixed(1)}%"></i><i class="pr-seg-pen" style="width:${prPensPct.toFixed(1)}%"></i>
+        </div>
+        <div class="pr-split-legend">
+          <span><i class="pr-seg-net"></i>נטו (<b dir="ltr">${Math.round(prNetPct)}%</b>)</span>
+          <span><i class="pr-seg-tax"></i>מסים וניכויים (<b dir="ltr">${Math.round(prTaxPct)}%</b>)</span>
+          <span><i class="pr-seg-pen"></i>פנסיה והשתלמות (<b dir="ltr">${Math.round(prPensPct)}%</b>)</span>
+        </div>
+      </div>
+      <p class="pr-foot">החישוב מבוסס על הנתונים שהוזנו בהגדרות ועל המשמרות החודשיות.</p>
     </div>
   `;
+  }
 
   document.querySelectorAll('[data-payroll-toggle]').forEach(btn=>{
     btn.onclick=()=>{
       const target=$(btn.dataset.payrollToggle);
-      const arrow=btn.querySelector('.payroll-arrow');
       const opening=target.classList.contains('hidden');
       target.classList.toggle('hidden');
-      arrow.textContent=opening?'▼':'◀';
+      btn.classList.toggle('open',opening);
     };
   });
   renderLeaveBalanceUi();
@@ -6738,7 +6786,7 @@ function displayDdNumber(type,number){
 }
 function lineLabel(line){
   const t=getDdTables();
-  return t.lines?.[line]?.label || String(line||'');
+  return t.lines?.[line]?.label || ({red:'אדום',yellow:'צהוב',green:'ירוק'}[line]) || String(line||'');
 }
 function shiftLine(sh){
   const line=String(sh?.line||'').trim();
@@ -9795,12 +9843,12 @@ function samePeriodList(ym,dayLimit){
 }
 function pctDelta(current,previous){
   if(previous===0){
-    if(current===0) return {text:'ללא שינוי',cls:'same'};
-    return {text:'חדש לעומת 0 בחודש קודם',cls:'up'};
+    if(current===0) return {text:'0%',cls:'same'};
+    return {text:'▲ חדש',cls:'up'};
   }
   const pct=(current-previous)/previous*100;
-  if(Math.abs(pct)<0.05) return {text:'ללא שינוי',cls:'same'};
-  return {text:`${pct>0?'▲':'▼'} ${Math.abs(pct).toFixed(1)}%`,cls:pct>0?'up':'down'};
+  if(Math.abs(pct)<0.05) return {text:'0%',cls:'same'};
+  return {text:`${pct>0?'▲ +':'▼ -'}${Math.abs(pct).toFixed(1)}%`,cls:pct>0?'up':'down'};
 }
 function setCompareDelta(id,current,previous){
   const d=pctDelta(current,previous), el=$(id);
@@ -9816,15 +9864,32 @@ function historyMonths(endYm,count=6){
   for(let i=count-1;i>=0;i--) arr.push(addMonthsToYm(endYm,-i));
   return arr;
 }
-function renderMiniBarChart(containerId,rows,valueKey,formatter,currentYm){
+function compactBarCurrency(v){
+  const n=Number(v)||0;
+  if(n===0) return '₪0';
+  if(Math.abs(n)>=1000) return `₪${(n/1000).toFixed(1).replace(/\.0$/,'')}k`;
+  return `₪${Math.round(n)}`;
+}
+function compactBarHours(v){
+  const n=Math.round((Number(v)||0)*10)/10;
+  if(n===0) return '0ש׳';
+  return Number.isInteger(n) ? `${n}ש׳` : `${n.toFixed(1)}ש׳`;
+}
+function renderMiniBarChart(containerId,rows,valueKey,formatter,currentYm,barFormatter){
   const el=$(containerId); if(!el) return;
   const max=Math.max(0,...rows.map(r=>Number(r[valueKey])||0));
+  const fmtBar=barFormatter || formatter;
+  const curRow=rows.find(r=>r.ym===currentYm) || rows[rows.length-1];
+  const curValEl=el.closest('.chart-card')?.querySelector('[data-chart-current]');
+  if(curValEl && curRow){
+    curValEl.textContent=formatter(Number(curRow[valueKey])||0);
+  }
   el.innerHTML=rows.map(r=>{
     const v=Number(r[valueKey])||0;
-    const pct=max>0?Math.max(2,Math.round(v/max*100)):2;
+    const pct=max>0?(v>0?Math.max(6,Math.round(v/max*100)):0):0;
     const current=r.ym===currentYm?' mini-chart-current':'';
     return `<div class="mini-chart-col${current}" title="${escapeHtml(monthLabelHe(r.ym))}: ${escapeHtml(formatter(v))}">
-      <div class="mini-chart-value">${escapeHtml(formatter(v))}</div>
+      <div class="mini-chart-value" dir="ltr">${escapeHtml(fmtBar(v))}</div>
       <div class="mini-chart-bar-wrap"><div class="mini-chart-bar" style="height:${pct}%"></div></div>
       <div class="mini-chart-label">${escapeHtml(shortMonthLabel(r.ym))}</div>
     </div>`;
@@ -9879,14 +9944,14 @@ function renderDashboardAnalytics(){
     ? `ההשוואה היא לאותה נקודה בחודש: ${monthLabelHe(currentYm)} עד יום ${dayLimit} מול ${monthLabelHe(prevYm)} עד יום ${Math.min(dayLimit,prevDays)}. סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות.`
     : `השוואת חודש מלא: ${monthLabelHe(currentYm)} מול ${monthLabelHe(prevYm)} (סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות).`;
   const rows=historyMonths(currentYm,6).map(ym=>({ym,...analyticsTotalsForMonth(ym)}));
-  renderMiniBarChart('grossHistoryChart',rows,'gross',v=>currency(v),currentYm);
-  renderMiniBarChart('netHistoryChart',rows,'net',v=>currency(v),currentYm);
-  renderMiniBarChart('hoursHistoryChart',rows,'hours',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('regularHistoryChart',rows,'regular',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('ot125HistoryChart',rows,'ot125',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('ot150HistoryChart',rows,'ot150',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('saturdayHistoryChart',rows,'saturday',v=>`${v.toFixed(1)}ש׳`,currentYm);
-  renderMiniBarChart('nightHistoryChart',rows,'night',v=>`${v.toFixed(1)}ש׳`,currentYm);
+  renderMiniBarChart('grossHistoryChart',rows,'gross',v=>currency(v),currentYm,compactBarCurrency);
+  renderMiniBarChart('netHistoryChart',rows,'net',v=>currency(v),currentYm,compactBarCurrency);
+  renderMiniBarChart('hoursHistoryChart',rows,'hours',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('regularHistoryChart',rows,'regular',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('ot125HistoryChart',rows,'ot125',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('ot150HistoryChart',rows,'ot150',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('saturdayHistoryChart',rows,'saturday',v=>compactBarHours(v),currentYm,compactBarHours);
+  renderMiniBarChart('nightHistoryChart',rows,'night',v=>compactBarHours(v),currentYm,compactBarHours);
   applyAnalyticsChartLayout(analyticsChartLayoutDraft.length?analyticsChartLayoutDraft:getSavedAnalyticsChartLayout());
 }
 function shiftValueWeekdayLabel(day){
@@ -10365,12 +10430,14 @@ function renderCalendarJumpPicker(){
       const chosenYm=btn.dataset.calJumpYm;
       if(!chosenYm) return;
       setCalendarJumpPickerOpen(false);
+      pendingCalAnim='view';
       setActiveAppMonth(chosenYm);
     };
   });
 }
 
-function renderDashboardCalendar(){
+let pendingCalAnim='';
+function renderDashboardCalendar(opts={}){
   const todayIso=localDateIso();
   const ym=dashboardCalendarMonth||todayIso.slice(0,7);
   if(!dashboardCalendarWeekStart){
@@ -10391,42 +10458,80 @@ function renderDashboardCalendar(){
   if(weekdaysEl) weekdaysEl.classList.toggle('hidden',isWeek);
   if(grid) grid.classList.toggle('is-week-view',isWeek);
 
+  const CHEVRON_LEFT_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
+  const PLUS_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
   if(isWeek){
     $('calendarTitle').textContent=weekRangeTitleHe(dashboardCalendarWeekStart);
     const rows=[];
     for(let i=0;i<7;i++){
       const date=addDaysIso(dashboardCalendarWeekStart,i);
       const dayNum=Number(date.slice(8,10));
+      const isToday=date===todayIso;
+      const isWeekend=i===5 || i===6;
       const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
       const first=items[0];
       const events=calendarEventsForDate(date);
       const isLeave=first && isLeaveShift(first);
+      const isSick=first && first.dayType==='sick';
+      const isVacation=first && first.dayType==='vacation';
+      const isSplit=first && !isLeave && first.dayType==='split';
+      const lineKey=first && !isLeave ? shiftLine(first) : '';
+      const lineStr=first && !isLeave ? lineLabel(lineKey) : '';
       const dd=isLeave
-        ? (first.dayType==='sick'?'יום מחלה':'יום חופש')
+        ? (isSick?'יום מחלה':'יום חופש')
         : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : (first?'משמרת':''));
-      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
-      const lineStr=first && !isLeave ? lineLabel(shiftLine(first)) : '';
-      const timeStr=first && !isLeave ? `${first.start||''}–${first.end||''}` : '';
-      const cls=['cal-week-row',items.length?'has-shift':'',date===todayIso?'today':''].filter(Boolean).join(' ');
+      const endHm=first && !isLeave
+        ? ((isSplit && first.splitEnd2 && !first.splitDidNotReturn) ? first.splitEnd2 : (first.end||''))
+        : '';
+      const timeStr=first && !isLeave && (first.start||endHm) ? `${first.start||''}–${endHm}` : '';
+      const leaveSub=isLeave
+        ? (first.leavePayPercent!==undefined && first.leavePayPercent!==null && first.leavePayPercent!==''
+            ? `תשלום ${first.leavePayPercent}%`
+            : (isVacation?'תשלום 100%':'יום מחלה מתועד'))
+        : '';
+      const rowCls=[
+        'cal-week-row',
+        items.length?'has-shift':'is-empty',
+        isSplit?'is-split':'',
+        isSick?'is-sick-cell':'',
+        isVacation?'is-vacation-cell':'',
+        isToday?'today':'',
+        isWeekend?'is-weekend':''
+      ].filter(Boolean).join(' ');
       const evHtml=events.length
         ? `<div class="cal-week-events">${events.slice(0,3).map(ev=>`<span class="cal-week-ev"><i class="calendar-dot event-${ev.kind}"></i>${escapeHtml(ev.name)}</span>`).join('')}</div>`
         : '';
-      rows.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+      let mainHtml='';
+      if(first){
+        const titleText=isLeave
+          ? dd
+          : (isSplit ? `${dd} · פיצול` : `${dd}${lineStr?` · ${lineStr}`:''}`);
+        const badgeHtml=[
+          isSplit ? '<span class="cal-week-pill is-split">פיצול</span>' : '',
+          isToday ? '<span class="cal-week-pill is-today">היום</span>' : '',
+          items.length>1 ? `<span class="cal-week-pill is-more" dir="ltr">+${items.length-1}</span>` : ''
+        ].filter(Boolean).join('');
+        const dotHtml=!isLeave && lineKey ? `<i class="cal-line-dot line-${escapeHtml(lineKey)}" aria-hidden="true"></i>` : '';
+        mainHtml=`<div class="cal-week-shift-line">
+            <span class="cal-week-title">${escapeHtml(titleText)}</span>
+            ${dotHtml}
+            ${badgeHtml}
+          </div>
+          ${timeStr?`<span class="cal-week-hours" dir="ltr">${escapeHtml(timeStr)}</span>`:(leaveSub?`<span class="cal-week-sub">${escapeHtml(leaveSub)}</span>`:'')}`;
+      }else{
+        mainHtml=`<span class="cal-week-empty">יום חופשי / ללא משמרת</span>`;
+      }
+      rows.push(`<button type="button" class="${rowCls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
         <div class="cal-week-date">
           <span class="cal-week-dow">${HEBREW_DOW_SHORT[i]}</span>
           <span class="cal-week-daynum">${dayNum}</span>
         </div>
         <div class="cal-week-main">
-          ${first
-            ? `<div class="cal-week-shift-line">
-                <span class="cal-week-dd${ddCls}">${escapeHtml(dd)}${lineStr?` · ${escapeHtml(lineStr)}`:''}</span>
-                ${timeStr?`<span class="cal-week-hours">${escapeHtml(timeStr)}</span>`:''}
-                ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
-              </div>`
-            : `<span class="cal-week-empty">ללא משמרת</span>`}
+          ${mainHtml}
           ${evHtml}
         </div>
-        <span class="cal-week-arrow" aria-hidden="true">‹</span>
+        <span class="cal-week-arrow${first?'':' is-add'}" aria-hidden="true">${first?CHEVRON_LEFT_SVG:PLUS_SVG}</span>
       </button>`);
     }
     grid.innerHTML=rows.join('');
@@ -10435,31 +10540,81 @@ function renderDashboardCalendar(){
     $('calendarTitle').textContent=monthLabelHe(ym);
     const firstDay=new Date(y,m-1,1).getDay();
     const days=new Date(y,m,0).getDate();
+    const prevMonthDays=new Date(y,m-1,0).getDate();
     const cells=[];
 
-    for(let i=0;i<firstDay;i++) cells.push('<div class="calendar-day empty"></div>');
+    for(let i=0;i<firstDay;i++){
+      const prevNum=prevMonthDays-firstDay+1+i;
+      cells.push(`<div class="calendar-day empty" aria-hidden="true"><span class="calendar-num">${prevNum}</span></div>`);
+    }
 
     for(let day=1;day<=days;day++){
       const date=`${ym}-${String(day).padStart(2,'0')}`;
+      const isToday=date===todayIso;
       const items=shifts.filter(sh=>sh.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
       const first=items[0];
       const events=calendarEventsForDate(date);
       const isLeave=first && isLeaveShift(first);
+      const isSick=first && first.dayType==='sick';
+      const isVacation=first && first.dayType==='vacation';
+      const isSplit=first && !isLeave && first.dayType==='split';
+      const lineKey=first && !isLeave ? shiftLine(first) : '';
       const dd=isLeave
-        ? (first.dayType==='sick'?'מחלה':'חופש')
+        ? (isSick?'מחלה':'חופש')
         : (first && first.ddType && first.ddNumber!=='' ? displayDdNumber(first.ddType,first.ddNumber) : '');
-      const ddCls=isLeave?(first.dayType==='sick'?' is-sick':' is-vacation'):'';
-      const cls=['calendar-day',items.length?'has-shift':'',events.length?'has-event':'',date===todayIso?'today':''].filter(Boolean).join(' ');
-      const marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
+      const ddCls=isLeave?(isSick?' is-sick':' is-vacation'):(isSplit?' is-split':'');
+      const cls=[
+        'calendar-day',
+        items.length?'has-shift':'',
+        items.length>1?'has-more':'',
+        isSplit?'is-split':'',
+        isSick?'is-sick-cell':'',
+        isVacation?'is-vacation-cell':'',
+        events.length?'has-event':'',
+        isToday?'today':''
+      ].filter(Boolean).join(' ');
+
+      let marks='';
+      if(events.length){
+        marks=events.slice(0,3).map(ev=>`<i class="calendar-dot event-${ev.kind}" title="${escapeHtml(ev.name)}"></i>`).join('');
+      }else if(first && !isLeave){
+        const dotCls=isSplit ? 'line-yellow' : `line-${escapeHtml(lineKey||'red')}`;
+        marks=`<i class="calendar-dot cal-line-dot ${dotCls}"></i>`;
+      }
 
       cells.push(`<button type="button" class="${cls}" data-calendar-date="${date}" aria-label="${escapeHtml(date)}">
+        ${items.length>1?`<span class="calendar-more" dir="ltr">+${items.length-1}</span>`:''}
         <span class="calendar-num">${day}</span>
         ${first?`<span class="calendar-dd${ddCls}">${escapeHtml(dd||'משמרת')}</span>`:''}
-        ${items.length>1?`<span class="calendar-more">+${items.length-1}</span>`:''}
         ${marks?`<span class="calendar-event-marks">${marks}</span>`:''}
       </button>`);
     }
+
+    const rem=cells.length%7;
+    if(rem>0){
+      const trailing=7-rem;
+      for(let d=1;d<=trailing;d++){
+        cells.push(`<div class="calendar-day empty" aria-hidden="true"><span class="calendar-num">${d}</span></div>`);
+      }
+    }
     grid.innerHTML=cells.join('');
+  }
+
+  const animMode=opts.animate || pendingCalAnim;
+  pendingCalAnim='';
+  if(animMode && grid){
+    const animCls=animMode==='next'
+      ? 'm3-cal-slide-next'
+      : (animMode==='prev' ? 'm3-cal-slide-prev' : 'm3-view-enter');
+    grid.classList.remove('m3-view-enter','m3-cal-slide-next','m3-cal-slide-prev');
+    void grid.offsetWidth;
+    grid.classList.add(animCls);
+    const titleEl=$('calendarTitle');
+    if(titleEl){
+      titleEl.classList.remove('m3-cal-title-pop');
+      void titleEl.offsetWidth;
+      titleEl.classList.add('m3-cal-title-pop');
+    }
   }
 
   grid.querySelectorAll('[data-calendar-date]').forEach(btn=>{
@@ -10515,16 +10670,18 @@ document.querySelectorAll('[data-cal-view]').forEach(btn=>{
         : weekStartSundayIso(`${ym}-01`);
     }
     setCalendarJumpPickerOpen(false);
-    renderDashboardCalendar();
+    renderDashboardCalendar({animate:'view'});
   });
 });
 $('calendarTodayBtn')?.addEventListener('click',()=>{
   const todayIso=localDateIso();
   dashboardCalendarWeekStart=weekStartSundayIso(todayIso);
   setCalendarJumpPickerOpen(false);
+  pendingCalAnim='view';
   setActiveAppMonth(todayIso.slice(0,7));
 });
 $('calendarPrev').onclick=()=>{
+  pendingCalAnim='prev';
   if(dashboardCalendarView==='week'){
     dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),-7);
     const weekYm=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
@@ -10535,6 +10692,7 @@ $('calendarPrev').onclick=()=>{
   }
 };
 $('calendarNext').onclick=()=>{
+  pendingCalAnim='next';
   if(dashboardCalendarView==='week'){
     dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),7);
     const weekYm=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
