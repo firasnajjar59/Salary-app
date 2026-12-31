@@ -6299,124 +6299,131 @@ function renderSummary(){
         </div>`).join('')
     : `<div class="muted" style="padding:10px 0">אין תוספות מיוחדות בחודש זה.</div>`;
 
+  const PR_IC={
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    bolt:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/>',
+    moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/>',
+    train:'<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+  };
+  const prRow=(ic,label,sub,amt,tone='')=>`
+    <div class="payroll-row pr-tile ${tone}">
+      <span class="pr-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${PR_IC[ic]||PR_IC.plus}</svg></span>
+      <span class="pr-txt"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span>
+      <span class="pr-amt" dir="ltr">${amt}</span>
+    </div>`;
   const grossRows = `
-    <div class="payroll-row"><span>שעות רגילות / תעריף יום</span><span>${currency(totals.regPay)}</span></div>
-    ${totals.saturdayMin?`<div class="payroll-row"><span>שבת 225% <span class="muted">(${fmtMin(totals.saturdayMin)} שעות)</span></span><span>${currency(totals.saturdayPay)}</span></div>`:''}
-    ${totals.sickCount?`<div class="payroll-row"><span>ימי מחלה <span class="muted">(${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'})</span></span><span>${currency(totals.sickPay)}</span></div>`:''}
-    ${totals.vacationCount?`<div class="payroll-row"><span>ימי חופש <span class="muted">(${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'})</span></span><span>${currency(totals.vacationPay)}</span></div>`:''}
-    <div class="payroll-row"><span>שעות נוספות 125%</span><span>${currency(totals.ot1Pay)}</span></div>
-    <div class="payroll-row"><span>שעות נוספות 150%</span><span>${currency(totals.ot2Pay)}</span></div>
-    <div class="payroll-row"><span>תוספת לילה</span><span>${currency(totals.nightExtra)}</span></div>
-    <div class="payroll-row">
-      <span>נסיעות <span class="muted">(${travelInfo.workDays} ימים × ${currency(travelInfo.perDay)}${travelInfo.cap>0?`, תקרה ${currency(travelInfo.cap)}`:''})</span></span>
-      <span>${currency(totals.travel)}</span>
-    </div>
-    <div class="payroll-row"><span>אש״ל</span><span>${currency(totals.perDiem)}</span></div>
-    <div class="payroll-row"><span>תוספות מיוחדות</span><span>${currency(totals.specialPay)}</span></div>
-    ${specialDetails}
-    <div class="payroll-row"><span>תוספת ידנית</span><span>${currency(totals.bonus)}</span></div>
+    ${prRow('clock','שעות רגילות / תעריף יום',totals.regWorkMin?`${fmtMin(totals.regWorkMin)} שעות`:'',currency(totals.regPay))}
+    ${totals.saturdayMin?prRow('sun','שבת <span class="pr-chip" dir="ltr">225%</span>',`${fmtMin(totals.saturdayMin)} שעות`,currency(totals.saturdayPay),'pr-ot'):''}
+    ${totals.sickCount?prRow('cal','ימי מחלה',`${totals.sickCount} ${totals.sickCount===1?'יום':'ימים'}`,currency(totals.sickPay)):''}
+    ${totals.vacationCount?prRow('cal','ימי חופש',`${totals.vacationCount} ${totals.vacationCount===1?'יום':'ימים'}`,currency(totals.vacationPay)):''}
+    ${prRow('bolt','שעות נוספות <span class="pr-chip" dir="ltr">125%</span>',totals.ot1Min?`${fmtMin(totals.ot1Min)} שעות`:'',currency(totals.ot1Pay),'pr-ot')}
+    ${prRow('bolt','שעות נוספות <span class="pr-chip" dir="ltr">150%</span>',totals.ot2Min?`${fmtMin(totals.ot2Min)} שעות`:'',currency(totals.ot2Pay),'pr-ot')}
+    ${prRow('moon','תוספת לילה',totals.nightMin?`${fmtMin(totals.nightMin)} שעות לילה`:'',currency(totals.nightExtra))}
+    ${prRow('train','נסיעות',`${travelInfo.workDays} ימים × ${currency(travelInfo.perDay)}${travelInfo.cap>0?`, תקרה ${currency(travelInfo.cap)}`:''}`,currency(totals.travel))}
+    ${Number(totals.perDiem)?prRow('plus','אש״ל','',currency(totals.perDiem)):''}
+    ${Number(totals.specialPay)?prRow('plus','תוספות מיוחדות','',currency(totals.specialPay)):''}
+    ${specialItems.map(([name,count,amount])=>prRow('plus',name,`× ${count}`,currency(amount))).join('')}
+    ${Number(totals.bonus)?prRow('plus','תוספת ידנית','',currency(totals.bonus)):''}
   `;
 
   const settings=getSettings();
   const creditPoints=Number(settings.creditPoints||0);
 
+  const prGross=Number(totals.pay)||0;
+  const prPct=v=>prGross>0?Math.max(0,Math.min(100,(Number(v)||0)/prGross*100)):0;
+  const prTaxes=(netDetails.tax||0)+(netDetails.nationalInsurance||0)+(netDetails.healthInsurance||0)+(netDetails.unionDeduction||0);
+  const prPens=(netDetails.pension||0)+(netDetails.studyFund||0);
+  const prNetPct=prPct(netDetails.net), prTaxPct=prPct(prTaxes), prPensPct=prPct(prPens);
+  const dedBar=v=>`<i class="pr-ded-bar"><b style="width:${prPct(v).toFixed(1)}%"></b></i>`;
+  const dedAcc=(id,title,amount,body,extra='')=>`
+      <div class="payroll-accordion pr-ded">
+        <button type="button" class="payroll-toggle" data-payroll-toggle="${id}">
+          <span class="payroll-toggle-main"><span class="payroll-arrow"></span><strong>${title}</strong></span>
+          <span class="payroll-amount" dir="ltr">− ${currency(amount)}</span>
+        </button>
+        ${dedBar(amount)}
+        <div id="${id}" class="payroll-details hidden">${body}</div>
+      </div>`;
+  if(!filtered.length){
+    $('breakdown').innerHTML=`
+      <div class="pr-empty">
+        <span class="pr-empty-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg></span>
+        <strong>אין משמרות לחישוב בחודש זה</strong>
+        <small>ברגע שתוסיף משמרות, פירוט השכר, השעות הנוספות והנטו המשוער יופיעו כאן אוטומטית.</small>
+      </div>`;
+  } else {
   $('breakdown').innerHTML = `
     <div class="payroll-flow">
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="grossDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>מרכיבי שכר ברוטו</strong></span>
-          <span class="payroll-amount">${currency(totals.pay)}</span>
+      <div class="pr-sec"><i class="pr-dot pr-dot-blue"></i>שכר בסיס ותוספות</div>
+      <div class="payroll-accordion pr-gross">
+        <button type="button" class="payroll-toggle open" data-payroll-toggle="grossDetails">
+          <span class="payroll-toggle-main"><span class="payroll-arrow"></span><strong>סה״כ ברוטו</strong></span>
+          <span class="payroll-amount" dir="ltr">${currency(totals.pay)}</span>
         </button>
-        <div id="grossDetails" class="payroll-details hidden">${grossRows}</div>
+        <div id="grossDetails" class="payroll-details">${grossRows}</div>
       </div>
 
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="taxDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ניכוי מס הכנסה</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.tax)}</span>
-        </button>
-        <div id="taxDetails" class="payroll-details hidden">
+      <div class="pr-sec"><i class="pr-dot pr-dot-red"></i>ניכויים</div>
+      <div class="pr-ded-list">
+      ${dedAcc('taxDetails','ניכוי מס הכנסה',netDetails.tax,`
           <div class="payroll-row"><span>מס לפני זיכויים</span><span>${currency(netDetails.taxBeforeCredits)}</span></div>
           <div class="payroll-row"><span>נקודות זיכוי</span><span>${netDetails.creditPoints} × ${currency(netDetails.creditPointValue)}</span></div>
           <div class="payroll-row"><span>זיכוי מנקודות זיכוי</span><span>− ${currency(netDetails.taxCredits)}</span></div>
           ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי פנסיה (סעיף 45א · 35%)</span><span>− ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}
           <div class="payroll-row"><strong>מס הכנסה לאחר זיכויים</strong><strong>${currency(netDetails.tax)}</strong></div>
-          <div class="note" style="padding-top:8px">${netDetails.customTaxUsed?'מדרגות מס מותאמות מההגדרות.':'מדרגות ברירת מחדל 2026.'}</div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="nationalInsuranceDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ביטוח לאומי</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.nationalInsurance)}</span>
-        </button>
-        <div id="nationalInsuranceDetails" class="payroll-details hidden">
+          <div class="note" style="padding-top:8px">${netDetails.customTaxUsed?'מדרגות מס מותאמות מההגדרות.':'מדרגות ברירת מחדל 2026.'}</div>`)}
+      ${dedAcc('nationalInsuranceDetails','ביטוח לאומי',netDetails.nationalInsurance,`
           <div class="payroll-row"><span>ביטוח לאומי</span><span>${currency(netDetails.nationalInsurance)}</span></div>
-          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="healthInsuranceDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ביטוח בריאות</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.healthInsurance)}</span>
-        </button>
-        <div id="healthInsuranceDetails" class="payroll-details hidden">
+          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>`)}
+      ${dedAcc('healthInsuranceDetails','ביטוח בריאות',netDetails.healthInsurance,`
           <div class="payroll-row"><span>ביטוח בריאות</span><span>${currency(netDetails.healthInsurance)}</span></div>
-          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="pensionDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>פנסיה עובד</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.pension)}</span>
-        </button>
-        <div id="pensionDetails" class="payroll-details hidden">
+          <div class="note" style="padding-top:8px">${netDetails.customInsuranceUsed?'מדרגות מותאמות מההגדרות.':'ברירת מחדל 2026.'}</div>`)}
+      ${dedAcc('pensionDetails','פנסיה עובד',netDetails.pension,`
           <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.pensionBaseHours} שע׳ × ${currency(Number(settings.baseRate||0))}, עד הברוטו)</span></span><span>${currency(netDetails.pensionBase)}</span></div>
           <div class="payroll-row"><span>אחוז פנסיה עובד</span><span>${netDetails.pensionPct}%</span></div>
           <div class="payroll-row"><strong>ניכוי פנסיה עובד</strong><strong>${currency(netDetails.pension)}</strong></div>
-          ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי מס הכנסה (סעיף 45א · 35%)</span><span>+ ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="studyFundDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>קרן השתלמות עובד</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.studyFund)}</span>
-        </button>
-        <div id="studyFundDetails" class="payroll-details hidden">
+          ${netDetails.pensionTaxCredit>0?`<div class="payroll-row"><span>זיכוי מס הכנסה (סעיף 45א · 35%)</span><span>+ ${currency(netDetails.pensionTaxCredit)}</span></div>`:''}`)}
+      ${dedAcc('studyFundDetails','קרן השתלמות עובד',netDetails.studyFund,`
           <div class="payroll-row"><span>בסיס לחישוב <span class="muted">(${netDetails.studyFundBaseMode==='gross'?'לפי כל הברוטו':`שכר בסיס · ${netDetails.pensionBaseHours} שע׳`})</span></span><span>${currency(netDetails.studyFundBase)}</span></div>
           <div class="payroll-row"><span>אחוז קרן השתלמות</span><span>${netDetails.studyFundPct}%</span></div>
-          <div class="payroll-row"><strong>ניכוי קרן השתלמות</strong><strong>${currency(netDetails.studyFund)}</strong></div>
-        </div>
-      </div>
-
-      <div class="payroll-accordion">
-        <button type="button" class="payroll-toggle" data-payroll-toggle="unionDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow">◀</span><strong>ניכוי ועד</strong></span>
-          <span class="payroll-amount">− ${currency(netDetails.unionDeduction)}</span>
-        </button>
-        <div id="unionDetails" class="payroll-details hidden">
+          <div class="payroll-row"><strong>ניכוי קרן השתלמות</strong><strong>${currency(netDetails.studyFund)}</strong></div>`)}
+      ${dedAcc('unionDetails','ניכוי ועד',netDetails.unionDeduction,`
           <div class="payroll-row"><span>אחוז ניכוי</span><span>${Number(settings.otherDeductPct||0)}%</span></div>
-          <div class="payroll-row"><span>סה״כ ניכוי ועד</span><span>${currency(netDetails.unionDeduction)}</span></div>
-        </div>
+          <div class="payroll-row"><span>סה״כ ניכוי ועד</span><span>${currency(netDetails.unionDeduction)}</span></div>`)}
       </div>
 
-      <div class="payroll-net">
-        <div><small>נטו משוער</small><strong>${currency(netDetails.net)}</strong></div>
-        <div style="text-align:left;opacity:.8">לאחר ניכויים</div>
+      <div class="payroll-net pr-hero">
+        <div class="pr-hero-main">
+          <span class="pr-hero-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>נטו משוער לתשלום</span>
+          <strong dir="ltr">${currency(netDetails.net)}</strong>
+        </div>
+        <span class="pr-hero-pill">הערכה בלבד</span>
       </div>
+
+      <div class="pr-split">
+        <div class="pr-split-bar" aria-hidden="true">
+          <i class="pr-seg-net" style="width:${prNetPct.toFixed(1)}%"></i><i class="pr-seg-tax" style="width:${prTaxPct.toFixed(1)}%"></i><i class="pr-seg-pen" style="width:${prPensPct.toFixed(1)}%"></i>
+        </div>
+        <div class="pr-split-legend">
+          <span><i class="pr-seg-net"></i>נטו (<b dir="ltr">${Math.round(prNetPct)}%</b>)</span>
+          <span><i class="pr-seg-tax"></i>מסים וניכויים (<b dir="ltr">${Math.round(prTaxPct)}%</b>)</span>
+          <span><i class="pr-seg-pen"></i>פנסיה והשתלמות (<b dir="ltr">${Math.round(prPensPct)}%</b>)</span>
+        </div>
+      </div>
+      <p class="pr-foot">החישוב מבוסס על הנתונים שהוזנו בהגדרות ועל המשמרות החודשיות.</p>
     </div>
   `;
+  }
 
   document.querySelectorAll('[data-payroll-toggle]').forEach(btn=>{
     btn.onclick=()=>{
       const target=$(btn.dataset.payrollToggle);
-      const arrow=btn.querySelector('.payroll-arrow');
       const opening=target.classList.contains('hidden');
       target.classList.toggle('hidden');
-      arrow.textContent=opening?'▼':'◀';
+      btn.classList.toggle('open',opening);
     };
   });
   renderLeaveBalanceUi();

@@ -3446,6 +3446,75 @@ html[data-theme="dark"] #summaryMonthCard{--sm-hero1:#2563EB;--sm-hero2:#171E2B;
 #summaryMonthCard .sum-foot svg{margin-top:1px}
 @media (prefers-reduced-motion:reduce){#summaryMonthCard .sum-hero,#summaryMonthCard .sum-tile{animation:none}}
 
+/* ==========================================================
+   23. Stitch Payroll Calculation widget (#payrollCard)
+   ========================================================== */
+@keyframes m3PrRow{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@keyframes m3PrBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#payrollCard{--pr-tile:#EEF3FB;--pr-text:#191B23;--pr-muted:#434655;--pr-ic-bg:#DBE1FF;--pr-ic:#00174B;--pr-amber-bg:#FEF3C7;--pr-amber:#2F1500;--pr-sub-bg:#DBE1FF;--pr-sub:#00174B;--pr-red:#93000B;--pr-red-bar:#DC2626;--pr-track:#E5ECF8;--pr-h1:#DCFCE7;--pr-h2:#EEF3FB;--pr-hon:#002109;--pr-hpill:#fff;--pr-net:#006E2D;--pr-tax:#DC2626;--pr-pen:#2563EB;--pr-chip:#fff}
+html[data-theme="dark"] #payrollCard{--pr-tile:#212B3D;--pr-text:#E1E2ED;--pr-muted:#C3C6D7;--pr-ic-bg:#2563EB;--pr-ic:#EEEFFF;--pr-amber-bg:#6E3900;--pr-amber:#FFDCC3;--pr-sub-bg:#2563EB;--pr-sub:#EEEFFF;--pr-red:#FFB4AB;--pr-red-bar:#FFB4AB;--pr-track:#283347;--pr-h1:#005320;--pr-h2:#171E2B;--pr-hon:#7FFC97;--pr-hpill:#0F141E;--pr-net:#62DF7D;--pr-tax:#FFB4AB;--pr-pen:#B4C5FF;--pr-chip:#0F141E}
+#payrollCard svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#payrollCard .pr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#payrollCard .pr-head-title{display:flex;align-items:center;gap:8px}
+#payrollCard .pr-head h2{margin:0;font-size:18px;font-weight:700;color:var(--pr-text)}
+#payrollCard .pr-head-ic{width:36px;height:36px;border-radius:16px;background:var(--pr-ic-bg);color:var(--pr-ic);display:flex;align-items:center;justify-content:center}
+#payrollCard .pr-head-ic svg{width:20px;height:20px}
+#payrollCard .pr-export{display:inline-flex!important;align-items:center;gap:4px;width:auto!important;min-height:0!important;border-radius:999px!important;padding:6px 12px!important;font-size:12px!important;font-weight:600}
+#payrollCard .pr-export svg{width:16px;height:16px}
+#payrollCard .payroll-flow{display:flex;flex-direction:column;gap:8px}
+#payrollCard .pr-sec{display:flex;align-items:center;gap:4px;padding:4px 4px 0;font-size:12px;font-weight:600;color:var(--pr-muted)}
+#payrollCard .pr-dot{width:8px;height:8px;border-radius:999px;display:inline-block;margin-inline-end:4px}
+#payrollCard .pr-dot-blue{background:#2563EB}#payrollCard .pr-dot-red{background:#DC2626}
+#payrollCard .payroll-accordion{border:0!important;border-radius:16px!important;background:transparent!important;overflow:visible}
+#payrollCard .payroll-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;cursor:pointer;color:var(--pr-text);background:var(--pr-tile)!important;border-radius:16px;padding:12px!important;font-family:inherit}
+#payrollCard .payroll-toggle strong{font-size:15px;font-weight:600}
+#payrollCard .payroll-amount{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:inherit}
+#payrollCard .payroll-arrow{width:20px;flex:0 0 20px;display:inline-block;position:relative;height:20px;transition:transform var(--m3-dur-press,160ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1))}
+#payrollCard .payroll-arrow::before{content:"";position:absolute;inset:5px 6px;border-inline-start:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-1px,-1px);opacity:.7}
+#payrollCard .payroll-toggle.open .payroll-arrow{transform:rotate(180deg)}
+#payrollCard .pr-gross .payroll-toggle{background:var(--pr-sub-bg)!important;color:var(--pr-sub)}
+#payrollCard .pr-gross .payroll-amount{font-size:20px;font-weight:800}
+#payrollCard .payroll-details{border:0!important;padding:8px 0 0!important;display:flex;flex-direction:column;gap:4px}
+#payrollCard .payroll-details.hidden{display:none!important}
+#payrollCard .payroll-details .payroll-row:not(.pr-tile){display:flex;justify-content:space-between;gap:12px;padding:8px 12px!important;border:0!important;border-radius:12px;background:var(--pr-tile);font-size:13px;color:var(--pr-text)}
+#payrollCard .payroll-details .note{padding:4px 12px}
+#payrollCard .pr-tile{display:flex!important;align-items:center;gap:8px;background:var(--pr-tile)!important;border:0!important;border-radius:16px;padding:12px!important;color:var(--pr-text);animation:m3PrRow var(--m3-dur-view,320ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#payrollCard .pr-tile:nth-child(2){animation-delay:40ms}#payrollCard .pr-tile:nth-child(3){animation-delay:80ms}#payrollCard .pr-tile:nth-child(4){animation-delay:120ms}#payrollCard .pr-tile:nth-child(5){animation-delay:160ms}#payrollCard .pr-tile:nth-child(n+6){animation-delay:200ms}
+#payrollCard .pr-tile.pr-ot{background:var(--pr-amber-bg)!important;color:var(--pr-amber)}
+#payrollCard .pr-ico{width:32px;height:32px;flex:0 0 32px;border-radius:999px;background:var(--pr-ic-bg);color:var(--pr-ic);display:flex;align-items:center;justify-content:center}
+#payrollCard .pr-ot .pr-ico{background:var(--pr-chip);color:var(--pr-amber)}
+#payrollCard .pr-ico svg{width:16px;height:16px}
+#payrollCard .pr-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+#payrollCard .pr-txt b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#payrollCard .pr-txt small{font-size:12px;opacity:.8;font-variant-numeric:tabular-nums}
+#payrollCard .pr-chip{display:inline-block;border-radius:999px;background:var(--pr-chip);padding:1px 6px;font-size:11px;font-weight:600}
+#payrollCard .pr-amt{flex:none;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+#payrollCard .pr-ded-list{display:flex;flex-direction:column;gap:8px;background:var(--pr-tile);border-radius:16px;padding:8px}
+#payrollCard .pr-ded .payroll-toggle{background:transparent!important;padding:8px 4px 4px!important;border-radius:12px}
+#payrollCard .pr-ded .payroll-toggle strong{font-weight:500}
+#payrollCard .pr-ded .payroll-amount{color:var(--pr-red);font-size:14px}
+#payrollCard .pr-ded-bar{display:block;height:4px;border-radius:999px;background:var(--pr-track);overflow:hidden;margin:0 4px 4px}
+#payrollCard .pr-ded-bar b{display:block;height:100%;border-radius:999px;background:var(--pr-red-bar);transform-origin:right center;animation:m3PrBar var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) both}
+#payrollCard .pr-hero{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 0!important;border-radius:24px!important;padding:16px!important;background:linear-gradient(to bottom left,var(--pr-h1),var(--pr-h2))!important;color:var(--pr-hon)!important}
+#payrollCard .pr-hero-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+#payrollCard .pr-hero-label{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600}
+#payrollCard .pr-hero-label svg{width:16px;height:16px}
+#payrollCard .pr-hero strong{font-size:36px!important;line-height:1;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;text-align:right}
+#payrollCard .pr-hero-pill{flex:none;border-radius:999px;background:var(--pr-hpill);padding:4px 8px;font-size:12px;font-weight:500}
+#payrollCard .pr-split{display:flex;flex-direction:column;gap:8px}
+#payrollCard .pr-split-bar{display:flex;width:100%;height:10px;border-radius:999px;overflow:hidden;background:var(--pr-track);transform-origin:right center;animation:m3PrBar var(--m3-dur-sheet,420ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1)) 120ms both}
+#payrollCard .pr-split-bar i{display:block;height:100%}
+#payrollCard .pr-seg-net{background:var(--pr-net)}#payrollCard .pr-seg-tax{background:var(--pr-tax)}#payrollCard .pr-seg-pen{background:var(--pr-pen)}
+#payrollCard .pr-split-legend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font-size:12px;color:var(--pr-muted)}
+#payrollCard .pr-split-legend span{display:inline-flex;align-items:center;gap:4px}
+#payrollCard .pr-split-legend i{width:10px;height:10px;border-radius:999px;display:inline-block}
+#payrollCard .pr-foot{margin:0;font-size:12px;line-height:16px;color:var(--pr-muted)}
+#payrollCard .pr-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:24px 16px;border-radius:16px;background:var(--pr-tile);color:var(--pr-text)}
+#payrollCard .pr-empty-ic{width:48px;height:48px;border-radius:999px;background:var(--pr-ic-bg);color:var(--pr-ic);display:flex;align-items:center;justify-content:center}
+#payrollCard .pr-empty-ic svg{width:24px;height:24px}
+#payrollCard .pr-empty small{font-size:12px;color:var(--pr-muted)}
+@media (prefers-reduced-motion:reduce){#payrollCard .pr-tile,#payrollCard .pr-ded-bar b,#payrollCard .pr-split-bar{animation:none}}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;

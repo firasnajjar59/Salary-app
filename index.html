@@ -578,10 +578,13 @@
       </details>
       <p class="note sum-foot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><span>הנטו כאן הוא הערכה בלבד. מס הכנסה, ביטוח לאומי, פנסיה והטבות משתנים לפי נתונים אישיים ושנת המס. הברוטו מחושב לפי ההגדרות שלך.</span></p>
     </div>
-    <div class="card payroll-card">
-      <div class="shift-head" style="margin-bottom:12px">
-        <h2 style="margin:0">חישוב שכר</h2>
-        <button class="secondary" id="exportPdfBtn" type="button">ייצוא PDF</button>
+    <div class="card payroll-card" id="payrollCard">
+      <div class="pr-head">
+        <div class="pr-head-title">
+          <span class="pr-head-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+          <h2>חישוב שכר</h2>
+        </div>
+        <button class="secondary pr-export" id="exportPdfBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg><span>ייצוא PDF</span></button>
       </div>
       <div id="breakdown"></div>
     </div>
