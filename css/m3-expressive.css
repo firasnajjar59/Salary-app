@@ -2216,11 +2216,54 @@ html[data-theme="dark"] .shift-table-footer strong {
 }
 
 /* ---------------- 19. Stitch Monthly & Weekly Calendar Widget ---------------- */
+@keyframes m3CalSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes m3CalSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes m3CalTitlePop {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.m3-cal-slide-next {
+  animation: m3CalSlideNext var(--m3-dur-view) var(--m3-curve-emph) both;
+  will-change: transform, opacity;
+}
+.m3-cal-slide-prev {
+  animation: m3CalSlidePrev var(--m3-dur-view) var(--m3-curve-emph) both;
+  will-change: transform, opacity;
+}
+.m3-cal-title-pop {
+  animation: m3CalTitlePop var(--m3-dur-panel) var(--m3-curve-emph) both;
+}
+
 #homeWidgetCalendar {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 16px !important;
+  overflow-x: clip;
 }
 #homeWidgetCalendar .calendar-head {
   display: flex;

@@ -10365,11 +10365,13 @@ function renderCalendarJumpPicker(){
       const chosenYm=btn.dataset.calJumpYm;
       if(!chosenYm) return;
       setCalendarJumpPickerOpen(false);
+      pendingCalAnim='view';
       setActiveAppMonth(chosenYm);
     };
   });
 }
 
+let pendingCalAnim='';
 function renderDashboardCalendar(opts={}){
   const todayIso=localDateIso();
   const ym=dashboardCalendarMonth||todayIso.slice(0,7);
@@ -10533,10 +10535,21 @@ function renderDashboardCalendar(opts={}){
     grid.innerHTML=cells.join('');
   }
 
-  if(opts.animate && grid){
-    grid.classList.remove('m3-view-enter');
+  const animMode=opts.animate || pendingCalAnim;
+  pendingCalAnim='';
+  if(animMode && grid){
+    const animCls=animMode==='next'
+      ? 'm3-cal-slide-next'
+      : (animMode==='prev' ? 'm3-cal-slide-prev' : 'm3-view-enter');
+    grid.classList.remove('m3-view-enter','m3-cal-slide-next','m3-cal-slide-prev');
     void grid.offsetWidth;
-    grid.classList.add('m3-view-enter');
+    grid.classList.add(animCls);
+    const titleEl=$('calendarTitle');
+    if(titleEl){
+      titleEl.classList.remove('m3-cal-title-pop');
+      void titleEl.offsetWidth;
+      titleEl.classList.add('m3-cal-title-pop');
+    }
   }
 
   grid.querySelectorAll('[data-calendar-date]').forEach(btn=>{
@@ -10592,16 +10605,18 @@ document.querySelectorAll('[data-cal-view]').forEach(btn=>{
         : weekStartSundayIso(`${ym}-01`);
     }
     setCalendarJumpPickerOpen(false);
-    renderDashboardCalendar({animate:true});
+    renderDashboardCalendar({animate:'view'});
   });
 });
 $('calendarTodayBtn')?.addEventListener('click',()=>{
   const todayIso=localDateIso();
   dashboardCalendarWeekStart=weekStartSundayIso(todayIso);
   setCalendarJumpPickerOpen(false);
+  pendingCalAnim='view';
   setActiveAppMonth(todayIso.slice(0,7));
 });
 $('calendarPrev').onclick=()=>{
+  pendingCalAnim='prev';
   if(dashboardCalendarView==='week'){
     dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),-7);
     const weekYm=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
@@ -10612,6 +10627,7 @@ $('calendarPrev').onclick=()=>{
   }
 };
 $('calendarNext').onclick=()=>{
+  pendingCalAnim='next';
   if(dashboardCalendarView==='week'){
     dashboardCalendarWeekStart=addDaysIso(dashboardCalendarWeekStart||weekStartSundayIso(localDateIso()),7);
     const weekYm=addDaysIso(dashboardCalendarWeekStart,3).slice(0,7);
