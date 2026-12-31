@@ -1305,6 +1305,443 @@ html[data-theme="dark"] .global-month-nav {
   font-size: 13px !important;
 }
 
+/* ---------------- 14. Unified Material 3 Inline SVG Icons ---------------- */
+.m3-ic,
+.m3-ic-wrap svg,
+#openSettingsGear svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+.m3-ic-lg {
+  width: 34px !important;
+  height: 34px !important;
+  stroke-width: 1.75 !important;
+}
+.m3-ic-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.m3-btn-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+}
+.app-mode-choice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: var(--app-soft);
+  color: var(--app-accent);
+}
+html[data-theme="dark"] .app-mode-choice-icon {
+  background: color-mix(in srgb, var(--app-accent) 24%, var(--m3-surface-low));
+  color: var(--m3-primary);
+}
+.cc-drop-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 8px;
+  border-radius: 18px;
+  background: var(--app-soft);
+  color: var(--app-accent);
+}
+html[data-theme="dark"] .cc-drop-icon {
+  background: color-mix(in srgb, var(--app-accent) 22%, var(--m3-surface-low));
+  color: var(--m3-primary);
+}
+html[data-app-mode="salary"] #ccBackToSummaryBtn {
+  display: none !important;
+}
+
+/* ---------------- 15. Shifts Collapsible Month-Tools Accordion ---------------- */
+.shift-tools-card {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.shift-tools-accordion {
+  border: 0 !important;
+  background: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.shift-tools-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px;
+  padding: 13px 16px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-card) !important;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.shift-tools-summary::-webkit-details-marker { display: none; }
+.shift-tools-summary-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.shift-tools-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: var(--app-soft);
+  color: var(--app-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+html[data-theme="dark"] .shift-tools-icon {
+  background: color-mix(in srgb, var(--app-accent) 24%, var(--m3-surface-container));
+  color: var(--m3-primary);
+}
+.shift-tools-summary-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.shift-tools-summary-copy strong {
+  font-family: var(--m3-font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--m3-on-surface);
+  line-height: 1.2;
+}
+.shift-tools-summary-copy small {
+  font-size: 11.5px;
+  color: var(--m3-on-surface-variant);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shift-tools-accordion[open] > .shift-tools-summary .shift-acc-chevron::before {
+  transform: rotate(-135deg);
+}
+.shift-tools-accordion > .shift-tools-grid {
+  padding: 2px 14px 14px !important;
+  gap: 8px !important;
+}
+
+/* ---------------- 16. Compact Collapsible Shift Card Accordion ---------------- */
+.shift-card {
+  padding: 13px 14px !important;
+  transition: transform calc(140ms * var(--m3-anim-scale)) cubic-bezier(0.2, 0, 0, 1),
+              box-shadow calc(180ms * var(--m3-anim-scale)) ease !important;
+}
+.shift-card.is-collapsed {
+  padding: 11px 13px !important;
+}
+.shift-card-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+}
+.shift-card-title-row {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+.shift-card-top-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+.shift-card-status-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: var(--m3-r-pill);
+  background: var(--m3-surface-low);
+  transition: opacity calc(160ms * var(--m3-anim-scale)) ease,
+              transform calc(160ms * var(--m3-anim-scale)) ease;
+}
+html[data-theme="dark"] .shift-card-status-dots {
+  background: var(--m3-surface-container);
+}
+.shift-card.is-expanded .shift-card-status-dots {
+  opacity: 0;
+  transform: scale(0.75);
+  pointer-events: none;
+}
+.shift-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+.shift-status-dot.dot-red {
+  background: #E11D48;
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.22);
+}
+.shift-status-dot.dot-green {
+  background: #10B981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+}
+.shift-status-dot.dot-amber {
+  background: #F59E0B;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.24);
+}
+.shift-status-dot.dot-blue {
+  background: #3B82F6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.24);
+}
+
+.shift-card-expand-btn {
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  cursor: pointer;
+  transition: transform calc(140ms * var(--m3-anim-scale)) ease,
+              background-color calc(140ms * var(--m3-anim-scale)) ease !important;
+}
+html[data-theme="dark"] .shift-card-expand-btn {
+  background: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+.shift-card-expand-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform calc(220ms * var(--m3-anim-scale)) cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+.shift-card.is-expanded .shift-card-expand-btn {
+  background: var(--app-soft) !important;
+  color: var(--app-accent) !important;
+}
+html[data-theme="dark"] .shift-card.is-expanded .shift-card-expand-btn {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--m3-surface-container)) !important;
+  color: var(--m3-primary) !important;
+}
+.shift-card.is-expanded .shift-card-expand-btn svg {
+  transform: rotate(180deg);
+}
+.shift-card.is-collapsed .shift-schedule-box {
+  margin-bottom: 0 !important;
+}
+.shift-card.is-collapsed .shift-leave-summary {
+  margin-bottom: 0 !important;
+}
+
+/* Smooth Grid-Row Accordion Collapse */
+.shift-card-collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows calc(230ms * var(--m3-anim-scale)) cubic-bezier(0.05, 0.7, 0.1, 1),
+              opacity calc(180ms * var(--m3-anim-scale)) ease,
+              margin-top calc(200ms * var(--m3-anim-scale)) ease;
+  margin-top: 0;
+}
+.shift-card.is-expanded .shift-card-collapsible {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 10px;
+}
+.shift-card-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.shift-card.is-collapsed .shift-card-collapsible-inner {
+  pointer-events: none;
+}
+
+/* Dock open search bar cleanly at the very top of the viewport right below sticky header */
+#shiftSearchCollapse:not(.hidden) {
+  position: fixed !important;
+  top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+  left: 12px !important;
+  right: 12px !important;
+  max-width: 756px !important;
+  margin: 0 auto !important;
+  z-index: 38 !important;
+  padding: 12px 14px !important;
+  border-radius: var(--m3-r-card) !important;
+  background: var(--m3-surface-lowest) !important;
+  border: 1.5px solid color-mix(in srgb, var(--app-accent) 32%, transparent) !important;
+  box-shadow: 0 12px 34px rgba(15, 20, 30, 0.18) !important;
+}
+html[data-theme="dark"] #shiftSearchCollapse:not(.hidden) {
+  background: var(--m3-surface-low) !important;
+  border-color: color-mix(in srgb, var(--m3-primary) 42%, transparent) !important;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.55) !important;
+}
+body.shift-search-pinned #shifts {
+  padding-top: 96px !important;
+}
+.search-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-pinned-close {
+  width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--m3-r-pill) !important;
+  background: var(--m3-surface-low) !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-size: 19px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html[data-theme="dark"] .search-pinned-close {
+  background: var(--m3-surface-container) !important;
+}
+
+/* ---------------- 17. Fluid Material 3 Motion System + Speed Control ---------------- */
+:root {
+  --m3-anim-scale: 0.7;
+  --m3-curve-emph: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --m3-curve-std: cubic-bezier(0.2, 0, 0, 1);
+}
+html[data-anim-speed="off"]    { --m3-anim-scale: 0; }
+html[data-anim-speed="fast"]   { --m3-anim-scale: 0.7; }
+html[data-anim-speed="normal"] { --m3-anim-scale: 1; }
+html[data-anim-speed="slow"]   { --m3-anim-scale: 1.55; }
+
+.anim-speed-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.anim-speed-choice {
+  padding: 9px 6px !important;
+  font-size: 13px !important;
+  min-height: 40px !important;
+}
+
+@keyframes m3ViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes m3BackdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes m3SheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(38px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes m3PanelExpand {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.m3-view-enter {
+  animation: m3ViewEnter calc(220ms * var(--m3-anim-scale)) var(--m3-curve-emph) both;
+}
+
+/* Every bottom sheet & modal glides smoothly into view */
+.modal:not(.hidden) .modal-backdrop {
+  animation: m3BackdropIn calc(190ms * var(--m3-anim-scale)) ease-out both;
+}
+.modal:not(.hidden) .modal-sheet {
+  animation: m3SheetUp calc(260ms * var(--m3-anim-scale)) var(--m3-curve-emph) both;
+}
+
+/* Smooth panel & accordion reveal */
+.shift-sf-collapse:not(.hidden),
+details[open] > .shift-tools-grid,
+details[open] > .settings-accordion-body,
+details[open] > .summary-rich-body,
+details[open] > .shift-breakdown-list,
+.cal-jump-picker:not(.hidden),
+.global-month-picker:not(.hidden),
+.live-quick-menu:not(.hidden) {
+  animation: m3PanelExpand calc(190ms * var(--m3-anim-scale)) var(--m3-curve-emph) both;
+}
+
+/* Tactile springy button/control feedback scaled by animation speed */
+button,
+.calendar-day,
+.shift-sf-toggle-btn,
+.theme-choice,
+.app-mode-choice,
+.cal-view-btn,
+.live-quick-chip {
+  transition: transform calc(130ms * var(--m3-anim-scale)) var(--m3-curve-std),
+              background-color calc(150ms * var(--m3-anim-scale)) ease,
+              border-color calc(150ms * var(--m3-anim-scale)) ease,
+              color calc(150ms * var(--m3-anim-scale)) ease,
+              box-shadow calc(150ms * var(--m3-anim-scale)) ease !important;
+}
+button:not(:disabled):active,
+.calendar-day:not(.empty):active,
+.app-mode-choice:active,
+.live-quick-chip:active {
+  transform: scale(0.965);
+}
+
+/* Disable all animations cleanly when user picks "ללא" */
+html[data-anim-speed="off"] *,
+html[data-anim-speed="off"] *::before,
+html[data-anim-speed="off"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
 /* Top Smart Banners (Update / iOS / Clipboard Dispatcher) */
 #updateBanner,
 #iosInstallBanner,

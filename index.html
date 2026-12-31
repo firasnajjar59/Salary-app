@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;600;700;800&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./css/app.css?v=134">
-  <link rel="stylesheet" href="./css/m3-expressive.css?v=134">
+  <link rel="stylesheet" href="./css/m3-expressive.css?v=136">
 </head>
 <body>
 <header>
@@ -34,7 +34,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
       <span class="header-dd-label">הצג DD</span>
     </button>
-    <button id="openSettingsGear" class="header-settings-btn" type="button" aria-label="הגדרות" title="הגדרות" onclick="showAppTab('settings')">⚙</button>
+    <button id="openSettingsGear" class="header-settings-btn" type="button" aria-label="הגדרות" title="הגדרות" onclick="showAppTab('settings')"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
 </header>
 <div id="globalMonthBar" class="global-month-bar hidden" aria-label="בחירת חודש לכל האפליקציה">
@@ -221,12 +221,12 @@
 
     <div id="homeWidgetCalendar" class="card" data-home-widget="calendar">
       <div class="calendar-head">
-        <button id="calendarNext" class="calendar-nav" type="button" aria-label="הבא">›</button>
+        <button id="calendarPrev" class="calendar-nav" dir="ltr" type="button" aria-label="חודש קודם">›</button>
         <button id="calendarTitleBtn" class="calendar-title-btn" type="button" aria-expanded="false" aria-controls="calendarJumpPicker">
           <span id="calendarTitle">לוח חודשי</span>
           <span class="cal-title-caret" aria-hidden="true"></span>
         </button>
-        <button id="calendarPrev" class="calendar-nav" type="button" aria-label="הקודם">‹</button>
+        <button id="calendarNext" class="calendar-nav" dir="ltr" type="button" aria-label="חודש הבא">‹</button>
       </div>
       <div class="calendar-toolbar">
         <div class="cal-view-toggle" role="group" aria-label="תצוגת לוח">
@@ -237,9 +237,9 @@
       </div>
       <div id="calendarJumpPicker" class="cal-jump-picker hidden" aria-hidden="true">
         <div class="cal-jump-year-row">
-          <button type="button" id="calJumpNextYear" class="calendar-nav" aria-label="שנה הבאה">›</button>
+          <button type="button" id="calJumpPrevYear" class="calendar-nav" dir="ltr" aria-label="שנה קודמת">›</button>
           <strong id="calJumpYearLabel">2026</strong>
-          <button type="button" id="calJumpPrevYear" class="calendar-nav" aria-label="שנה קודמת">‹</button>
+          <button type="button" id="calJumpNextYear" class="calendar-nav" dir="ltr" aria-label="שנה הבאה">‹</button>
         </div>
         <div id="calJumpMonths" class="cal-jump-months"></div>
       </div>
@@ -308,13 +308,28 @@
 
   <section id="shifts" class="hidden">
     <div class="card shift-tools-card">
-      <div class="shift-tools-grid">
-        <button class="secondary" id="openMonthlyEntry" type="button">＋ הוספה לחודש שלם</button>
-        <button class="secondary" id="openRosterImportBtn" type="button" title="ייבוא סידור עבודה מרוסטר PDF או JSON">📋 ייבוא מרוסטר</button>
-        <button class="secondary" id="openDispatcherImportBtn" type="button" title="הוספה או עדכון משמרות מהודעת סדרן בוואטסאפ">💬 מהודעת סדרן</button>
-        <button class="secondary" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)">📅 ייצא ליומן</button>
-        <button class="secondary" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD">🔄 סנכרן DD לחודש</button>
-      </div>
+      <details class="shift-tools-accordion" id="shiftToolsAccordion">
+        <summary class="shift-tools-summary">
+          <span class="shift-tools-summary-main">
+            <span class="shift-tools-icon" aria-hidden="true"><svg class="m3-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17M12 12.5v5M9.5 15h5"/></svg></span>
+            <span class="shift-tools-summary-copy">
+              <strong>הוספה לחודש שלם</strong>
+              <small>רוסטר, סדרן, יומן וסנכרון DD</small>
+            </span>
+          </span>
+          <span class="shift-acc-end">
+            <span class="filter-count">5 כלים</span>
+            <span class="shift-acc-chevron" aria-hidden="true"></span>
+          </span>
+        </summary>
+        <div class="shift-tools-grid">
+          <button class="secondary m3-btn-icon" id="openMonthlyEntry" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17M12 12.5v5M9.5 15h5"/></svg><span>הוספה לחודש שלם</span></button>
+          <button class="secondary m3-btn-icon" id="openRosterImportBtn" type="button" title="ייבוא סידור עבודה מרוסטר PDF או JSON"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5M9 13h6M9 16.5h4"/></svg><span>ייבוא מרוסטר</span></button>
+          <button class="secondary m3-btn-icon" id="openDispatcherImportBtn" type="button" title="הוספה או עדכון משמרות מהודעת סדרן בוואטסאפ"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L4 20l1.2-4.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h7M8.5 14.5h4.5"/></svg><span>מהודעת סדרן</span></button>
+          <button class="secondary m3-btn-icon" id="exportMonthIcsBtn" type="button" title="ייצוא משמרות החודש ליומן (.ics)"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 9.5h17M9 14.5l2 2 4-4"/></svg><span>ייצא ליומן</span></button>
+          <button class="secondary m3-btn-icon" id="openDdSyncBtn" type="button" title="עדכון משמרות החודש למקביל החדש בקובץ ה-DD"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5M20 20v-4.5h-4.5"/></svg><span>סנכרן DD לחודש</span></button>
+        </div>
+      </details>
     </div>
     <div class="card shift-filter-card">
       <div class="shift-filter-head">
@@ -328,27 +343,32 @@
         </div>
       </div>
       <div class="shift-sf-toggle-row">
-        <button type="button" id="toggleShiftSearchBtn" class="shift-sf-toggle-btn" aria-expanded="false" aria-controls="shiftSearchCollapse">
-          <span>🔍 חיפוש</span>
+        <button type="button" id="toggleShiftSearchBtn" class="shift-sf-toggle-btn m3-btn-icon" aria-expanded="false" aria-controls="shiftSearchCollapse">
+          <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          <span>חיפוש</span>
           <span id="shiftSearchActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
         </button>
-        <button type="button" id="toggleShiftFilterBtn" class="shift-sf-toggle-btn" aria-expanded="false" aria-controls="shiftFilterCollapse">
-          <span>🎛️ סינון</span>
+        <button type="button" id="toggleShiftFilterBtn" class="shift-sf-toggle-btn m3-btn-icon" aria-expanded="false" aria-controls="shiftFilterCollapse">
+          <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          <span>סינון</span>
           <span id="shiftFilterActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
-      <button type="button" id="clearAllShiftFiltersBtn" class="shift-sf-clear-btn hidden">✕ נקה חיפוש וסינון</button>
+      <button type="button" id="clearAllShiftFiltersBtn" class="shift-sf-clear-btn m3-btn-icon hidden"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>נקה חיפוש וסינון</span></button>
       <div class="hidden" aria-hidden="true">
         <label>חודש</label>
         <input id="shiftMonthFilter" type="month">
       </div>
       <div id="shiftSearchCollapse" class="shift-sf-collapse hidden">
         <div class="search-head-row">
-          <label for="shiftDdSearch">חיפוש חופשי במשמרות</label>
-          <label class="search-all-months-toggle">
-            <input id="shiftSearchAllMonths" type="checkbox">
-            <span>חפש בכל החודשים</span>
-          </label>
+          <label for="shiftDdSearch" class="m3-btn-icon" style="margin:0"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>חיפוש במשמרות</span></label>
+          <div class="search-head-actions">
+            <label class="search-all-months-toggle">
+              <input id="shiftSearchAllMonths" type="checkbox">
+              <span>בכל החודשים</span>
+            </label>
+            <button type="button" id="closeShiftSearchPinnedBtn" class="search-pinned-close" aria-label="סגור חיפוש">×</button>
+          </div>
         </div>
         <input id="shiftDdSearch" type="search" placeholder="DD, רכבת, סדרן, הערה, דוח, תחנה..." autocomplete="off">
       </div>
@@ -430,7 +450,7 @@
   <div id="bulkTopBar" class="bulk-top-bar hidden" aria-live="polite">
     <div class="bulk-delete-count"><strong id="bulkTopCount">0</strong> נבחרו</div>
     <div class="bulk-top-actions">
-      <button type="button" id="bulkTopSelectAll" class="secondary">☑ סמן הכול</button>
+      <button type="button" id="bulkTopSelectAll" class="secondary m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg><span>סמן הכול</span></button>
       <button type="button" id="bulkTopClear" class="secondary">בטל סימון</button>
     </div>
   </div>
@@ -438,7 +458,7 @@
   <div id="bulkDeleteBar" class="bulk-delete-bar hidden" aria-live="polite">
     <div class="bulk-delete-count"><strong id="bulkDeleteCount">0</strong> נבחרו</div>
     <div class="bulk-bar-actions">
-      <button id="bulkExportBtn" class="secondary" type="button">📄 ייצא סיכום</button>
+      <button id="bulkExportBtn" class="secondary m3-btn-icon" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5M9 13h6M9 16.5h4"/></svg><span>ייצא סיכום</span></button>
       <button id="bulkEditBtn" class="primary" type="button">ערוך מסומנות</button>
       <button id="bulkDeleteBtn" class="danger" type="button">מחק</button>
     </div>
@@ -480,8 +500,8 @@
     </div>
     <div class="card">
       <div class="summary-compare-actions">
-        <button class="primary" id="openCompanyCompareFromSummary" type="button" style="width:100%">📋 השוואת דיווח חברה לרישום</button>
-        <button class="secondary" id="openPayslipFromSummary" type="button" style="width:100%">₪ השוואה מול תלוש</button>
+        <button class="primary m3-btn-icon" id="openCompanyCompareFromSummary" type="button" style="width:100%"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>השוואת דיווח חברה לרישום</span></button>
+        <button class="secondary m3-btn-icon" id="openPayslipFromSummary" type="button" style="width:100%"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-2.5-1.5L14 20l-2-1.5L10 20l-2.5-1.5L5 20z"/><path d="M8.5 9h7M8.5 13h5"/></svg><span>השוואה מול תלוש</span></button>
       </div>
     </div>
   </section>
@@ -492,20 +512,20 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <div class="shift-page-heading">
-        <div class="shift-page-eyebrow">סיכום חודשי</div>
+        <div class="shift-page-eyebrow">השוואת שעות</div>
         <h2 id="ccPageTitle">השוואת דיווח חברה</h2>
       </div>
     </div>
 
     <div id="ccUploadCard" class="card">
       <div class="roster-tabs" role="tablist" style="margin-bottom:12px">
-        <button type="button" class="roster-tab active" id="ccTabPdf" role="tab">📄 העלאת PDF</button>
-        <button type="button" class="roster-tab" id="ccTabAi" role="tab">🤖 AI / JSON</button>
+        <button type="button" class="roster-tab active m3-btn-icon" id="ccTabPdf" role="tab"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5"/></svg><span>העלאת PDF</span></button>
+        <button type="button" class="roster-tab m3-btn-icon" id="ccTabAi" role="tab"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M18.5 14.5 19.5 17l2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg><span>AI / JSON</span></button>
       </div>
 
       <div id="ccPanePdf">
         <div id="ccDropzone" class="cc-dropzone">
-          <div class="cc-drop-icon" aria-hidden="true">📄</div>
+          <div class="cc-drop-icon" aria-hidden="true"><svg class="m3-ic m3-ic-lg" viewBox="0 0 24 24"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5M12 12v5m0-5-2.2 2.2M12 12l2.2 2.2"/></svg></div>
           <div class="cc-drop-title">העלה דוח נוכחות מהחברה (PDF)</div>
           <div class="note" style="margin:4px 0 12px">חילוץ אוטומטי מדוח Synerion. אם הקובץ סרוק או תמונה — עוברים אוטומטית ל־AI.</div>
           <input id="ccPdfFileInput" type="file" accept=".pdf,application/pdf,image/*" class="hidden">
@@ -516,11 +536,11 @@
 
       <div id="ccPaneAi" class="hidden">
         <p class="note" style="margin:0 0 10px">העתק את הפרומפט, שלח עם הדוח ל־ChatGPT / Gemini, והדבק כאן את ה־JSON או העלה את הקובץ.</p>
-        <button type="button" class="primary" id="ccCopyPromptBtn" style="width:100%">📋 העתק פרומפט ל־AI</button>
+        <button type="button" class="primary m3-btn-icon" id="ccCopyPromptBtn" style="width:100%"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>העתק פרומפט ל־AI</span></button>
         <div id="ccPromptCopyStatus" class="note" style="margin-top:6px"></div>
         <details class="roster-prompt-details" style="margin-top:8px">
           <summary>צפייה בתוכן הפרומפט</summary>
-          <button type="button" class="secondary" id="ccCopyPromptInnerBtn" style="width:100%;margin-top:8px">📋 העתק את כל הפרומפט</button>
+          <button type="button" class="secondary m3-btn-icon" id="ccCopyPromptInnerBtn" style="width:100%;margin-top:8px"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>העתק את כל הפרומפט</span></button>
           <pre id="ccAiPromptPreview" class="roster-prompt-pre"></pre>
         </details>
 
@@ -547,7 +567,7 @@
         <div id="ccPendingNote" class="cc-pending-note hidden"></div>
         <details class="cc-totals-acc" id="ccTotalsAcc">
           <summary>
-            <span>📊 סיכום שעות חודשי</span>
+            <span class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-8"/><path d="M3.5 19.5h17"/></svg><span>סיכום שעות חודשי</span></span>
             <span class="shift-acc-chevron" aria-hidden="true"></span>
           </summary>
           <div id="ccTotalsSummary" class="cc-totals-table-wrap"></div>
@@ -588,8 +608,8 @@
         <div class="cc-list-toolbar">
           <span id="ccListCount" class="cc-list-count">מוצגות 0 משמרות</span>
           <div class="cc-toolbar-actions">
-            <button type="button" class="cc-mini-btn" id="ccSelectAllFilteredBtn">☑ סמן הכול</button>
-            <button type="button" class="cc-mini-btn primary" id="ccExportPdfBtn">📄 ייצוא PDF</button>
+            <button type="button" class="cc-mini-btn m3-btn-icon" id="ccSelectAllFilteredBtn"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg><span>סמן הכול</span></button>
+            <button type="button" class="cc-mini-btn primary m3-btn-icon" id="ccExportPdfBtn"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5"/></svg><span>ייצוא PDF</span></button>
           </div>
         </div>
       </div>
@@ -600,7 +620,7 @@
         <div class="cc-float-info"><strong id="ccSelectedCount">0</strong> נבחרו</div>
         <div class="cc-float-actions">
           <button type="button" class="secondary" id="ccUnselectAllBtn">בטל</button>
-          <button type="button" class="primary" id="ccExportSelectedBtn">📄 ייצא נבחרות ל־PDF</button>
+          <button type="button" class="primary m3-btn-icon" id="ccExportSelectedBtn"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5"/></svg><span>ייצא נבחרות ל־PDF</span></button>
         </div>
       </div>
     </div>
@@ -648,11 +668,11 @@
   <p class="note" style="margin:0 0 8px">בחר אם להציג ממשק שכר נקי ופשוט, או את הממשק המלא כולל תיעוד סיבובים ודוחות. החלפת מצב לא מוחקת נתונים.</p>
   <div class="app-mode-grid" role="radiogroup" aria-label="בחירת מצב תצוגה">
     <button type="button" id="appModeBtnSalary" class="app-mode-choice" data-app-mode-choice="salary" role="radio" aria-checked="false">
-      <span class="app-mode-choice-head"><span class="app-mode-choice-icon" aria-hidden="true">💰</span><span>שכר ושעות בלבד</span></span>
-      <small>משמרות, רוסטר, חישוב שכר, תלוש והשוואת דיווח — נקי ופשוט</small>
+      <span class="app-mode-choice-head"><span class="app-mode-choice-icon" aria-hidden="true"><svg class="m3-ic" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M7 9.5v5M17 9.5v5"/></svg></span><span>שכר ושעות בלבד</span></span>
+      <small>משמרות, רוסטר, חישוב שכר והשוואת שעות — נקי ופשוט</small>
     </button>
     <button type="button" id="appModeBtnFull" class="app-mode-choice active" data-app-mode-choice="full" role="radio" aria-checked="true">
-      <span class="app-mode-choice-head"><span class="app-mode-choice-icon" aria-hidden="true">📋</span><span>שכר + תיעוד מלא</span></span>
+      <span class="app-mode-choice-head"><span class="app-mode-choice-icon" aria-hidden="true"><svg class="m3-ic" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8.5 12h7M8.5 16h5"/></svg></span><span>שכר + תיעוד מלא</span></span>
       <small>כולל משמרת חי, סיבובים, רכבות, דוחות נהג ואישורים</small>
     </button>
   </div>
@@ -663,7 +683,7 @@
 <details>
 <summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 9.5h16"/></svg></span><span>לוחות שנה</span></span></summary>
 <div class="settings-accordion-body">
-  <h2>🗓️ לוחות שנה</h2>
+  <h2>לוחות שנה</h2>
   <div class="small muted" style="margin-bottom:10px">בחר אילו אירועים ביום יוצגו בלוח.</div>
   <div class="calendar-pref-list">
     <label class="calendar-pref-row"><span><i class="pref-dot event-jewish"></i>יהודי</span><input type="checkbox" data-calendar-pref="jewish" onchange="setCalendarPref('jewish',this.checked)"></label>
@@ -678,12 +698,12 @@
 
 <div class="card settings-accordion theme-settings-card">
 <details>
-<summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M12 3.5c-5 0-9 3.5-9 8 0 3.7 3 6.5 6.5 6.5h1.2c.9 0 1.5-.8 1.2-1.6l-.4-1c-.3-.8.3-1.6 1.2-1.6H15c3.3 0 6-2.2 6-5.1 0-3-3.8-5.2-9-5.2z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/></svg></span><span>מראה וצבע</span></span></summary>
-<div class="settings-accordion-body"><h2>🎨 מראה וצבע</h2>
+<summary><span class="settings-summary-label"><span class="settings-summary-icon"><svg viewBox="0 0 24 24"><path d="M12 3.5c-5 0-9 3.5-9 8 0 3.7 3 6.5 6.5 6.5h1.2c.9 0 1.5-.8 1.2-1.6l-.4-1c-.3-.8.3-1.6 1.2-1.6H15c3.3 0 6-2.2 6-5.1 0-3-3.8-5.2-9-5.2z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/></svg></span><span>מראה, צבע ואנימציות</span></span></summary>
+<div class="settings-accordion-body"><h2>מראה, צבע ואנימציות</h2>
 <label>מצב תצוגה</label><div class="theme-choice-row">
-<button type="button" class="theme-choice" data-theme-mode="light" onclick="setAppThemeMode('light')">☀️ בהיר</button>
-<button type="button" class="theme-choice" data-theme-mode="dark" onclick="setAppThemeMode('dark')">🌙 כהה</button>
-<button type="button" class="theme-choice" data-theme-mode="system" onclick="setAppThemeMode('system')">📱 לפי המכשיר</button></div>
+<button type="button" class="theme-choice m3-btn-icon" data-theme-mode="light" onclick="setAppThemeMode('light')"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><span>בהיר</span></button>
+<button type="button" class="theme-choice m3-btn-icon" data-theme-mode="dark" onclick="setAppThemeMode('dark')"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg><span>כהה</span></button>
+<button type="button" class="theme-choice m3-btn-icon" data-theme-mode="system" onclick="setAppThemeMode('system')"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10.5 17.5h3"/></svg><span>מכשיר</span></button></div>
 <label style="margin-top:16px">צבע האפליקציה</label><div class="pixel-color-row">
 <button type="button" class="pixel-color blue" data-app-color="blue" onclick="setAppAccentColor('blue')" aria-label="כחול"></button>
 <button type="button" class="pixel-color green" data-app-color="green" onclick="setAppAccentColor('green')" aria-label="ירוק"></button>
@@ -691,10 +711,25 @@
 <button type="button" class="pixel-color purple" data-app-color="purple" onclick="setAppAccentColor('purple')" aria-label="סגול"></button>
 <button type="button" class="pixel-color orange" data-app-color="orange" onclick="setAppAccentColor('orange')" aria-label="כתום"></button></div>
 <div class="small muted">פלטת צבעים בסגנון Pixel / Material You.</div>
+
+<div class="detail-row" style="margin-top:14px">
+  <label style="margin:0 0 8px;display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;color:var(--text)">
+    <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 9-13h-6z"/></svg>
+    <span>מהירות אנימציות ומעברים</span>
+  </label>
+  <div class="anim-speed-row" role="group" aria-label="מהירות אנימציות">
+    <button type="button" class="theme-choice anim-speed-choice" data-anim-speed="off" onclick="setAppAnimSpeed('off')">ללא</button>
+    <button type="button" class="theme-choice anim-speed-choice" data-anim-speed="fast" onclick="setAppAnimSpeed('fast')">מהיר</button>
+    <button type="button" class="theme-choice anim-speed-choice" data-anim-speed="normal" onclick="setAppAnimSpeed('normal')">רגיל</button>
+    <button type="button" class="theme-choice anim-speed-choice" data-anim-speed="slow" onclick="setAppAnimSpeed('slow')">חלק</button>
+  </div>
+  <div class="small muted" style="margin-top:6px">שולט על מהירות המעבר בין מסכים, פתיחת חלוניות, אקורדיונים ולחיצות.</div>
+</div>
+
 <div class="detail-row" style="margin-top:14px">
   <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--text)">
     <input id="hapticsEnabled" type="checkbox" checked style="width:20px;height:20px">
-    <strong>📳 רטט בפעולות חשובות</strong>
+    <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3.5 8.5v7M20.5 8.5v7"/></svg><span>רטט בפעולות חשובות</span></strong>
   </label>
   <p class="note" style="margin:6px 0 10px">פועל בהתחלת/סיום סיבוב, שמירת ומחיקת משמרת, תוספות מהירות וייבוא רוסטר (נתמך ב־Android).</p>
   <label style="display:flex;align-items:center;gap:10px;margin:0;font-size:13.5px;color:var(--text)">
@@ -940,7 +975,7 @@
       <p class="note">הקובץ <strong>dd.json</strong> בשרת הוא המקור לטבלאות הקווים. בכל משיכה חדשה הגרסה הקודמת נשמרת אוטומטית כעותק קודם (עד 2 גרסאות בלבד), כך שתאריכים ישנים וחדשים מקבלים אוטומטית את הטבלה התואמת לתקופתם. משמרות שכבר נשמרו אינן משתנות לבד.</p>
       <div class="grid">
         <button class="primary" id="updateDdFromServer" type="button">משוך טבלאות מהשרת</button>
-        <button class="secondary" id="openDdSyncFromSettings" type="button">🔄 סנכרן משמרות חודש מול DD</button>
+        <button class="secondary m3-btn-icon" id="openDdSyncFromSettings" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5M20 20v-4.5h-4.5"/></svg><span>סנכרן משמרות חודש מול DD</span></button>
         <button class="secondary" id="downloadDdCopy" type="button">הורד עותק JSON</button>
         <button class="secondary" id="editLocalDd" type="button">ערוך עותק מקומי</button>
       </div>
@@ -957,7 +992,7 @@
             <label for="rosterDriverName">שם הנהג ברוסטר</label>
             <input id="rosterDriverName" type="text" placeholder="למשל: פראס נגאר" autocomplete="off">
           </div>
-          <button class="secondary" id="openRosterImportFromSettings" type="button">📋 פתח ייבוא מרוסטר (PDF / AI)</button>
+          <button class="secondary m3-btn-icon" id="openRosterImportFromSettings" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5M9 13h6M9 16.5h4"/></svg><span>פתח ייבוא מרוסטר (PDF / AI)</span></button>
         </div>
       </details>
     </div>
@@ -968,8 +1003,8 @@
         <div class="settings-accordion-body settings-group-body">
           <div class="disp-auto-box">
             <div class="disp-auto-box-title">
-              <strong>📋 1. זיהוי אוטומטי מלוח הגזירים</strong>
-              <span id="dispatcherClipboardStatusBadge" class="disp-status-pill is-active">✅ פעיל</span>
+              <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="4" rx="1"/><path d="M16 6h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/></svg><span>1. זיהוי אוטומטי מלוח הגזירים</span></strong>
+              <span id="dispatcherClipboardStatusBadge" class="disp-status-pill is-active">פעיל</span>
             </div>
             <label class="disp-toggle-row">
               <input type="checkbox" id="dispatcherClipboardToggle" checked>
@@ -982,8 +1017,8 @@
 
           <div class="disp-auto-box hidden" id="dispatcherNotifListenerWrap">
             <div class="disp-auto-box-title">
-              <strong>🔔 2. זיהוי אוטומטי מהתראות וואטסאפ</strong>
-              <span id="dispatcherListenerStatusBadge" class="disp-status-pill is-warn">🔒 לא מאושר — משתמש בלוח בלבד</span>
+              <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>2. זיהוי אוטומטי מהתראות וואטסאפ</span></strong>
+              <span id="dispatcherListenerStatusBadge" class="disp-status-pill is-warn">לא מאושר — משתמש בלוח בלבד</span>
             </div>
             <p class="note" style="margin:2px 0 8px">
               אם תאשר גישה להתראות באנדרואיד, מחברת תזהה הודעות סדרן ברגע שהן מגיעות ותקפיץ לך התראה עם כפתור ישיר לפתיחת האישור (ובמקביל לוח הגזירים נשאר פעיל).
@@ -996,15 +1031,15 @@
               <label for="dispatcherSenderFilterInput">סינון לפי שם סדרן / קבוצה (אופציונלי)</label>
               <input id="dispatcherSenderFilterInput" type="text" placeholder="למשל: סדרן, שיבוצים, מוקד (השאר ריק לכל הודעת סדרן)" autocomplete="off">
             </div>
-            <button class="primary" id="grantDispatcherNotifBtn" type="button" style="width:100%;margin-bottom:6px">🔓 אשר גישה להתראות באנדרואיד</button>
+            <button class="primary m3-btn-icon" id="grantDispatcherNotifBtn" type="button" style="width:100%;margin-bottom:6px"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/></svg><span>אשר גישה להתראות באנדרואיד</span></button>
             <p class="note" style="margin:4px 0 0;font-size:11.5px">
-              🔒 פרטיות: ההאזנה פועלת מקומית במכשיר בלבד, בודקת רק התראות מוואטסאפ שכוללות יום + שעה + התייצבות/סיום, ולא שומרת או שולחת הודעות אחרות.
+              פרטיות: ההאזנה פועלת מקומית במכשיר בלבד, בודקת רק התראות מוואטסאפ שכוללות יום + שעה + התייצבות/סיום, ולא שומרת או שולחת הודעות אחרות.
             </p>
           </div>
 
           <div class="disp-auto-box" id="dispatcherNotifWebNote">
             <div class="disp-auto-box-title">
-              <strong>🔔 זיהוי אוטומטי מהתראות וואטסאפ</strong>
+              <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>זיהוי אוטומטי מהתראות וואטסאפ</span></strong>
               <span class="disp-status-pill">אנדרואיד בלבד</span>
             </div>
             <p class="note" style="margin:2px 0 0">
@@ -1012,7 +1047,7 @@
             </p>
           </div>
 
-          <button class="secondary" id="openDispatcherImportFromSettings" type="button" style="width:100%">💬 פתח חילוץ מהודעת סדרן עכשיו</button>
+          <button class="secondary m3-btn-icon" id="openDispatcherImportFromSettings" type="button" style="width:100%"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L4 20l1.2-4.2A8.5 8.5 0 1 1 21 11.5z"/></svg><span>פתח חילוץ מהודעת סדרן עכשיו</span></button>
         </div>
       </details>
     </div>
@@ -1256,13 +1291,13 @@
         <div class="settings-accordion-body">
           <p class="note" style="margin-bottom:10px">שתף קישור התקנה אחד שמזהה אוטומטית אנדרואיד (הורדת APK) או אייפון (הוראות הוספה למסך הבית ב־Safari) ומסביר איך לגבות ל־Google Drive האישי.</p>
           <div class="share-app-actions">
-            <button class="primary share-app-wa-btn" id="shareAppWhatsappBtn" type="button">💬 שלח בוואטסאפ</button>
-            <button class="secondary" id="shareAppNativeBtn" type="button">📤 שתף קישור</button>
-            <button class="secondary" id="copyAppInstallLinkBtn" type="button">📋 העתק קישור</button>
+            <button class="primary share-app-wa-btn m3-btn-icon" id="shareAppWhatsappBtn" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L4 20l1.2-4.2A8.5 8.5 0 1 1 21 11.5z"/></svg><span>שלח בוואטסאפ</span></button>
+            <button class="secondary m3-btn-icon" id="shareAppNativeBtn" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 13.2l7.4 4.3M15.7 6.5l-7.4 4.3"/></svg><span>שתף קישור</span></button>
+            <button class="secondary m3-btn-icon" id="copyAppInstallLinkBtn" type="button"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>העתק קישור</span></button>
           </div>
           <div id="shareAppStatus" class="note share-app-status hidden" aria-live="polite"></div>
           <div style="margin-top:10px">
-            <a href="./install.html" target="_blank" rel="noopener" class="small" style="font-weight:700;color:var(--app-accent,#2563eb);text-decoration:none">🔗 פתח את דף ההורדה וההתקנה</a>
+            <a href="./install.html" target="_blank" rel="noopener" class="small m3-btn-icon" style="display:inline-flex;font-weight:700;color:var(--app-accent,#2563eb);text-decoration:none"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11.2 5.7"/><path d="M14 10a5 5 0 0 0-7.1 0L4.1 12.8a5 5 0 0 0 7.1 7.1l1.6-1.6"/></svg><span>פתח את דף ההורדה וההתקנה</span></a>
           </div>
         </div>
       </details>
@@ -1276,28 +1311,28 @@
           <div class="reset-options-list">
             <div class="reset-option-row">
               <div class="reset-option-copy">
-                <strong>🎨 איפוס הגדרות</strong>
+                <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c-5 0-9 3.5-9 8 0 3.7 3 6.5 6.5 6.5h1.2c.9 0 1.5-.8 1.2-1.6l-.4-1c-.3-.8.3-1.6 1.2-1.6H15c3.3 0 6-2.2 6-5.1 0-3-3.8-5.2-9-5.2z"/></svg><span>איפוס הגדרות</span></strong>
                 <small>מאפס מראה וצבע, גדלי טקסט, סידור מסך ראשי, רטט, התראות ולוחות שנה. המשמרות ותעריפי השכר נשמרים.</small>
               </div>
               <button class="secondary reset-option-btn" id="resetAppSettingsOnlyBtn" type="button">אפס הגדרות</button>
             </div>
             <div class="reset-option-row">
               <div class="reset-option-copy">
-                <strong>💰 איפוס תעריפי שכר</strong>
+                <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/></svg><span>איפוס תעריפי שכר</span></strong>
                 <small>מחזיר את שכר השעה, הנסיעות, האש״ל, הנוספות, המסים, הפנסיה וקרן ההשתלמות לברירת המחדל. המשמרות נשמרות.</small>
               </div>
               <button class="secondary reset-option-btn" id="resetSalaryRatesOnlyBtn" type="button">אפס תעריפים</button>
             </div>
             <div class="reset-option-row reset-option-warn">
               <div class="reset-option-copy">
-                <strong>🗓️ איפוס משמרות</strong>
+                <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 9.5h16"/></svg><span>איפוס משמרות</span></strong>
                 <small>מוחק את כל המשמרות, הסיבובים, דוחות הנהג והאישורים. ההגדרות ותעריפי השכר נשמרים.</small>
               </div>
               <button class="danger reset-option-btn" id="resetShiftsOnlyBtn" type="button">מחק משמרות</button>
             </div>
             <div class="reset-option-row reset-option-danger">
               <div class="reset-option-copy">
-                <strong>⚠️ איפוס הכל (התחלה מחדש)</strong>
+                <strong class="m3-btn-icon"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17.2h.01"/></svg><span>איפוס הכל (התחלה מחדש)</span></strong>
                 <small>מוחק את כל הנתונים, המשמרות, ההגדרות והתעריפים ופותח מחדש את אשף ההגדרה הראשונית.</small>
               </div>
               <button class="danger reset-option-btn" id="clearBtn" type="button">אפס הכל</button>
@@ -1647,9 +1682,9 @@
     <span class="tab-icon">◉</span>
     <span>היום</span>
   </button>
-  <button class="tab" data-tab="payslip" data-feature="salary-only" type="button">
-    <span class="tab-icon">🧾</span>
-    <span>תלוש</span>
+  <button class="tab" data-tab="companyComparePage" data-feature="salary-only" type="button">
+    <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span>
+    <span>השוואת שעות</span>
   </button>
   <button id="openShiftModal" class="nav-add" type="button" aria-label="הוסף משמרת">
     <span class="nav-add-inner">＋</span>
@@ -2351,10 +2386,10 @@
   </div>
 </div>
 
-<script src="./js/app.js?v=134"></script>
+<script src="./js/app.js?v=136"></script>
 <script src="./js/native-bridge.js?v=128"></script>
 <script src="./js/roster-import.js?v=128"></script>
-<script src="./js/company-compare.js?v=128"></script>
+<script src="./js/company-compare.js?v=136"></script>
 <script src="./js/dispatcher-import.js?v=128"></script>
 
 
