@@ -342,17 +342,29 @@
           <span id="shiftFilterCount" class="filter-count">0 משמרות</span>
         </div>
       </div>
-      <div class="shift-sf-toggle-row">
-        <button type="button" id="toggleShiftSearchBtn" class="shift-sf-toggle-btn m3-btn-icon" aria-expanded="false" aria-controls="shiftSearchCollapse">
-          <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-          <span>חיפוש</span>
-          <span id="shiftSearchActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
-        </button>
-        <button type="button" id="toggleShiftFilterBtn" class="shift-sf-toggle-btn m3-btn-icon" aria-expanded="false" aria-controls="shiftFilterCollapse">
-          <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-          <span>סינון</span>
-          <span id="shiftFilterActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
-        </button>
+      <div class="shift-view-toolbar">
+        <div class="shift-view-segmented" role="tablist" aria-label="מצב תצוגת משמרות">
+          <button type="button" role="tab" id="shiftsViewCardsBtn" class="shift-view-seg-btn active m3-btn-icon" data-shifts-view="cards" aria-selected="true" onclick="setShiftsViewMode('cards')">
+            <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="7" rx="1.8"/><rect x="13.5" y="4" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>
+            <span>כרטיסים</span>
+          </button>
+          <button type="button" role="tab" id="shiftsViewTableBtn" class="shift-view-seg-btn m3-btn-icon" data-shifts-view="table" aria-selected="false" onclick="setShiftsViewMode('table')">
+            <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></svg>
+            <span>טבלה</span>
+          </button>
+        </div>
+        <div class="shift-sf-toggle-row shift-sf-compact">
+          <button type="button" id="toggleShiftSearchBtn" class="shift-sf-toggle-btn m3-btn-icon" aria-expanded="false" aria-controls="shiftSearchCollapse">
+            <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+            <span>חיפוש</span>
+            <span id="shiftSearchActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="toggleShiftFilterBtn" class="shift-sf-toggle-btn m3-btn-icon" aria-expanded="false" aria-controls="shiftFilterCollapse">
+            <svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span>סינון</span>
+            <span id="shiftFilterActiveDot" class="shift-sf-dot hidden" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
       <button type="button" id="clearAllShiftFiltersBtn" class="shift-sf-clear-btn m3-btn-icon hidden"><svg class="m3-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>נקה חיפוש וסינון</span></button>
       <div class="hidden" aria-hidden="true">
