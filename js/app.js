@@ -5672,12 +5672,38 @@ function shiftTimelineHtml(sh){
   });
 
   items.sort((a,b)=>a.sort-b.sort || a.title.localeCompare(b.title,'he'));
-  if(!items.length) return `<p class="note" style="margin:8px 0 0">אין עדיין אירועים להצגה בציר הזמן.</p>`;
-  return `<div class="shift-timeline">${items.map(x=>`<div class="timeline-item ${x.kind==='commercial'?'timeline-commercial':''} ${x.kind==='empty'?'timeline-empty':''} ${x.kind==='event'?'timeline-event':''} ${x.kind==='gap'?'timeline-gap':''} ${x.kind==='warning'?'timeline-warning':''}">
-    <span class="timeline-dot"></span>
-    <div class="timeline-time">${escapeHtml(x.time)}</div>
+  if(!items.length) return `<div class="tl-empty-card"><span class="tl-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg></span><p class="tl-empty-text">אין עדיין אירועים להצגה בציר הזמן.</p></div>`;
+  const tlIcons={
+    event:'<svg class="tl-kind-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    report:'<svg class="tl-kind-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    approval:'<svg class="tl-kind-ic tl-kind-ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    chevron:'<svg class="tl-chevron-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>'
+  };
+  const renderCardBody=x=>{
+    if(x.bodyHtml) return x.bodyHtml;
+    const t=escapeHtml(x.title), m=x.meta?escapeHtml(x.meta):'', tm=escapeHtml(x.time);
+    if(x.kind==='start'||x.kind==='end'){
+      return `<div class="tl-milestone-row"><div class="tl-milestone-main"><div class="timeline-title">${t}</div>${m?`<div class="timeline-meta">${m}</div>`:''}</div><span class="tl-time-pill" dir="ltr">${tm}</span></div>`;
+    }
+    if(x.kind==='gap'){
+      return `<div class="tl-gap-row"><div class="timeline-title">${t}</div>${m?`<div class="timeline-meta" dir="ltr">${m}</div>`:''}</div>`;
+    }
+    if(x.kind==='event'){
+      return `<div class="tl-event-head"><div class="timeline-title">${t}</div>${tlIcons.event}</div>${m?`<div class="timeline-meta">${m}</div>`:''}`;
+    }
+    if(x.kind==='report'){
+      return `<div class="tl-action-row"><div class="tl-action-main"><div class="tl-icon-title">${tlIcons.report}<div class="timeline-title">${t}</div></div>${m?`<div class="timeline-meta">${m}</div>`:''}</div>${x.onclick?tlIcons.chevron:''}</div>`;
+    }
+    if(x.kind==='approval'){
+      return `<div class="tl-action-row"><div class="tl-action-main"><div class="timeline-title">${t}</div>${m?`<div class="timeline-meta">${m}</div>`:''}</div>${tlIcons.approval}</div>`;
+    }
+    return `<div class="timeline-title">${t}</div>${m?`<div class="timeline-meta">${m}</div>`:''}`;
+  };
+  return `<div class="shift-timeline">${items.map((x,idx)=>`<div class="timeline-item timeline-${escapeHtml(x.kind||'event')}" style="--tl-idx:${Math.min(idx,10)}">
+    <div class="timeline-time" dir="ltr">${escapeHtml(x.time)}</div>
+    <div class="timeline-rail" aria-hidden="true"><span class="timeline-dot"></span><span class="timeline-line"></span></div>
     <div class="timeline-card ${x.onclick?'clickable':''}" ${x.onclick?`onclick="${x.onclick}" role="button" tabindex="0"`:''}>
-      ${x.bodyHtml || `<div class="timeline-title">${escapeHtml(x.title)}</div>${x.meta?`<div class="timeline-meta">${escapeHtml(x.meta)}</div>`:''}`}
+      ${renderCardBody(x)}
     </div>
   </div>`).join('')}</div>`;
 }
@@ -5897,11 +5923,14 @@ function openShiftDetails(id,{historyMode='push'}={}){
 
     ${isLeave?'':shiftSalaryModeDdTripsHtml(sh)}
 
-    ${isLeave?'':`<details class="shift-section-accordion" data-feature="docs">
+    ${isLeave?'':`<details class="shift-section-accordion shift-timeline-accordion" data-feature="docs">
       <summary>
-        <h3>מה קרה במשמרת</h3>
+        <span class="tl-acc-title-wrap">
+          <span class="tl-acc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>מה קרה במשמרת</h3>
+        </span>
         <span class="shift-acc-end">
-          <span class="filter-count">ציר זמן</span>
+          <span class="filter-count tl-acc-pill">ציר זמן</span>
           <span class="shift-acc-chevron" aria-hidden="true"></span>
         </span>
       </summary>
