@@ -84,6 +84,16 @@ test.describe('סגירה פתאומית באמצע השחזור', () => {
     });
 });
 
+test('כתיבה שנכשלה בשקט, בלי שגיאה: לא מדווחת כהצלחה, והכול חוזר', async ({ boot }) => {
+  const ignore = key => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === key && this === localStorage && sessionStorage.getItem('__fail')) return; real.call(this, k, v); }; };
+  const page = await boot({ ...MINE, init: [[ignore, KEYS.leave]] });
+  const before = await snapshot(page);
+  await arm(page);
+  await choose(page);
+  await expect.poll(() => last(page)).toContain('כל הנתונים הוחזרו למצבם הקודם');
+  expect(await snapshot(page)).toEqual(before);
+});
+
 test('סגירה באמצע, וגם ההחזרה נכשלת: אין כתיבה על הנתונים, ובפתיחה שאחריה הם חוזרים', async ({ boot }) => {
   const blockUndo = k => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (key, v) { if (key === k && this === localStorage && sessionStorage.getItem('__blocked')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, key, v); }; };
   const page = await boot({ ...MINE, init: [[dieAfter, KEYS.settings], [blockUndo, KEYS.shifts]] });
