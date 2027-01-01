@@ -134,6 +134,12 @@ self.addEventListener('fetch', event => {
 
   if(event.request.method !== 'GET') return;
 
+  // הדף הישן הוסר. גם בלי רשת לא מגישים עותק שלו שנשאר במטמון.
+  if(event.request.mode === 'navigate' && /\/index-2(\.html)?$/.test(url.pathname)){
+    event.respondWith(Response.redirect(new URL('./index.html' + url.search, url).href, 302));
+    return;
+  }
+
   if(event.request.mode === 'navigate'){
     event.respondWith(networkFirst(event.request, './index.html'));
     return;
