@@ -1,7 +1,7 @@
 // באגים ידועים: שמירת נתונים, גיבוי ואיפוס (D1–D12 בדוח הביקורת).
 const { test, expect, KEYS, stored, storedShifts, set, recordEvents, events } = require('../helpers/app');
 const { shift, trip, days, DD_TABLES } = require('../helpers/data');
-const { knownBug } = require('../helpers/known-bug');
+const { knownBug, FIXED } = require('../helpers/known-bug');
 const { fakeDrive } = require('../helpers/drive');
 
 const add = (page, date) => page.evaluate(d => { applyDispatcherShifts([{ date: d, start: '06:00', end: '14:00', dayType: 'regular' }]); }, date);
@@ -45,8 +45,12 @@ test('D4: כשהאחסון מלא המשמרת לא נשמרת ואין הודע
   await page.evaluate(() => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === KEY_SHIFTS) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; });
   await page.evaluate(() => { try { applyDispatcherShifts([{ date: '2026-12-30', start: '06:00', end: '14:00', dayType: 'regular' }]); } catch { /* היום החריגה עולה עד לכאן */ } });
   expect(await storedShifts(page)).toHaveLength(3);
-  expect(await page.evaluate(() => shifts.length)).toBe(4);
+  const inMemory = await page.evaluate(() => shifts.map(s => s.date));
+  expect(inMemory).toEqual(expect.arrayContaining(days('2026-12-01', 3).map(s => s.date))); // המשמרות הקיימות לא נפגעות
   knownBug('D4', { observed: { userTold: page.dialogs.length > 0 }, today: { userTold: false }, fixed: { userTold: true } });
+  // היום המשמרת שלא נשמרה נשארת בזיכרון. תיקון תקין יכול להשאיר אותה (לניסיון חוזר) או לבטל אותה.
+  if (FIXED.has('D4')) expect([3, 4]).toContain(inMemory.length);
+  else expect(inMemory).toHaveLength(4);
 });
 
 test.describe('D5: שחזור גיבוי', () => {
