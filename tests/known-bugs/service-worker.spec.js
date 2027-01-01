@@ -76,13 +76,15 @@ test.describe('תזכורות', () => {
 });
 
 test('F1: הדף הישן index-2.html עדיין פעיל על אותם נתונים ופוגע בהם', async ({ boot }) => {
-  let html; try { html = readApp('index-2.html'); } catch { html = null; }
-  if (!html || html.length < 20000) return knownBug('F1', { observed: 'הוסר', today: null, fixed: 'הוסר' });
   const page = await boot({ ...live, path: '/index-2.html', shifts: [leave('sick', '2026-12-15', 50, { id: 'k' })], settings: { baseRate: '60' } });
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   await page.reload(); await page.waitForTimeout(1200);
-  const observed = { swLeft: await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), sickPay: await page.evaluate(() => String(calcShift(shifts[0]).pay)) };
+  const observed = {
+    path: new URL(page.url()).pathname,
+    swKept: await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length > 0),
+    sickPayBroken: await page.evaluate(() => Number.isNaN(calcShift(shifts[0]).pay)),
+  };
   await page.evaluate(() => document.getElementById('saveSettings').click()); await page.waitForTimeout(300);
-  observed.nightPct = Number((await stored(page, KEYS.settings)).nightPct);
-  knownBug('F1', { observed, today: { swLeft: 0, sickPay: 'NaN', nightPct: 0 }, fixed: 'הוסר' });
+  observed.nightPctZeroed = Number((await stored(page, KEYS.settings)).nightPct) === 0;
+  knownBug('F1', { observed, today: { path: '/index-2.html', swKept: false, sickPayBroken: true, nightPctZeroed: true }, fixed: { path: '/index.html', swKept: true, sickPayBroken: false, nightPctZeroed: false } });
 });
