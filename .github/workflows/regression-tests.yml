@@ -1,0 +1,123 @@
+name: Regression tests
+
+# Runs the existing suite (tests/) on every pull request to main.
+# For pull_request events GitHub checks out the PR merged into main.
+# No path filter on purpose, so this can be made a required check.
+# Read-only: no secrets, no publishing, no version changes.
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Salary-app (PR merged with main)
+        uses: actions/checkout@v4
+        with:
+          path: app
+          persist-credentials: false
+
+      - name: Checkout Salary-app-native (compatibility and OTA tests)
+        uses: actions/checkout@v4
+        with:
+          repository: firasnajjar59/Salary-app-native
+          ref: main
+          path: native
+          persist-credentials: false
+
+      - name: Record tested commits
+        run: |
+          mkdir -p app/tests/test-results
+          {
+            echo "app (merge commit): $(git -C app rev-parse HEAD)"
+            echo "pr head: ${{ github.event.pull_request.head.sha }}"
+            echo "base at trigger: ${{ github.event.pull_request.base.sha }}"
+            echo "Salary-app-native main: $(git -C native rev-parse HEAD)"
+          } | tee app/tests/test-results/commits.txt
+
+      - name: Require native sources
+        run: |
+          dir=native/android/app/src/main/java/com/firasnajjar/salaryapp
+          if [ ! -d "$dir" ]; then
+            echo "::error::$dir is missing, compatibility tests would be skipped"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/tests/package-lock.json
+
+      - name: Install dependencies
+        working-directory: app/tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run regression suite
+        working-directory: app/tests
+        env:
+          NATIVE_DIR: ${{ github.workspace }}/native
+        run: |
+          set -o pipefail
+          mkdir -p test-results
+          npm test 2>&1 | tee test-results/output.log
+
+      # Fails on any skipped or failed test, and if tests disappeared.
+      # Raise MIN_TESTS when tests are added.
+      - name: Check results and write summary
+        if: ${{ !cancelled() }}
+        working-directory: app/tests
+        env:
+          MIN_TESTS: '224'
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const read = f => fs.readFileSync(f, 'utf8');
+          const out = text => fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n');
+          if (!fs.existsSync('test-results/summary.json')) {
+            console.log('::error::no test summary, the suite did not run to the end');
+            process.exit(1);
+          }
+          const { files, bugs, skipped } = JSON.parse(read('test-results/summary.json'));
+          const sum = k => Object.values(files).reduce((n, f) => n + f[k], 0);
+          const passed = sum('passed'), failed = sum('failed'), total = passed + failed + sum('skipped');
+          const ids = state => Object.keys(bugs).filter(b => bugs[b] === state).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+          out('## Regression tests');
+          out(`**${passed} passed, ${failed} failed, ${skipped.length} skipped** (total ${total})`);
+          out('\n```\n' + read('test-results/commits.txt') + '```');
+          out('| file | passed | failed | skipped |\n|---|---|---|---|');
+          for (const [f, c] of Object.entries(files).sort()) out(`| ${f} | ${c.passed} | ${c.failed} | ${c.skipped} |`);
+          for (const [title, state] of [['Known bugs still present', 'present'], ['Fixed and verified', 'fixed'], ['Behaviour changed', 'changed']])
+            out(`\n**${title} (${ids(state).length}):** ${ids(state).join(' ') || '-'}`);
+          const problems = [];
+          if (failed) problems.push(`${failed} tests failed`);
+          if (skipped.length) problems.push(`skipped: ${skipped.join(' | ')}`);
+          if (total < Number(process.env.MIN_TESTS)) problems.push(`only ${total} tests ran, expected at least ${process.env.MIN_TESTS}`);
+          for (const p of problems) console.log(`::error::${p}`);
+          console.log(`${passed} passed, ${failed} failed, ${skipped.length} skipped`);
+          process.exit(problems.length ? 1 : 0);
+          EOF
+
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-results
+          path: app/tests/test-results/
+          retention-days: 14
+          if-no-files-found: warn

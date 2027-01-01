@@ -2,7 +2,7 @@
 
 אפליקציה לנהגי רכבת: משמרות, סיבובים, שכר ותלוש. עברית, RTL. JavaScript טהור, בלי build ובלי framework. הנתונים ב-LocalStorage; גיבוי אופציונלי ל-Google Drive.
 
-**`main` הוא ייצור.** ממנו נבנה ה-APK, ולפי הקוד עדכוני OTA מגיעים מ-GitHub Pages של המאגר. ההנחה ש-Pages מגיש את `main` טרם אומתה.
+**`main` הוא ייצור.** ממנו נבנה ה-APK, ולפי הקוד עדכוני OTA מגיעים מ-GitHub Pages של המאגר. אומת (2027-01-01): Pages נבנה ומוגש מ-`main`.
 
 **PR ‏#21 (סנכרון יומן): אין למזג** עד להחלטה אחרת של בעל הפרויקט. לפני כל פרסום APK יש לבדוק את משימה T-1 ב-`docs/OPEN-TASKS.md`.
 
@@ -36,6 +36,7 @@
 
 ## בדיקות
 `cd tests && npm install && npm test`; ממוקד: `npx playwright test payroll`. פרטים: `tests/README.md`.
+- CI: ‏`.github/workflows/regression-tests.yml` מריץ את `npm test` על כל PR ל-`main`; דילוג או כישלון מפילים אותו. צילומי מסך אינם חלק ממנו. כשמוסיפים בדיקות, מעלים את `MIN_TESTS`.
 - `behavior/` חייב לעבור. `known-bugs/`: אחרי תיקון מאושר מוסיפים את המזהה ל-`fixed.json` (זה אינו "החלשת בדיקה"). אם אין לבדיקה ערך `fixed`, ההתנהגות הרצויה דורשת החלטה.
 - `npm run golden:update` רק אחרי אישור לשינוי שכר.
 - שינוי שאינו אמור לשנות מראה: `npm run visual:base` לפני, `npm run visual` אחרי, בלי הבדלים.
