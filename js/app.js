@@ -1377,7 +1377,7 @@ function dedupeShifts(list){
 }
 
 // נתוני משמרות שאי אפשר לקרוא אינם "רשימה ריקה": המקור נשאר במקומו, וכל כתיבה
-// אליו נחסמת עד שהמשתמש בוחר איך להתאושש (ראו openShiftsRecovery).
+// אליו נחסמת עד שהמשתמש בוחר איך להתאושש (ראו updateShiftsRecovery).
 function readStoredShifts(){
   let raw=null;
   try{
@@ -1408,27 +1408,64 @@ if(shifts.length !== (Array.isArray(rawShifts)?rawShifts.length:0)){
 /* ---------------- התאוששות מנתוני משמרות פגומים ---------------- */
 const DAMAGED_SHIFTS_PREFIX=KEY_SHIFTS+'.damaged-';
 
-// הדרך היחידה לכתוב מעל נתונים פגומים. שומרת קודם עותק; אם אין מקום, דורשת אישור נוסף.
-// כתיבה שנכשלת משאירה את המקור ללא שינוי.
-function writeRecoveredShifts(json){
+const RECOVERY_UNCHANGED='נתוני המשמרות במכשיר לא שונו.';
+function recoveryError(message){ return Object.assign(new Error(message),{recovery:true}); }
+function isAppLocked(){ return biometricLockEnabled() && !appUnlockSessionActive(); }
+
+// כל פעולת התאוששות עוברת כאן, גם אם מסך הנעילה עוד לא הספיק לעלות.
+function assertRecoveryUnlocked(){
+  if(!isAppLocked()) return;
+  biometricAutoAttempted=false;
+  showAppLockIfNeeded({autoAttempt:true});
+  throw recoveryError('האפליקציה נעולה. יש לאמת זהות ולנסות שוב. '+RECOVERY_UNCHANGED);
+}
+
+// הדרך היחידה לכתוב מעל נתונים פגומים. הכול או כלום:
+// בלי עותק מאומת של המקור לא כותבים דבר, המשמרות נכתבות אחרונות (המקור נשאר במקומו עד אז),
+// וכל כשל מחזיר את שאר המפתחות לערכם הקודם.
+function replaceDamagedShifts(json,writeRest){
+  assertRecoveryUnlocked();
   const raw=storedShiftsAtLoad.raw;
-  // לשונית אחרת כבר שינתה את הנתונים מאז הטעינה: לא דורסים, טוענים מחדש.
-  if(readStoredShifts().raw!==raw){ location.reload(); return false; }
+  if(raw===null) throw recoveryError('אי אפשר לגשת לאחסון של האפליקציה, ולכן הפעולה לא בוצעה.');
+  if(readStoredShifts().raw!==raw) throw recoveryError('הנתונים השתנו בינתיים בלשונית אחרת, ולכן הפעולה לא בוצעה. לחץ על "נסה לטעון שוב".');
   const copyKey=DAMAGED_SHIFTS_PREFIX+Date.now();
-  let copied=false;
+  const before=new Map(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]));
   try{
-    if(raw!==null){ originalSetItem.call(localStorage,copyKey,raw); copied=true; }
-  }catch(_){}
-  if(copied){
-    try{ originalSetItem.call(localStorage,KEY_SHIFTS,json); return true; }
-    catch(_){ localStorage.removeItem(copyKey); }
+    originalSetItem.call(localStorage,copyKey,raw);
+    if(localStorage.getItem(copyKey)!==raw) throw new Error('copy mismatch');
+  }catch(_){
+    localStorage.removeItem(copyKey);
+    throw recoveryError('אין מספיק מקום באחסון האפליקציה לשמירת עותק של הנתונים המקוריים, ולכן הפעולה לא בוצעה. שום דבר לא שונה. כדאי להוריד את הנתונים הפגומים.');
   }
-  if(!confirm('אין מקום במכשיר לשמור עותק של הנתונים הפגומים.\nאם תמשיך, הם יוחלפו ולא יהיה אפשר לשחזר אותם. כדאי להוריד אותם קודם.\n\nלהמשיך?')) return false;
-  originalSetItem.call(localStorage,KEY_SHIFTS,json);
-  return true;
+  try{
+    writeRest?.();
+    originalSetItem.call(localStorage,KEY_SHIFTS,json);
+  }catch(e){
+    console.error('Shift recovery failed',e);
+    const restored=rollbackStorage(before);
+    const reason=e?.name==='QuotaExceededError' ? 'אין מספיק מקום באחסון האפליקציה' : 'שמירת הנתונים נכשלה';
+    throw recoveryError(`הפעולה נכשלה באמצע: ${reason}. ${restored ? 'כל הנתונים הוחזרו למצבם הקודם.' : RECOVERY_UNCHANGED+' חלק מההגדרות לא הוחזרו.'}`);
+  }
+}
+
+// קודם מפנים את כל מה שהשתנה, כדי שיהיה מקום לערכים הקודמים. מפתח המשמרות לא השתנה ולכן לא נוגעים בו.
+function rollbackStorage(before){
+  const changed=[...new Set([...before.keys(),...Object.keys(localStorage)])]
+    .filter(k=>k!==KEY_SHIFTS && localStorage.getItem(k)!==(before.get(k)??null));
+  changed.forEach(k=>localStorage.removeItem(k));
+  let ok=true;
+  changed.forEach(k=>{
+    if(!before.has(k)) return;
+    try{ originalSetItem.call(localStorage,k,before.get(k)); }catch(_){ ok=false; }
+  });
+  _ddTablesCache=null;
+  _ddTablesPrevCache=null;
+  try{ applyAppFonts(); applyAppMode(getAppMode()); }catch(_){}
+  return ok;
 }
 
 function downloadDamagedShifts(){
+  assertRecoveryUnlocked();
   const raw=storedShiftsAtLoad.raw;
   if(raw===null) return;
   const filename=`salary-app-damaged-shifts-${new Date().toISOString().slice(0,10)}.txt`;
@@ -1450,21 +1487,42 @@ function downloadDamagedShifts(){
 
 function startEmptyAfterDamagedShifts(){
   const driveOn=getDriveBackupMeta().connected;
-  if(!confirm('להתחיל עם רשימת משמרות ריקה?\nעותק של הנתונים הפגומים יישמר במכשיר, אם יש מקום.'+(driveOn?'\n\nהגיבוי האוטומטי ל-Google Drive יכובה, כדי שלא ידרוס את הגיבוי הקיים.':''))) return;
-  try{
-    if(driveOn) saveDriveBackupMeta({autoBackup:false});
-    if(!writeRecoveredShifts('[]')) return;
-  }catch(_){
-    alert('לא ניתן היה לשמור. הנתונים המקוריים לא שונו.');
-    return;
-  }
+  if(!confirm('להתחיל עם רשימת משמרות ריקה?\nעותק של הנתונים הפגומים יישמר במכשיר.'+(driveOn?'\n\nהגיבוי האוטומטי ל-Google Drive יכובה, כדי שלא ידרוס את הגיבוי הקיים.':''))) return;
+  replaceDamagedShifts('[]',()=>{ if(driveOn) saveDriveBackupMeta({autoBackup:false}); });
   location.reload();
 }
 
-function openShiftsRecovery(){
+function setRecoveryStatus(text){
+  const el=$('shiftsRecoveryStatus');
+  if(!el) return;
+  el.textContent=text||'';
+  el.style.marginTop=text?'12px':'0';
+}
+
+const RECOVERY_ACTIONS={
+  download:downloadDamagedShifts,
+  file:()=>$('restoreFile').click(),
+  drive:()=>requestDriveAccess('restore',true),
+  retry:()=>location.reload(),
+  empty:startEmptyAfterDamagedShifts
+};
+
+async function runRecoveryAction(action){
+  try{
+    assertRecoveryUnlocked();
+    setRecoveryStatus('');
+    await RECOVERY_ACTIONS[action]();
+  }catch(e){
+    const message=e?.message||('הפעולה נכשלה. '+RECOVERY_UNCHANGED);
+    setRecoveryStatus(message);
+    alert(message);
+  }
+}
+
+function buildShiftsRecovery(){
   const box=document.createElement('div');
   box.id='shiftsRecoveryOverlay';
-  box.className='app-lock-overlay';
+  box.className='app-lock-overlay hidden';
   box.style.zIndex='9999'; // מתחת למסך הנעילה
   box.setAttribute('role','alertdialog');
   box.setAttribute('aria-modal','true');
@@ -1480,23 +1538,27 @@ function openShiftsRecovery(){
       <button type="button" class="secondary" data-recover="retry">נסה לטעון שוב</button>
       <button type="button" class="danger" data-recover="empty">התחל עם רשימה ריקה</button>
     </div>
+    <div id="shiftsRecoveryStatus" class="note" role="status"></div>
   </div>`;
   if(!getDriveBackupMeta().connected) box.querySelector('[data-recover="drive"]').remove();
   if(storedShiftsAtLoad.raw===null) box.querySelector('[data-recover="download"]').remove();
-  const actions={
-    download:downloadDamagedShifts,
-    file:()=>$('restoreFile').click(),
-    drive:()=>requestDriveAccess('restore',true),
-    retry:()=>location.reload(),
-    empty:startEmptyAfterDamagedShifts
-  };
   box.addEventListener('click',e=>{
     const action=e.target.closest('[data-recover]')?.dataset.recover;
-    if(action) actions[action]();
+    if(action) runRecoveryAction(action);
   });
   document.body.appendChild(box);
+  return box;
 }
-if(shiftsStorageBroken) openShiftsRecovery();
+
+// נקרא בכל נעילה ופתיחה. בזמן נעילה המסך מוסתר לגמרי (גם ממקלדת), והרקע חסום כל עוד הנתונים פגומים.
+function updateShiftsRecovery(){
+  if(!shiftsStorageBroken) return;
+  const box=$('shiftsRecoveryOverlay')||buildShiftsRecovery();
+  const locked=isAppLocked();
+  box.classList.toggle('hidden',locked);
+  box.inert=locked;
+  [...document.body.children].forEach(el=>{ if(el!==box && el.id!=='appLockOverlay') el.inert=true; });
+}
 
 let editingShiftId = null;
 
@@ -9067,6 +9129,7 @@ function formatBackupDate(value){
 }
 
 function renderCloudBackupStatus(extra=''){
+  setRecoveryStatus(extra);
   const meta=getDriveBackupMeta();
   const connected=!!meta.connected;
   const autoOn=meta.autoBackup!==false;
@@ -9266,9 +9329,10 @@ async function inspectDriveBackupFile(file){
       sourcePlatform:String(payload?.sourcePlatform||'התקנה אחרת / קודמת'),
       shiftCount:Number.isFinite(shiftCount)?shiftCount:0
     };
-  }catch(_){
+  }catch(error){
     return {
       file,
+      error,
       payload:null,
       modifiedTime:file.modifiedTime||'',
       exportedAt:file.modifiedTime||'',
@@ -9328,7 +9392,7 @@ async function handleDriveConnected(){
 
   if(localCount===0 && rCount>0 && remoteInfo?.payload && validateBackupPayload(remoteInfo.payload)){
     if(confirm(`נמצא גיבוי קיים בענן!\nמקור: ${src}\nתאריך: ${when}\nמשמרות בגיבוי: ${rCount}\n\nהאם לשחזר אותו עכשיו למכשיר זה?`)){
-      if(applyBackupPayload(remoteInfo.payload)===false) return;
+      applyBackupPayload(remoteInfo.payload);
       saveDriveBackupMeta({
         connected:true,
         autoBackup:true,
@@ -9412,10 +9476,21 @@ async function backupToDrive(silent=false){
   return uploaded;
 }
 
-function applyBackupPayload(payload){
+function applyBackupPayload(payload,afterWrite){
+  if(shiftsStorageBroken){
+    let json;
+    try{ json=JSON.stringify(dedupeShifts(payload.data.shifts)); }
+    catch(_){ throw recoveryError('קובץ הגיבוי פגום: אי אפשר לקרוא את המשמרות שבו. '+RECOVERY_UNCHANGED); }
+    replaceDamagedShifts(json,()=>{ applyBackupExtras(payload); afterWrite?.(); });
+    return;
+  }
   const cleanShifts=dedupeShifts(payload.data.shifts);
-  if(!shiftsStorageBroken) localStorage.setItem(KEY_SHIFTS,JSON.stringify(cleanShifts));
-  else if(!writeRecoveredShifts(JSON.stringify(cleanShifts))) return false;
+  localStorage.setItem(KEY_SHIFTS,JSON.stringify(cleanShifts));
+  applyBackupExtras(payload);
+  afterWrite?.();
+}
+
+function applyBackupExtras(payload){
   localStorage.setItem(KEY_SETTINGS,JSON.stringify(payload.data.settings));
   localStorage.setItem(KEY_PAYSLIPS,JSON.stringify(payload.data.payslips));
   if(payload.data.ddTables!==undefined){
@@ -9454,6 +9529,17 @@ function applyBackupPayload(payload){
 }
 
 async function restoreFromDrive(){
+  if(!shiftsStorageBroken) return runDriveRestore();
+  try{
+    return await runDriveRestore();
+  }catch(e){
+    if(e?.recovery) throw e;
+    // fetch נכשל עם TypeError כשאין רשת
+    throw recoveryError((e instanceof TypeError ? 'אין חיבור ל-Google Drive. בדוק את החיבור לאינטרנט ונסה שוב.' : e?.message||'השחזור מ-Google Drive נכשל.')+' '+RECOVERY_UNCHANGED);
+  }
+}
+
+async function runDriveRestore(){
   renderCloudBackupStatus('מחפש גיבוי בענן...');
   const file=await findDriveBackup();
   if(!file){
@@ -9463,7 +9549,10 @@ async function restoreFromDrive(){
   }
   const remoteInfo=await inspectDriveBackupFile(file);
   const payload=remoteInfo?.payload;
+  // הורדה שנכשלה אינה קובץ פגום
+  if(shiftsStorageBroken && remoteInfo?.error && !(remoteInfo.error instanceof SyntaxError)) throw remoteInfo.error;
   if(!validateBackupPayload(payload)) throw new Error('קובץ הגיבוי בענן אינו תקין או אינו שייך לאפליקציה הזו.');
+  if(shiftsStorageBroken) assertRecoveryUnlocked(); // ייתכן שננעלה בזמן ההורדה
   const localCount=Array.isArray(shifts)?shifts.length:0;
   const when=remoteInfo?.modifiedTime ? `\nתאריך גיבוי: ${formatBackupDate(remoteInfo.modifiedTime)}` : '';
   const src=remoteInfo?.sourcePlatform ? `\nמקור הגיבוי: ${remoteInfo.sourcePlatform}` : '';
@@ -9472,15 +9561,11 @@ async function restoreFromDrive(){
     renderCloudBackupStatus('השחזור בוטל');
     return;
   }
-  if(applyBackupPayload(payload)===false){
-    renderCloudBackupStatus('השחזור בוטל');
-    return;
-  }
-  saveDriveBackupMeta({
+  applyBackupPayload(payload,()=>saveDriveBackupMeta({
     connected:true,
     lastCloudRestoreAt:new Date().toISOString(),
     lastSyncedCloudModifiedAt:remoteInfo?.modifiedTime||new Date().toISOString()
-  });
+  }));
   alert('השחזור מהענן הושלם בהצלחה. האפליקציה תיטען מחדש.');
   location.reload();
 }
@@ -9571,6 +9656,7 @@ function validateBackupPayload(payload){
 
 async function restoreBackupFromFile(file){
   try{
+    if(shiftsStorageBroken) assertRecoveryUnlocked();
     const text=await file.text();
     const payload=JSON.parse(text);
 
@@ -9583,11 +9669,12 @@ async function restoreBackupFromFile(file){
       return;
     }
 
-    if(applyBackupPayload(payload)===false) return;
+    applyBackupPayload(payload);
 
     alert('השחזור הושלם בהצלחה. האפליקציה תיטען מחדש.');
     location.reload();
   }catch(e){
+    if(e?.recovery){ setRecoveryStatus(e.message); alert(e.message); return; }
     alert('לא ניתן לקרוא את קובץ הגיבוי. ודא שזה קובץ JSON תקין.');
   }
 }
@@ -10285,6 +10372,7 @@ function setLockScreenMessage(text,buttonText='פתח באמצעות אימות 
 function hideAppLock(){
   const overlay=$('appLockOverlay');
   if(overlay){overlay.classList.add('hidden');overlay.setAttribute('aria-hidden','true');}
+  updateShiftsRecovery();
 }
 
 function showAppLockIfNeeded({autoAttempt=true}={}){
@@ -10293,6 +10381,7 @@ function showAppLockIfNeeded({autoAttempt=true}={}){
   biometricSessionUnlocked=false;
   const overlay=$('appLockOverlay');
   if(overlay){overlay.classList.remove('hidden');overlay.setAttribute('aria-hidden','false');}
+  updateShiftsRecovery();
   setLockScreenMessage('האפליקציה נעולה. מנסה לפתוח את אימות המכשיר…','פתח באמצעות אימות המכשיר');
   if(autoAttempt && !biometricAutoAttempted){
     biometricAutoAttempted=true;
@@ -11880,6 +11969,8 @@ setTimeout(()=>{
   checkPreTripNotification();
 },250);
 
+// initBiometricLock ממתין לבדיקה אסינכרונית. כשהנתונים פגומים נועלים (או מציגים התאוששות) כבר עכשיו.
+if(shiftsStorageBroken) showAppLockIfNeeded({autoAttempt:false});
 initBiometricLock();
 
 
