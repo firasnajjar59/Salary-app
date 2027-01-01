@@ -16,3 +16,8 @@
 
 `tests/` מוגשת באתר הציבורי כי Pages נבנה מ-`main` בלי החרגות. בעל הפרויקט מקבל זאת בשלב זה (2027-01-01). אין בה נתונים אישיים.
 החרגה עתידית (למשל `_config.yml` עם `exclude`) דורשת אישור, ובדיקה שקבצי האפליקציה עדיין מוגשים.
+
+## T-3: לשדרג את גרסאות GitHub Actions (עדיפות נמוכה)
+
+GitHub מזהיר (2027-01-01) ש-`actions/checkout@v4`, ‏`actions/setup-node@v4` ו-`actions/upload-artifact@v4` מיועדות ל-Node 20 שיוצא משימוש, ומריץ אותן על Node 24. רלוונטי ל-`regression-tests.yml` כאן, ול-`verify-android.yml` ול-`build-android.yml` ב-`Salary-app-native` (שם גם `actions/setup-java@v4` לבדיקה).
+שדרוג דורש אישור. שמות בדיקות החובה (`regression`, `verify-build`) חייבים להישאר. שינוי ב-`build-android.yml` נוגע למסלול הפרסום ומחייב אימות בלי פרסום.
