@@ -9,6 +9,67 @@ const APP_VERSION=137;
 const APP_VERSION_LABEL='2.7.3';
 window.APP_VERSION=APP_VERSION;
 window.APP_VERSION_LABEL=APP_VERSION_LABEL;
+
+/* ---------------- נעילת האפליקציה: חסימת הדף ---------------- */
+// ראשון בקובץ, כדי שהדף ייחסם לפני כל רינדור וגם אם הטעינה נכשלת בהמשך. האימות עצמו: authenticateBiometricUnlock.
+const BIOMETRIC_LOCK_KEY='salaryApp.biometricLock.v1';
+const APP_UNLOCK_SESSION_KEY='salaryApp.unlockUntil.v1';
+const APP_UNLOCK_WINDOW_MS=5*60*1000;
+const APP_UNLOCK_ACTIVITY_STEP_MS=60*1000;
+let biometricSessionUnlocked=false;
+let biometricUnlockInProgress=false;
+let biometricAutoAttempted=false;
+let focusBeforeLock=null;
+
+function isAppLocked(){ return biometricLockEnabled() && !appUnlockSessionActive(); }
+
+// מסך הנעילה הוא הדבר היחיד שאפשר להגיע אליו בזמן נעילה. inert חוסם מקלדת, מגע וקורא מסך;
+// המחלקה app-locked מסתירה את התוכן גם בדפדפן בלי inert ובהדפסה.
+function setPageLocked(locked){
+  const overlay=$('appLockOverlay');
+  if(!overlay) return;
+  const was=!overlay.classList.contains('hidden');
+  if(!locked && !was) return;
+  const focused=document.activeElement;
+  if(locked && focused && focused!==document.body && !overlay.contains(focused)) focusBeforeLock=focused;
+  overlay.classList.toggle('hidden',!locked);
+  overlay.setAttribute('aria-hidden',locked?'false':'true');
+  document.documentElement.classList.toggle('app-locked',locked);
+  [...document.body.children].forEach(el=>{ if(el!==overlay) el.inert=locked; });
+  if(!focusBeforeLock) return;
+  if(locked){ if(!was) $('unlockAppBtn')?.focus({preventScroll:true}); return; }
+  if(focusBeforeLock.isConnected) focusBeforeLock.focus({preventScroll:true});
+  focusBeforeLock=null;
+}
+
+function relockApp(){
+  biometricAutoAttempted=false;
+  showAppLockIfNeeded({autoAttempt:true});
+}
+
+// לפעולות רגישות: נבדק ברגע הביצוע, גם אם מסך הנעילה עוד לא הספיק לעלות.
+function requireUnlocked(){
+  if(!isAppLocked()) return true;
+  relockApp();
+  return false;
+}
+function confirmUnlocked(message){ return requireUnlocked() && confirm(message) && requireUnlocked(); }
+
+// התוקף יכול לפוג לפני הבדיקה המחזורית. הפעולה הראשונה של המשתמש אז נועלת, ולא מגיעה לאפליקציה.
+// רק אירועים של המשתמש: פעולות מהתראות ומהווידג'ט ממשיכות לעבוד כמו קודם.
+function guardLockedEvent(e){
+  if(!e.isTrusted || !isAppLocked()) return;
+  const overlay=$('appLockOverlay');
+  if(!overlay || overlay.contains(e.target)) return;
+  const shown=!overlay.classList.contains('hidden');
+  e.stopImmediatePropagation();
+  // כשהמסך מוצג והפוקוס על הדף עצמו, Tab חייב להמשיך לעבוד כדי להגיע לכפתור האימות
+  if(!shown || (e.target!==document.body && e.target!==document.documentElement)) e.preventDefault();
+  if(!shown) relockApp();
+}
+['pointerdown','click','keydown','beforeinput'].forEach(type=>window.addEventListener(type,guardLockedEvent,true));
+
+if(isAppLocked()) setPageLocked(true);
 const APP_MODE_KEY='salaryApp.appMode.v1';
 function getStoredAppModeRaw(){
   try{ return localStorage.getItem(APP_MODE_KEY)||''; }catch(_){ return ''; }
@@ -1410,13 +1471,10 @@ const DAMAGED_SHIFTS_PREFIX=KEY_SHIFTS+'.damaged-';
 
 const RECOVERY_UNCHANGED='נתוני המשמרות במכשיר לא שונו.';
 function recoveryError(message){ return Object.assign(new Error(message),{recovery:true}); }
-function isAppLocked(){ return biometricLockEnabled() && !appUnlockSessionActive(); }
 
 // כל פעולת התאוששות עוברת כאן, גם אם מסך הנעילה עוד לא הספיק לעלות.
-function assertRecoveryUnlocked(){
-  if(!isAppLocked()) return;
-  biometricAutoAttempted=false;
-  showAppLockIfNeeded({autoAttempt:true});
+function assertUnlocked(){
+  if(requireUnlocked()) return;
   throw recoveryError('האפליקציה נעולה. יש לאמת זהות ולנסות שוב. '+RECOVERY_UNCHANGED);
 }
 
@@ -1424,7 +1482,7 @@ function assertRecoveryUnlocked(){
 // בלי עותק מאומת של המקור לא כותבים דבר, המשמרות נכתבות אחרונות (המקור נשאר במקומו עד אז),
 // וכל כשל מחזיר את שאר המפתחות לערכם הקודם.
 function replaceDamagedShifts(json,writeRest){
-  assertRecoveryUnlocked();
+  assertUnlocked();
   const raw=storedShiftsAtLoad.raw;
   if(raw===null) throw recoveryError('אי אפשר לגשת לאחסון של האפליקציה, ולכן הפעולה לא בוצעה.');
   if(readStoredShifts().raw!==raw) throw recoveryError('הנתונים השתנו בינתיים בלשונית אחרת, ולכן הפעולה לא בוצעה. לחץ על "נסה לטעון שוב".');
@@ -1465,7 +1523,7 @@ function rollbackStorage(before){
 }
 
 function downloadDamagedShifts(){
-  assertRecoveryUnlocked();
+  assertUnlocked();
   const raw=storedShiftsAtLoad.raw;
   if(raw===null) return;
   const filename=`salary-app-damaged-shifts-${new Date().toISOString().slice(0,10)}.txt`;
@@ -1509,7 +1567,7 @@ const RECOVERY_ACTIONS={
 
 async function runRecoveryAction(action){
   try{
-    assertRecoveryUnlocked();
+    assertUnlocked();
     setRecoveryStatus('');
     await RECOVERY_ACTIONS[action]();
   }catch(e){
@@ -9232,6 +9290,7 @@ async function requestNativeDriveAccess(action,interactive=true){
 }
 
 function requestDriveAccess(action,interactive=true){
+  if(interactive && !requireUnlocked()) return;
   if(action!=='connect' && driveTokenValid()){
     if(action==='backup' || action==='autoBackup') return backupToDrive(action==='autoBackup');
     if(action==='restore') return restoreFromDrive();
@@ -9258,7 +9317,7 @@ function requestDriveAccess(action,interactive=true){
 }
 
 async function disconnectGoogleDrive(){
-  if(!confirm('לנתק את Google Drive מהתקנה זו?\n\nהגיבוי הקיים שלך בענן לא יימחק, והמשמרות במכשיר נשמרות — פשוט לא יתבצעו מכאן גיבויים אוטומטיים.')) return;
+  if(!confirmUnlocked('לנתק את Google Drive מהתקנה זו?\n\nהגיבוי הקיים שלך בענן לא יימחק, והמשמרות במכשיר נשמרות — פשוט לא יתבצעו מכאן גיבויים אוטומטיים.')) return;
   const prevToken=driveAccessToken;
   driveAccessToken='';
   driveTokenExpiresAt=0;
@@ -9477,6 +9536,7 @@ async function backupToDrive(silent=false){
 }
 
 function applyBackupPayload(payload,afterWrite){
+  assertUnlocked(); // ייתכן שננעלה בזמן שחלון האישור היה פתוח
   if(shiftsStorageBroken){
     let json;
     try{ json=JSON.stringify(dedupeShifts(payload.data.shifts)); }
@@ -9552,7 +9612,7 @@ async function runDriveRestore(){
   // הורדה שנכשלה אינה קובץ פגום
   if(shiftsStorageBroken && remoteInfo?.error && !(remoteInfo.error instanceof SyntaxError)) throw remoteInfo.error;
   if(!validateBackupPayload(payload)) throw new Error('קובץ הגיבוי בענן אינו תקין או אינו שייך לאפליקציה הזו.');
-  if(shiftsStorageBroken) assertRecoveryUnlocked(); // ייתכן שננעלה בזמן ההורדה
+  assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
   const localCount=Array.isArray(shifts)?shifts.length:0;
   const when=remoteInfo?.modifiedTime ? `\nתאריך גיבוי: ${formatBackupDate(remoteInfo.modifiedTime)}` : '';
   const src=remoteInfo?.sourcePlatform ? `\nמקור הגיבוי: ${remoteInfo.sourcePlatform}` : '';
@@ -9605,6 +9665,7 @@ function setupGoogleDriveBackup(){
 }
 
 function downloadBackupJson(){
+  if(!requireUnlocked()) return;
   if(shiftsStorageBroken || !readStoredShifts().ok){
     alert('אי אפשר ליצור גיבוי: נתוני המשמרות במכשיר פגומים.');
     return;
@@ -9656,7 +9717,7 @@ function validateBackupPayload(payload){
 
 async function restoreBackupFromFile(file){
   try{
-    if(shiftsStorageBroken) assertRecoveryUnlocked();
+    assertUnlocked();
     const text=await file.text();
     const payload=JSON.parse(text);
 
@@ -9709,7 +9770,7 @@ function renderAll(){
 window.renderAll=renderAll;
 
 function resetAppSettingsOnly(){
-  if(!confirm('לאפס את הגדרות האפליקציה (מראה וצבע, גדלי טקסט, מסך ראשי, רטט, התראות ולוחות שנה) לברירת המחדל?\n\nהמשמרות ותעריפי השכר שלך יישמרו ללא שינוי.')) return;
+  if(!confirmUnlocked('לאפס את הגדרות האפליקציה (מראה וצבע, גדלי טקסט, מסך ראשי, רטט, התראות ולוחות שנה) לברירת המחדל?\n\nהמשמרות ותעריפי השכר שלך יישמרו ללא שינוי.')) return;
   [
     APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY, CALENDAR_PREFS_KEY,
     APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY
@@ -9740,7 +9801,7 @@ function resetAppSettingsOnly(){
 }
 
 function resetSalaryRatesOnly(){
-  if(!confirm('לאפס את כל תעריפי השכר, התוספות, המסים והניכויים (כולל פנסיה וקרן השתלמות) לערכי ברירת המחדל?\n\nהמשמרות ושאר ההגדרות יישמרו ללא שינוי.')) return;
+  if(!confirmUnlocked('לאפס את כל תעריפי השכר, התוספות, המסים והניכויים (כולל פנסיה וקרן השתלמות) לערכי ברירת המחדל?\n\nהמשמרות ושאר ההגדרות יישמרו ללא שינוי.')) return;
   const current=readStoredSettings();
   const next={...current, ...DEFAULT_SALARY_RATE_VALUES};
   localStorage.setItem(KEY_SETTINGS, JSON.stringify(next));
@@ -9756,7 +9817,7 @@ function resetSalaryRatesOnly(){
 }
 
 function resetShiftsOnly(){
-  if(!confirm('למחוק את כל המשמרות השמורות (כולל סיבובים, דוחות נהג ואישורים)?\n\nההגדרות ותעריפי השכר שלך יישמרו. מומלץ ליצור גיבוי לפני המחיקה.')) return;
+  if(!confirmUnlocked('למחוק את כל המשמרות השמורות (כולל סיבובים, דוחות נהג ואישורים)?\n\nההגדרות ותעריפי השכר שלך יישמרו. מומלץ ליצור גיבוי לפני המחיקה.')) return;
   shifts=[];
   try{ localStorage.setItem(KEY_SHIFTS,'[]'); }catch(_){}
   try{ localStorage.removeItem(PRE_TRIP_NOTIF_SENT_KEY); }catch(_){}
@@ -9769,7 +9830,7 @@ function resetShiftsOnly(){
 }
 
 function resetAllAppData(){
-  if(!confirm('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
+  if(!confirmUnlocked('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
   [
     KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
     PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY,
@@ -10256,13 +10317,6 @@ function clearShiftValue(){
   if(ddEl) ddEl.value='';
 }
 
-const BIOMETRIC_LOCK_KEY='salaryApp.biometricLock.v1';
-const APP_UNLOCK_SESSION_KEY='salaryApp.unlockUntil.v1';
-const APP_UNLOCK_WINDOW_MS=5*60*1000;
-const APP_UNLOCK_ACTIVITY_STEP_MS=60*1000;
-let biometricSessionUnlocked=false;
-let biometricUnlockInProgress=false;
-let biometricAutoAttempted=false;
 
 function bytesToB64url(bytes){let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64urlToBytes(value){const base64=value.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((value.length+3)%4);const binary=atob(base64);return Uint8Array.from(binary,c=>c.charCodeAt(0));}
@@ -10370,8 +10424,7 @@ function setLockScreenMessage(text,buttonText='פתח באמצעות אימות 
 }
 
 function hideAppLock(){
-  const overlay=$('appLockOverlay');
-  if(overlay){overlay.classList.add('hidden');overlay.setAttribute('aria-hidden','true');}
+  setPageLocked(false);
   updateShiftsRecovery();
 }
 
@@ -10379,14 +10432,29 @@ function showAppLockIfNeeded({autoAttempt=true}={}){
   if(!biometricLockEnabled()){hideAppLock();return;}
   if(appUnlockSessionActive()){biometricSessionUnlocked=true;hideAppLock();return;}
   biometricSessionUnlocked=false;
-  const overlay=$('appLockOverlay');
-  if(overlay){overlay.classList.remove('hidden');overlay.setAttribute('aria-hidden','false');}
+  setPageLocked(true);
   updateShiftsRecovery();
   setLockScreenMessage('האפליקציה נעולה. מנסה לפתוח את אימות המכשיר…','פתח באמצעות אימות המכשיר');
   if(autoAttempt && !biometricAutoAttempted){
     biometricAutoAttempted=true;
     setTimeout(()=>authenticateBiometricUnlock(true),300);
   }
+}
+
+// נכשל (throw) בכל מצב שאינו אימות מוצלח
+async function verifyDeviceOwner(title,config){
+  if(window.SalaryNativeBridge?.isNative()){
+    const res=await window.SalaryNativeBridge.biometricAuthenticate(title,'אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד המכשיר');
+    if(!res?.ok) throw new Error(res?.reason||'cancelled');
+    return;
+  }
+  const assertion=await navigator.credentials.get({publicKey:{
+    challenge:randomBytes(32),
+    allowCredentials:[{type:'public-key',id:b64urlToBytes(config.credentialId),transports:['internal']}],
+    userVerification:'required',
+    timeout:60000
+  }});
+  if(!assertion) throw new Error('No assertion');
 }
 
 async function authenticateBiometricUnlock(isAutomatic=false){
@@ -10397,21 +10465,7 @@ async function authenticateBiometricUnlock(isAutomatic=false){
   biometricUnlockInProgress=true;
   setLockScreenMessage('ממתין לטביעת אצבע, זיהוי פנים או קוד המכשיר…',isAutomatic?'פתח באמצעות אימות המכשיר':'ממתין לאימות…');
   try{
-    if(window.SalaryNativeBridge?.isNative()){
-      const res=await window.SalaryNativeBridge.biometricAuthenticate('פתיחת מחברת','אמת זהות באמצעות טביעת אצבע, זיהוי פנים או קוד המכשיר');
-      if(!res?.ok) throw new Error(res?.reason||'cancelled');
-      startAppUnlockSession();
-      hideAppLock();
-      setLockScreenMessage('');
-      return true;
-    }
-    const assertion=await navigator.credentials.get({publicKey:{
-      challenge:randomBytes(32),
-      allowCredentials:[{type:'public-key',id:b64urlToBytes(config.credentialId),transports:['internal']}],
-      userVerification:'required',
-      timeout:60000
-    }});
-    if(!assertion) throw new Error('No assertion');
+    await verifyDeviceOwner('פתיחת מחברת',config);
     startAppUnlockSession();
     hideAppLock();
     setLockScreenMessage('');
@@ -10430,9 +10484,26 @@ async function authenticateBiometricUnlock(isAutomatic=false){
   }
 }
 
-function disableBiometricLock(){
-  if(!biometricLockEnabled())return;
-  if(!confirm('לבטל את נעילת האפליקציה במכשיר הזה?'))return;
+// תמיד דורש אימות חדש, גם כשהאפליקציה פתוחה. האימות לפני החלון, כי הדפדפן דורש אותו סמוך ללחיצה.
+async function disableBiometricLock(){
+  if(!biometricLockEnabled() || !requireUnlocked() || biometricUnlockInProgress) return;
+  biometricUnlockInProgress=true;
+  updateBiometricLockUi('ממתין לאימות המכשיר לפני ביטול הנעילה...');
+  try{
+    await verifyDeviceOwner('ביטול נעילת מחברת',getBiometricLockConfig());
+  }catch(e){
+    console.warn('Biometric verification failed',e);
+    updateBiometricLockUi('הנעילה לא בוטלה, כי האימות לא הושלם.');
+    return;
+  }finally{
+    biometricUnlockInProgress=false;
+  }
+  startAppUnlockSession();
+  hideAppLock();
+  if(!confirm('לבטל את נעילת האפליקציה במכשיר הזה?')){
+    updateBiometricLockUi();
+    return;
+  }
   localStorage.removeItem(BIOMETRIC_LOCK_KEY);
   clearAppUnlockSession();
   hideAppLock();
@@ -11969,8 +12040,8 @@ setTimeout(()=>{
   checkPreTripNotification();
 },250);
 
-// initBiometricLock ממתין לבדיקה אסינכרונית. כשהנתונים פגומים נועלים (או מציגים התאוששות) כבר עכשיו.
-if(shiftsStorageBroken) showAppLockIfNeeded({autoAttempt:false});
+// initBiometricLock ממתין לבדיקה אסינכרונית, ולכן קובעים את מצב הנעילה (וההתאוששות) כבר עכשיו.
+showAppLockIfNeeded({autoAttempt:false});
 initBiometricLock();
 
 
