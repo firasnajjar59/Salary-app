@@ -26,10 +26,15 @@ test('X3: תזכורת שולחת לשרת את שעת המשמרת וה-DD, ב�
   knownBug('X3', { observed: /DD10/.test(body) && /06:00/.test(body) && policySaysNo, today: true, fixed: false });
 });
 
-test('X4: הנתונים נמצאים בדף גם כשמסך הנעילה מוצג', async ({ boot }) => {
+test('X4: מאחורי מסך הנעילה אפשר להגיע במקלדת לגיבוי ולהוריד אותו', async ({ boot }) => {
   const page = await boot({ shifts: [shift({ id: 'a', notes: 'הערה פרטית' })], ls: { [KEYS.lock]: { enabled: true, credentialId: 'AAAA' } } });
   await expect(page.locator('#appLockOverlay')).toBeVisible();
-  knownBug('X4', { observed: await page.evaluate(() => document.getElementById('shifts').innerHTML.includes('הערה פרטית')), today: true }); // היקף ההגנה: החלטה עסקית
+  let downloaded = false; page.on('download', () => { downloaded = true; });
+  await page.evaluate(() => { showAppTab('settings'); document.querySelectorAll('details').forEach(d => { d.open = true; }); document.getElementById('backupBtn').focus(); });
+  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  // dataInDom נשאר גם אחרי התיקון: הנעילה חוסמת גישה, ואינה מצפינה
+  const dataInDom = await page.evaluate(() => document.getElementById('shifts').innerHTML.includes('הערה פרטית'));
+  knownBug('X4', { observed: { dataInDom, downloaded }, today: { dataInDom: true, downloaded: true }, fixed: { dataInDom: true, downloaded: false } });
 });
 
 test('X5: אין מדיניות CSP, ותצוגת ה-PDF אינה מבודדת', async () => {

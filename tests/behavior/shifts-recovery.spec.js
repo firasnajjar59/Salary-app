@@ -301,7 +301,8 @@ test.describe('נעילה פעילה ונתונים פגומים', () => {
     await unlock(page);
     await expect(overlay(page)).toBeVisible();
     await page.evaluate(() => sessionStorage.setItem('salaryApp.unlockUntil.v1', '1')); // פג, לפני הבדיקה המחזורית
-    await button(page, 'download').click();
+    const b = await button(page, 'download').boundingBox(); // לחיצה בנקודה: הנעילה עולה כבר בתחילת הלחיצה
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await expect(overlay(page)).toBeHidden(); await expect(lock(page)).toBeVisible();
     await expectNothingHappened(page, downloads);
   });

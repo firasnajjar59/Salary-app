@@ -861,6 +861,10 @@
       const capApp = window.Capacitor?.Plugins?.App;
       if(capApp && typeof capApp.addListener === 'function'){
         capApp.addListener('backButton', ({ canGoBack }) => {
+          if(window.isAppLocked?.()){ // לא מנווטים ולא סוגרים חלונות מאחורי מסך הנעילה
+            capApp.minimizeApp?.();
+            return;
+          }
           if(typeof window.closeTopOpenAppModal === 'function' && window.closeTopOpenAppModal()){
             return;
           }

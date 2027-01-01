@@ -84,12 +84,13 @@ test.describe('D6: רשומה פגומה אחת', () => {
   const lock = { [KEYS.lock]: { enabled: true, credentialId: 'AAAA' } };
   const bad = () => { const s = shift({ id: 'bad', date: '2026-12-14' }); delete s.start; return s; };
 
-  test('משמרת בלי שעת התחלה: הרשימה ריקה ומסך הנעילה לא מופיע', async ({ boot }) => {
+  test('משמרת בלי שעת התחלה: הרשימה ריקה', async ({ boot }) => {
     const ok = await boot({ shifts: [shift({ id: 'ok' })], ls: lock });
     await expect(ok.locator('#appLockOverlay')).toBeVisible(); // בלי הרשומה הפגומה הנעילה עובדת
     const page = await boot({ shifts: [shift({ id: 'ok' }), bad()], ls: lock });
+    // locked: עד X4 הנעילה לא עלתה כלל במצב הזה. עכשיו היא קודמת לרינדור
     const r = await page.evaluate(() => ({ locked: !document.getElementById('appLockOverlay').classList.contains('hidden'), listed: document.getElementById('shifts').innerHTML.includes("'ok'") }));
-    knownBug('D6', { observed: r, today: { locked: false, listed: false }, fixed: { locked: true, listed: true } });
+    knownBug('D6', { observed: r, today: { locked: true, listed: false }, fixed: { locked: true, listed: true } });
   });
 
   test('רשומה ריקה (null): כפתור השמירה לא מחובר', async ({ boot }) => {

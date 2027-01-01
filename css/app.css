@@ -489,6 +489,8 @@
     .shift-value-actions.clean #calculateShiftValue{grid-column:1 / -1}
     .app-lock-overlay{position:fixed;inset:0;z-index:10000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:22px}
     .app-lock-overlay.hidden{display:none!important}
+    html.app-locked body>*:not(#appLockOverlay){visibility:hidden!important}
+    @media print{html.app-locked body>*:not(#appLockOverlay){display:none!important}}
     .app-lock-card{width:min(420px,100%);background:var(--card);border-radius:22px;padding:24px 18px;box-shadow:0 12px 40px rgba(0,0,0,.12);text-align:center}
     .app-lock-icon{font-size:46px;line-height:1;margin-bottom:12px}
     .app-lock-card h2{font-size:22px;margin-bottom:8px}
