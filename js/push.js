@@ -293,6 +293,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
 
 
   async function syncOneShiftReminder(shiftId){
+    if(window.isShiftsStorageBroken?.()) return; // נתונים חלקיים היו מבטלים תזכורות תקינות
     const device=loadPushDevice();
     if(!device?.deviceId || !device?.deviceSecret || Notification.permission!=="granted") return;
 
@@ -344,6 +345,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
   }
 
   async function syncNotificationSchedules(){
+    if(window.isShiftsStorageBroken?.()) return; // נתונים חלקיים היו מבטלים תזכורות תקינות
     const device=loadPushDevice();
     if(!device?.deviceId || !device?.deviceSecret || Notification.permission!=="granted") return;
 
