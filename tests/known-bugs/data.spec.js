@@ -74,7 +74,7 @@ test.describe('D5: שחזור גיבוי', () => {
     const page = await boot({ shifts: [shift({ id: 'mine' })], settings: { baseRate: '60' } });
     await page.evaluate(() => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === KEY_SETTINGS) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; });
     await restore(page, "p.data.shifts[0].id = 'cloud'; p.data.settings.baseRate = '99'");
-    expect(page.dialogs.at(-1).message).toContain('לא ניתן לקרוא את קובץ הגיבוי');
+    expect(page.dialogs.at(-1).message).toContain(FIXED.has('D5') ? 'כל הנתונים הוחזרו למצבם הקודם' : 'לא ניתן לקרוא את קובץ הגיבוי');
     const state = [(await storedShifts(page))[0].id, (await stored(page, KEYS.settings)).baseRate];
     knownBug('D5', { observed: state, today: ['cloud', '60'], fixed: ['mine', '60'] });
   });

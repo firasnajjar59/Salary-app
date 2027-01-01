@@ -70,6 +70,67 @@ function guardLockedEvent(e){
 ['pointerdown','click','keydown','beforeinput'].forEach(type=>window.addEventListener(type,guardLockedEvent,true));
 
 if(isAppLocked()) setPageLocked(true);
+
+/* ---------------- החלפת נתונים "הכול או כלום" ---------------- */
+// לפני כל קריאת נתונים: אם האפליקציה נסגרה באמצע שחזור, המצב הקודם מוחזר כאן.
+// היומן שומר את הערכים הקודמים של כל מה שעומד להשתנות. הוא נכתב לפני השינוי הראשון ונמחק אחרי האחרון,
+// ולכן כל עוד הוא קיים אפשר (ומותר, גם פעמיים) לחזור למצב הקודם.
+const RESTORE_JOURNAL_KEY='salaryApp.restoreJournal.v1';
+let replacingData=false; // החסימה על נתונים פגומים לא חלה על ההחלפה המבוקרת
+const RESTORE_BUSY_MS=3000; // שחזור חי נמשך הרבה פחות; יומן ישן יותר נשאר מתהליך שנסגר
+const interruptedRestore=resumeInterruptedRestore();
+
+function readRestoreJournal(){
+  try{
+    const journal=JSON.parse(localStorage.getItem(RESTORE_JOURNAL_KEY)||'null');
+    return journal?.before && typeof journal.before==='object' ? journal : null;
+  }catch(_){ return null; }
+}
+
+// 'none' אין מה להחזיר, 'undone' הוחזר, 'failed' היומן נשאר וננסה שוב בפתיחה הבאה,
+// 'busy' ייתכן שלשונית אחרת משחזרת ברגע זה: לא נוגעים בנתונים ונטענים מחדש מיד אחרי
+function resumeInterruptedRestore(){
+  const journal=readRestoreJournal();
+  if(!journal) return 'none';
+  const wait=RESTORE_BUSY_MS-(Date.now()-journal.at);
+  if(wait>0 && wait<=RESTORE_BUSY_MS){
+    setTimeout(()=>location.reload(),wait+50);
+    return 'busy';
+  }
+  return undoInterruptedRestore();
+}
+
+// אפשר לקטוע ולהריץ שוב בכל נקודה: היומן נמחק רק אחרי שכל הערכים הקודמים אומתו.
+function undoInterruptedRestore(){
+  const journal=readRestoreJournal();
+  if(!journal) return 'none';
+  try{
+    const before={...journal.before};
+    // נתוני משמרות פגומים לא נשמרים פעמיים: היומן מפנה לעותק שלהם
+    if(journal.copyKey){
+      const original=localStorage.getItem(journal.copyKey);
+      if(original!==null) before[journal.copyOf]=original;
+    }
+    const pending=()=>Object.keys(before).filter(k=>localStorage.getItem(k)!==before[k]);
+    const put=()=>pending().forEach(k=>{
+      try{ if(before[k]===null) localStorage.removeItem(k); else localStorage.setItem(k,before[k]); }catch(_){}
+    });
+    put(); // ישירות מעל הערך החדש, כדי שלשונית אחרת לא תראה מפתח חסר
+    if(pending().length){
+      // אין מקום: מפנים את הערכים החדשים. הקודמים נכנסו יחד עם היומן לפני השחזור, ולכן ייכנסו גם עכשיו.
+      pending().forEach(k=>localStorage.removeItem(k));
+      put();
+    }
+    if(pending().length) return 'failed';
+    localStorage.removeItem(RESTORE_JOURNAL_KEY);
+    if(journal.copyKey) localStorage.removeItem(journal.copyKey);
+    return 'undone';
+  }catch(e){
+    console.error('Restore undo failed',e);
+    return 'failed';
+  }
+}
+
 const APP_MODE_KEY='salaryApp.appMode.v1';
 function getStoredAppModeRaw(){
   try{ return localStorage.getItem(APP_MODE_KEY)||''; }catch(_){ return ''; }
@@ -1448,13 +1509,27 @@ function readStoredShifts(){
   }catch(_){}
   return {ok:false,list:[],raw};
 }
-const storedShiftsAtLoad=readStoredShifts();
+// אם ההחזרה משחזור שנקטע לא הושלמה, מה ששמור כרגע אינו הנתונים של המשתמש ואסור לכתוב עליו
+const restoreUnsettled=interruptedRestore==='failed' || interruptedRestore==='busy';
+const storedShiftsAtLoad=restoreUnsettled ? {ok:false,list:[],raw:shiftsBeforeInterruptedRestore()} : readStoredShifts();
 const shiftsStorageBroken=!storedShiftsAtLoad.ok;
-function isShiftsStorageBroken(){ return shiftsStorageBroken; }
-const originalSetItem=Storage.prototype.setItem;
+// גם בזמן שלשונית אחרת משחזרת (או נסגרה באמצע) אסור לסנכרן ולגבות: הנתונים השמורים חלקיים
+function isShiftsStorageBroken(){ return shiftsStorageBroken || !!readRestoreJournal(); }
+function shiftsBeforeInterruptedRestore(){
+  const journal=readRestoreJournal();
+  try{
+    if(journal?.copyKey) return localStorage.getItem(journal.copyKey);
+    return journal && KEY_SHIFTS in journal.before ? journal.before[KEY_SHIFTS] : localStorage.getItem(KEY_SHIFTS);
+  }catch(_){ return null; }
+}
+// לשונית אחרת החליפה את הנתונים: מה שבזיכרון כאן ישן, ושמירה ממנו הייתה דורסת אותם
+if(!shiftsStorageBroken) window.addEventListener('storage',e=>{
+  if(e.storageArea===window.localStorage && e.key===RESTORE_JOURNAL_KEY) location.reload();
+});
 if(shiftsStorageBroken){
+  const originalSetItem=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){
-    if(this===window.localStorage && key===KEY_SHIFTS) return;
+    if(this===window.localStorage && key===KEY_SHIFTS && !replacingData) return;
     return originalSetItem.call(this,key,value);
   };
 }
@@ -1478,49 +1553,67 @@ function assertUnlocked(){
   throw recoveryError('האפליקציה נעולה. יש לאמת זהות ולנסות שוב. '+RECOVERY_UNCHANGED);
 }
 
-// הדרך היחידה לכתוב מעל נתונים פגומים. הכול או כלום:
-// בלי עותק מאומת של המקור לא כותבים דבר, המשמרות נכתבות אחרונות (המקור נשאר במקומו עד אז),
-// וכל כשל מחזיר את שאר המפתחות לערכם הקודם.
-function replaceDamagedShifts(json,writeRest){
-  assertUnlocked();
+// הדרך היחידה לכתוב מעל נתונים פגומים: בלי עותק מאומת של המקור לא כותבים דבר.
+function replaceDamagedShifts(changes){
+  assertNoPendingRestore();
   const raw=storedShiftsAtLoad.raw;
   if(raw===null) throw recoveryError('אי אפשר לגשת לאחסון של האפליקציה, ולכן הפעולה לא בוצעה.');
   if(readStoredShifts().raw!==raw) throw recoveryError('הנתונים השתנו בינתיים בלשונית אחרת, ולכן הפעולה לא בוצעה. לחץ על "נסה לטעון שוב".');
   const copyKey=DAMAGED_SHIFTS_PREFIX+Date.now();
-  const before=new Map(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]));
   try{
-    originalSetItem.call(localStorage,copyKey,raw);
+    localStorage.setItem(copyKey,raw);
     if(localStorage.getItem(copyKey)!==raw) throw new Error('copy mismatch');
   }catch(_){
     localStorage.removeItem(copyKey);
     throw recoveryError('אין מספיק מקום באחסון האפליקציה לשמירת עותק של הנתונים המקוריים, ולכן הפעולה לא בוצעה. שום דבר לא שונה. כדאי להוריד את הנתונים הפגומים.');
   }
+  writeAllOrNothing(changes,copyKey);
+}
+
+// יומן ממתין הוא העותק היחיד של הנתונים הקודמים: אסור להתחיל החלפה חדשה מעליו.
+function assertNoPendingRestore(){
+  if(!readRestoreJournal()) return;
+  setTimeout(()=>location.reload(),0);
+  throw recoveryError('שחזור קודם עדיין לא הסתיים, ולכן הפעולה לא בוצעה. האפליקציה תיטען מחדש, ואז אפשר לנסות שוב.');
+}
+
+// changes: מפתח → ערך חדש, או null למחיקה. כל הערכים מוכנים מראש; כאן רק כותבים.
+// סגירה פתאומית באמצע מטופלת בפתיחה הבאה (undoInterruptedRestore).
+function writeAllOrNothing(changes,copyKey=''){
+  assertNoPendingRestore();
+  const keys=Object.keys(changes).filter(k=>localStorage.getItem(k)!==changes[k]);
+  const before=Object.fromEntries(keys.filter(k=>!(copyKey && k===KEY_SHIFTS)).map(k=>[k,localStorage.getItem(k)]));
+  const journal=JSON.stringify({at:Date.now(),before,...(copyKey?{copyKey,copyOf:KEY_SHIFTS}:{})});
   try{
-    writeRest?.();
-    originalSetItem.call(localStorage,KEY_SHIFTS,json);
+    localStorage.setItem(RESTORE_JOURNAL_KEY,journal);
+    if(localStorage.getItem(RESTORE_JOURNAL_KEY)!==journal) throw new Error('journal mismatch');
+  }catch(_){
+    localStorage.removeItem(RESTORE_JOURNAL_KEY);
+    if(copyKey) localStorage.removeItem(copyKey);
+    throw recoveryError('אין מספיק מקום באחסון האפליקציה כדי לבצע את הפעולה בבטחה, ולכן היא לא בוצעה. שום דבר לא שונה.');
+  }
+  replacingData=true;
+  try{
+    keys.forEach(k=>{ if(changes[k]===null) localStorage.removeItem(k); else localStorage.setItem(k,changes[k]); });
+    // גם כתיבה שנכשלה בשקט, או לשונית אחרת שהחזירה את המצב הקודם באמצע, הן כישלון
+    if(keys.some(k=>localStorage.getItem(k)!==changes[k]) || localStorage.getItem(RESTORE_JOURNAL_KEY)!==journal) throw new Error('write mismatch');
+    localStorage.removeItem(RESTORE_JOURNAL_KEY);
   }catch(e){
-    console.error('Shift recovery failed',e);
-    const restored=rollbackStorage(before);
+    console.error('Data replacement failed',e);
+    try{ if(localStorage.getItem(RESTORE_JOURNAL_KEY)!==journal) localStorage.setItem(RESTORE_JOURNAL_KEY,journal); }catch(_){}
+    const undone=undoInterruptedRestore()==='undone';
+    // לא ממשיכים לעבוד על נתונים חלקיים: הטעינה הבאה מנסה שוב, או חוסמת את המסך
+    if(!undone) setTimeout(()=>location.reload(),0);
     const reason=e?.name==='QuotaExceededError' ? 'אין מספיק מקום באחסון האפליקציה' : 'שמירת הנתונים נכשלה';
-    throw recoveryError(`הפעולה נכשלה באמצע: ${reason}. ${restored ? 'כל הנתונים הוחזרו למצבם הקודם.' : RECOVERY_UNCHANGED+' חלק מההגדרות לא הוחזרו.'}`);
+    throw recoveryError(`הפעולה נכשלה באמצע: ${reason}. ${undone ? 'כל הנתונים הוחזרו למצבם הקודם.' : 'הנתונים הקודמים שמורים במכשיר, והאפליקציה תיטען מחדש כדי להחזיר אותם.'}`);
+  }finally{
+    replacingData=false;
   }
 }
 
-// קודם מפנים את כל מה שהשתנה, כדי שיהיה מקום לערכים הקודמים. מפתח המשמרות לא השתנה ולכן לא נוגעים בו.
-function rollbackStorage(before){
-  const changed=[...new Set([...before.keys(),...Object.keys(localStorage)])]
-    .filter(k=>k!==KEY_SHIFTS && localStorage.getItem(k)!==(before.get(k)??null));
-  changed.forEach(k=>localStorage.removeItem(k));
-  let ok=true;
-  changed.forEach(k=>{
-    if(!before.has(k)) return;
-    try{ originalSetItem.call(localStorage,k,before.get(k)); }catch(_){ ok=false; }
-  });
-  _ddTablesCache=null;
-  _ddTablesPrevCache=null;
-  try{ applyAppFonts(); applyAppMode(getAppMode()); }catch(_){}
-  return ok;
-}
+if(interruptedRestore==='undone') window.addEventListener('load',()=>setTimeout(()=>{
+  alert('השחזור הקודם לא הושלם. הנתונים שהיו לפניו הוחזרו במלואם. אפשר לנסות לשחזר שוב.');
+},600));
 
 function downloadDamagedShifts(){
   assertUnlocked();
@@ -1546,7 +1639,8 @@ function downloadDamagedShifts(){
 function startEmptyAfterDamagedShifts(){
   const driveOn=getDriveBackupMeta().connected;
   if(!confirm('להתחיל עם רשימת משמרות ריקה?\nעותק של הנתונים הפגומים יישמר במכשיר.'+(driveOn?'\n\nהגיבוי האוטומטי ל-Google Drive יכובה, כדי שלא ידרוס את הגיבוי הקיים.':''))) return;
-  replaceDamagedShifts('[]',()=>{ if(driveOn) saveDriveBackupMeta({autoBackup:false}); });
+  assertUnlocked();
+  replaceDamagedShifts({...(driveOn?driveMetaChange({autoBackup:false}):{}),[KEY_SHIFTS]:'[]'});
   location.reload();
 }
 
@@ -1577,6 +1671,12 @@ async function runRecoveryAction(action){
   }
 }
 
+const RECOVERY_TEXT={
+  damaged:['לא ניתן לקרוא את המשמרות','נתוני המשמרות השמורים במכשיר פגומים. הם לא נמחקו ולא שונו.<br>עד שתבחר איך להמשיך, לא יישמרו משמרות ולא ייווצר גיבוי.'],
+  failed:['הנתונים הקודמים עדיין לא הוחזרו','שחזור קודם נקטע באמצע, והחזרת הנתונים שהיו לפניו לא הושלמה, כנראה כי אין מקום באחסון. הנתונים הקודמים שמורים במכשיר.<br>פנה מקום במכשיר ונסה לטעון שוב. עד אז לא יישמרו משמרות ולא ייווצר גיבוי.'],
+  busy:['שחזור נתונים מתבצע','האפליקציה תיטען מחדש לבד בעוד רגע.']
+};
+
 function buildShiftsRecovery(){
   const box=document.createElement('div');
   box.id='shiftsRecoveryOverlay';
@@ -1585,10 +1685,11 @@ function buildShiftsRecovery(){
   box.setAttribute('role','alertdialog');
   box.setAttribute('aria-modal','true');
   box.setAttribute('aria-labelledby','shiftsRecoveryTitle');
+  const [title,text]=RECOVERY_TEXT[interruptedRestore]||RECOVERY_TEXT.damaged;
   box.innerHTML=`<div class="app-lock-card" style="max-height:100%;overflow:auto">
     <div class="app-lock-icon">⚠️</div>
-    <h2 id="shiftsRecoveryTitle">לא ניתן לקרוא את המשמרות</h2>
-    <p>נתוני המשמרות השמורים במכשיר פגומים. הם לא נמחקו ולא שונו.<br>עד שתבחר איך להמשיך, לא יישמרו משמרות ולא ייווצר גיבוי.</p>
+    <h2 id="shiftsRecoveryTitle">${title}</h2>
+    <p>${text}</p>
     <div style="display:grid;gap:10px">
       <button type="button" class="primary" data-recover="download">הורד את הנתונים הפגומים</button>
       <button type="button" class="secondary" data-recover="file">שחזר מקובץ גיבוי</button>
@@ -1598,8 +1699,13 @@ function buildShiftsRecovery(){
     </div>
     <div id="shiftsRecoveryStatus" class="note" role="status"></div>
   </div>`;
-  if(!getDriveBackupMeta().connected) box.querySelector('[data-recover="drive"]').remove();
-  if(storedShiftsAtLoad.raw===null) box.querySelector('[data-recover="download"]').remove();
+  // בהחזרה שלא הושלמה אין מה להחליף: רק להוריד את המשמרות הקודמות ולנסות שוב
+  if(restoreUnsettled) box.querySelectorAll('[data-recover]').forEach(b=>{
+    if(interruptedRestore==='busy' || !['download','retry'].includes(b.dataset.recover)) b.remove();
+    else if(b.dataset.recover==='download') b.textContent='הורד את המשמרות הקודמות';
+  });
+  if(!getDriveBackupMeta().connected) box.querySelector('[data-recover="drive"]')?.remove();
+  if(storedShiftsAtLoad.raw===null) box.querySelector('[data-recover="download"]')?.remove();
   box.addEventListener('click',e=>{
     const action=e.target.closest('[data-recover]')?.dataset.recover;
     if(action) runRecoveryAction(action);
@@ -9098,6 +9204,12 @@ $('saveHomeLayout').onclick=()=>{ saveHomeLayout(); alert('תצוגת מסך ה�
 $('saveAnalyticsCharts').onclick=()=>{ saveAnalyticsChartLayout(); alert('תצוגת הגרפים נשמרה.'); };
 $('monthFilter').onchange=renderSummary;
 
+// '' או הסיבה שאסור לגבות עכשיו. נבדק לפני בניית הגיבוי ואחריה, כי לשונית אחרת יכולה לשחזר בינתיים.
+function backupBlockedReason(){
+  if(readRestoreJournal()) return 'מתבצע שחזור נתונים שעדיין לא הסתיים.';
+  return shiftsStorageBroken || !readStoredShifts().ok ? 'נתוני המשמרות במכשיר פגומים.' : '';
+}
+
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
@@ -9169,6 +9281,8 @@ function getDriveBackupMeta(){
     return v && typeof v==='object' ? v : {};
   }catch(e){ return {}; }
 }
+
+function driveMetaChange(patch){ return {[KEY_DRIVE_BACKUP]:JSON.stringify({...getDriveBackupMeta(),...patch})}; }
 
 function saveDriveBackupMeta(patch){
   const current=getDriveBackupMeta();
@@ -9450,9 +9564,10 @@ async function handleDriveConnected(){
   const rCount=remoteInfo?.shiftCount||0;
 
   if(localCount===0 && rCount>0 && remoteInfo?.payload && validateBackupPayload(remoteInfo.payload)){
+    assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
+    assertBackupRecords(remoteInfo.payload);
     if(confirm(`נמצא גיבוי קיים בענן!\nמקור: ${src}\nתאריך: ${when}\nמשמרות בגיבוי: ${rCount}\n\nהאם לשחזר אותו עכשיו למכשיר זה?`)){
-      applyBackupPayload(remoteInfo.payload);
-      saveDriveBackupMeta({
+      applyBackupPayload(remoteInfo.payload,{
         connected:true,
         autoBackup:true,
         lastCloudRestoreAt:new Date().toISOString(),
@@ -9487,12 +9602,14 @@ async function uploadDriveBackup(fileId,payload){
 async function backupToDrive(silent=false){
   const meta=getDriveBackupMeta();
   if(silent && (!meta.connected || meta.autoBackup===false)) return null;
-  if(shiftsStorageBroken || !readStoredShifts().ok){
-    renderCloudBackupStatus('הגיבוי הושהה: נתוני המשמרות במכשיר פגומים. הגיבוי בענן לא שונה.');
+  const blocked=backupBlockedReason();
+  const payload=blocked ? null : buildBackupPayload();
+  const reason=blocked || backupBlockedReason();
+  if(reason){
+    renderCloudBackupStatus(`הגיבוי הושהה: ${reason} הגיבוי בענן לא שונה.`);
     return null;
   }
   if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
-  const payload=buildBackupPayload();
   const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
   let file=await findDriveBackup();
 
@@ -9535,61 +9652,39 @@ async function backupToDrive(silent=false){
   return uploaded;
 }
 
-function applyBackupPayload(payload,afterWrite){
+// כל הערכים מחושבים לפני שנוגעים באחסון, ואז נכתבים יחד.
+function applyBackupPayload(payload,driveMeta){
   assertUnlocked(); // ייתכן שננעלה בזמן שחלון האישור היה פתוח
-  if(shiftsStorageBroken){
-    let json;
-    try{ json=JSON.stringify(dedupeShifts(payload.data.shifts)); }
-    catch(_){ throw recoveryError('קובץ הגיבוי פגום: אי אפשר לקרוא את המשמרות שבו. '+RECOVERY_UNCHANGED); }
-    replaceDamagedShifts(json,()=>{ applyBackupExtras(payload); afterWrite?.(); });
-    return;
-  }
-  const cleanShifts=dedupeShifts(payload.data.shifts);
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(cleanShifts));
-  applyBackupExtras(payload);
-  afterWrite?.();
+  assertBackupRecords(payload);
+  const changes={...backupToStorage(payload.data),...(driveMeta?driveMetaChange(driveMeta):{})};
+  if(shiftsStorageBroken) replaceDamagedShifts(changes);
+  else writeAllOrNothing(changes);
 }
 
-function applyBackupExtras(payload){
-  localStorage.setItem(KEY_SETTINGS,JSON.stringify(payload.data.settings));
-  localStorage.setItem(KEY_PAYSLIPS,JSON.stringify(payload.data.payslips));
-  if(payload.data.ddTables!==undefined){
-    const normalizedDd=normalizeDdTables(payload.data.ddTables);
-    _ddTablesCache=normalizedDd;
-    _ddTablesPrevCache=null;
-    localStorage.setItem(KEY_DD_TABLES,JSON.stringify(normalizedDd));
-    try{ localStorage.removeItem(KEY_DD_TABLES_PREV); }catch(_){}
+// שדה שאינו בגיבוי (או שאינו מהסוג הנכון) אינו משתנה במכשיר.
+function backupToStorage(data){
+  const isObject=v=>!!v && typeof v==='object' && !Array.isArray(v);
+  const changes={
+    [KEY_SHIFTS]:JSON.stringify(dedupeShifts(data.shifts)),
+    [KEY_SETTINGS]:JSON.stringify(data.settings),
+    [KEY_PAYSLIPS]:JSON.stringify(data.payslips)
+  };
+  if(data.ddTables!==undefined){
+    changes[KEY_DD_TABLES]=JSON.stringify(normalizeDdTables(data.ddTables));
+    changes[KEY_DD_TABLES_PREV]=null;
   }
-  if(Array.isArray(payload.data.personalEvents)){
-    localStorage.setItem(PERSONAL_EVENTS_KEY,JSON.stringify(payload.data.personalEvents));
-  }
-  if(payload.data.calendarPrefs && typeof payload.data.calendarPrefs==='object' && !Array.isArray(payload.data.calendarPrefs)){
-    localStorage.setItem(CALENDAR_PREFS_KEY,JSON.stringify(payload.data.calendarPrefs));
-  }
-  if(payload.data.theme && typeof payload.data.theme==='object' && !Array.isArray(payload.data.theme)){
-    localStorage.setItem(APP_THEME_KEY,JSON.stringify(payload.data.theme));
-  }
-  if(payload.data.fonts && typeof payload.data.fonts==='object' && !Array.isArray(payload.data.fonts)){
-    localStorage.setItem(APP_FONT_KEY,JSON.stringify(payload.data.fonts));
-    applyAppFonts();
-  }
-  if(Number.isFinite(Number(payload.data.netGoal))){
-    localStorage.setItem(APP_GOAL_KEY,JSON.stringify(Math.max(0,Math.round(Number(payload.data.netGoal)))));
-  }
-  if(payload.data.leaveBalance && typeof payload.data.leaveBalance==='object' && !Array.isArray(payload.data.leaveBalance)){
-    localStorage.setItem(APP_LEAVE_BAL_KEY,JSON.stringify(payload.data.leaveBalance));
-  }
-  if(Array.isArray(payload.data.reportTemplates)){
-    localStorage.setItem(APP_REPORT_TPL_KEY,JSON.stringify(payload.data.reportTemplates));
-  }
-  if(payload.data.appMode==='salary' || payload.data.appMode==='full'){
-    localStorage.setItem(APP_MODE_KEY,payload.data.appMode);
-    applyAppMode(payload.data.appMode);
-  }
+  if(Array.isArray(data.personalEvents)) changes[PERSONAL_EVENTS_KEY]=JSON.stringify(data.personalEvents);
+  if(isObject(data.calendarPrefs)) changes[CALENDAR_PREFS_KEY]=JSON.stringify(data.calendarPrefs);
+  if(isObject(data.theme)) changes[APP_THEME_KEY]=JSON.stringify(data.theme);
+  if(isObject(data.fonts)) changes[APP_FONT_KEY]=JSON.stringify(data.fonts);
+  if(Number.isFinite(Number(data.netGoal))) changes[APP_GOAL_KEY]=JSON.stringify(Math.max(0,Math.round(Number(data.netGoal))));
+  if(isObject(data.leaveBalance)) changes[APP_LEAVE_BAL_KEY]=JSON.stringify(data.leaveBalance);
+  if(Array.isArray(data.reportTemplates)) changes[APP_REPORT_TPL_KEY]=JSON.stringify(data.reportTemplates);
+  if(data.appMode==='salary' || data.appMode==='full') changes[APP_MODE_KEY]=data.appMode;
+  return changes;
 }
 
 async function restoreFromDrive(){
-  if(!shiftsStorageBroken) return runDriveRestore();
   try{
     return await runDriveRestore();
   }catch(e){
@@ -9610,9 +9705,10 @@ async function runDriveRestore(){
   const remoteInfo=await inspectDriveBackupFile(file);
   const payload=remoteInfo?.payload;
   // הורדה שנכשלה אינה קובץ פגום
-  if(shiftsStorageBroken && remoteInfo?.error && !(remoteInfo.error instanceof SyntaxError)) throw remoteInfo.error;
+  if(remoteInfo?.error && !(remoteInfo.error instanceof SyntaxError)) throw remoteInfo.error;
   if(!validateBackupPayload(payload)) throw new Error('קובץ הגיבוי בענן אינו תקין או אינו שייך לאפליקציה הזו.');
   assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
+  assertBackupRecords(payload);
   const localCount=Array.isArray(shifts)?shifts.length:0;
   const when=remoteInfo?.modifiedTime ? `\nתאריך גיבוי: ${formatBackupDate(remoteInfo.modifiedTime)}` : '';
   const src=remoteInfo?.sourcePlatform ? `\nמקור הגיבוי: ${remoteInfo.sourcePlatform}` : '';
@@ -9621,11 +9717,11 @@ async function runDriveRestore(){
     renderCloudBackupStatus('השחזור בוטל');
     return;
   }
-  applyBackupPayload(payload,()=>saveDriveBackupMeta({
+  applyBackupPayload(payload,{
     connected:true,
     lastCloudRestoreAt:new Date().toISOString(),
     lastSyncedCloudModifiedAt:remoteInfo?.modifiedTime||new Date().toISOString()
-  }));
+  });
   alert('השחזור מהענן הושלם בהצלחה. האפליקציה תיטען מחדש.');
   location.reload();
 }
@@ -9642,7 +9738,10 @@ function setupGoogleDriveBackup(){
   renderCloudBackupStatus();
   if($('connectDriveBtn')) $('connectDriveBtn').onclick=()=>requestDriveAccess('connect',true);
   if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=()=>requestDriveAccess('backup',true);
-  if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=()=>requestDriveAccess('restore',true);
+  if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=async()=>{
+    try{ await requestDriveAccess('restore',true); }
+    catch(e){ renderCloudBackupStatus(e.message); alert(e.message); }
+  };
   if($('disconnectDriveBtn')) $('disconnectDriveBtn').onclick=()=>disconnectGoogleDrive();
   $('driveAutoBackupToggle')?.addEventListener('change',e=>{
     saveDriveBackupMeta({autoBackup:!!e.target.checked});
@@ -9666,11 +9765,13 @@ function setupGoogleDriveBackup(){
 
 function downloadBackupJson(){
   if(!requireUnlocked()) return;
-  if(shiftsStorageBroken || !readStoredShifts().ok){
-    alert('אי אפשר ליצור גיבוי: נתוני המשמרות במכשיר פגומים.');
+  const blocked=backupBlockedReason();
+  const payload=blocked ? null : buildBackupPayload();
+  const reason=blocked || backupBlockedReason();
+  if(reason){
+    alert('אי אפשר ליצור גיבוי: '+reason);
     return;
   }
-  const payload=buildBackupPayload();
   const json=JSON.stringify(payload,null,2);
   const now=new Date();
   const stamp=[
@@ -9715,6 +9816,19 @@ function validateBackupPayload(payload){
   return true;
 }
 
+// רק מה שמשבית מסכים נפסל (תאריך או שעות חסרים, רשומות ריקות). שדות לא מוכרים ושדות חסרים בגיבוי ישן עוברים.
+function assertBackupRecords(payload){
+  const isRecord=v=>!!v && typeof v==='object' && !Array.isArray(v);
+  const allRecords=v=>!Array.isArray(v) || v.every(isRecord);
+  const isTime=v=>typeof v==='string' && (v==='' || /^\d{1,2}:\d{2}/.test(v));
+  const list=payload.data.shifts;
+  const bad=list.findIndex(sh=>!isRecord(sh) || !/^\d{4}-\d{2}-\d{2}$/.test(sh.date)
+    || (!isLeaveShift(sh) && !(isTime(sh.start) && isTime(sh.end)))
+    || !allRecords(sh.trips) || !allRecords(sh.reports));
+  if(bad>=0) throw recoveryError(`קובץ הגיבוי פגום: משמרת ${bad+1} מתוך ${list.length} אינה תקינה${/^\d{4}-\d{2}-\d{2}$/.test(list[bad]?.date) ? ` (${formatDateHe(list[bad].date)})` : ''}. השחזור לא בוצע. ${RECOVERY_UNCHANGED}`);
+  if(!allRecords(payload.data.personalEvents)) throw recoveryError('קובץ הגיבוי פגום: אירוע ביומן האישי אינו תקין. השחזור לא בוצע. '+RECOVERY_UNCHANGED);
+}
+
 async function restoreBackupFromFile(file){
   try{
     assertUnlocked();
@@ -9725,6 +9839,8 @@ async function restoreBackupFromFile(file){
       alert('קובץ הגיבוי אינו תקין או שאינו שייך לאפליקציה הזו.');
       return;
     }
+    assertUnlocked(); // ייתכן שננעלה בזמן קריאת הקובץ
+    assertBackupRecords(payload);
 
     if(!confirm('השחזור יחליף את הנתונים הקיימים באפליקציה בנתונים שבקובץ הגיבוי. להמשיך?')){
       return;
@@ -9832,7 +9948,7 @@ function resetShiftsOnly(){
 function resetAllAppData(){
   if(!confirmUnlocked('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
   [
-    KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
+    RESTORE_JOURNAL_KEY, KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
     PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY,
     APP_GOAL_KEY, APP_LEAVE_BAL_KEY, APP_REPORT_TPL_KEY,
     KEY_DD_TABLES, KEY_DD_TABLES_PREV, KEY_DD_SERVER_VERSION,
