@@ -18,7 +18,7 @@
 | `index.html`, `css/` | מסכים וחלונות; עיצוב |
 | `dd.json`, `version.json` | טבלאות DD/DDR; גרסה ורשימת קבצי OTA |
 
-- `index-2.html` הוא עותק ישן שכותב לאותם נתונים. לא לערוך ולא לסמוך עליו.
+- `index-2.html` הוא הפניה ל-`index.html` בלבד (עבור קישורים ישנים). לא להחזיר אליו קוד אפליקציה ולא גישה לנתונים; `sw.js` מפנה אותו גם בלי רשת.
 - ב-`app.js` לחפש לפי שם: `calcShift`, `getSettings`, `KEY_SHIFTS`, `validateShiftCompliance`, `renderShifts`, `buildBackupPayload`, `applyBackupPayload`, `APP_MODAL_IDS`, `applyNativeWidgetMutations`, `getWidgetTileStats`.
 
 ## שכר
