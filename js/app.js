@@ -5623,7 +5623,7 @@ function quickActionsHtml(sh){
     <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}')">${materialIcon("approval")}<span>אישור / שינוי</span></button>
   </div>`;
 }
-function shiftTimelineHtml(sh){
+function shiftTimelineHtml(sh, {forPrint=false}={}){
   const c=calcShift(sh), items=[];
   const push=(time,title,meta='',kind='event',onclick='',bodyHtml='')=>{
     if(!time) return;
@@ -5672,6 +5672,16 @@ function shiftTimelineHtml(sh){
   });
 
   items.sort((a,b)=>a.sort-b.sort || a.title.localeCompare(b.title,'he'));
+  if(forPrint){
+    if(!items.length) return `<p class="print-tl-empty">אין עדיין אירועים להצגה בציר הזמן.</p>`;
+    return `<div class="print-timeline">${items.map(x=>`<div class="print-tl-item print-tl-kind-${escapeHtml(x.kind||'event')}">
+      <span class="print-tl-dot" aria-hidden="true"></span>
+      <div class="print-tl-time" dir="ltr">${escapeHtml(x.time)}</div>
+      <div class="print-tl-card">
+        ${x.bodyHtml || `<div class="print-tl-title">${escapeHtml(x.title)}</div>${x.meta?`<div class="print-tl-meta">${escapeHtml(x.meta)}</div>`:''}`}
+      </div>
+    </div>`).join('')}</div>`;
+  }
   if(!items.length) return `<div class="tl-empty-card"><span class="tl-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg></span><p class="tl-empty-text">אין עדיין אירועים להצגה בציר הזמן.</p></div>`;
   const tlIcons={
     event:'<svg class="tl-kind-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
@@ -6004,9 +6014,59 @@ function exportShiftPdf(id){
   const intervals=isLeave
     ? `${escapeHtml(dayLabel)} · ${c.leavePayPct}%`
     : (sh.dayType==='split' ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}` : `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.end||'—')}`);
-  const timeline=shiftTimelineHtml(sh).replace(/ onclick="[^"]*"/g,'').replace(/ role="button"/g,'').replace(/ tabindex="0"/g,'');
+  const timeline=shiftTimelineHtml(sh,{forPrint:true});
   const html=`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>משמרת ${escapeHtml(formatDateHe(sh.date))}</title><style>
-  @page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,"Segoe UI",sans-serif;color:#111;direction:rtl;font-size:12px;margin:0}h1{font-size:22px;margin:0 0 4px}.sub{color:#555;margin-bottom:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.box,.section{border:1px solid #d8dbe2;border-radius:10px;padding:11px}.big{font-size:20px;font-weight:700;margin:4px 0}.section{margin-top:12px}.section h2{font-size:15px;margin:0 0 8px}.row{padding:6px 0;border-bottom:1px solid #eee}.row:last-child{border:0}.muted{color:#666;font-size:11px}.shift-timeline{position:relative;padding-right:26px}.shift-timeline:before{content:"";position:absolute;right:8px;top:10px;bottom:10px;width:2px;background:#ddd}.timeline-item{position:relative;display:grid;grid-template-columns:48px 1fr;gap:8px;padding:5px 0}.timeline-dot{position:absolute;right:-22px;top:10px;width:10px;height:10px;border-radius:50%;background:white;border:3px solid #444}.timeline-time{font-weight:700;direction:ltr;text-align:right}.timeline-card{border:1px solid #ddd;border-radius:8px;padding:7px}.timeline-title{font-weight:700}.timeline-meta{font-size:10px;color:#666;margin-top:2px}@media print{button{display:none!important}}
+  @page{size:A4 portrait;margin:12mm}
+  *{box-sizing:border-box}
+  html,body{width:100%;max-width:100%;margin:0;padding:0;direction:rtl;font-family:Arial,"Segoe UI",sans-serif;color:#111;font-size:12px;line-height:1.4}
+  h1{font-size:21px;margin:0 0 4px}
+  .sub{color:#555;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+  .box,.section{width:100%;border:1px solid #d8dbe2;border-radius:10px;padding:10px 12px;background:#fff}
+  .big{font-size:19px;font-weight:700;margin:4px 0}
+  .section{margin-top:10px}
+  .section h2{font-size:14.5px;margin:0 0 8px;break-after:avoid;page-break-after:avoid}
+  .box,.row,.print-tl-item{break-inside:avoid;page-break-inside:avoid}
+  .row{padding:6px 0;border-bottom:1px solid #eee}
+  .row:last-child{border:0}
+  .muted{color:#666;font-size:11px}
+  .print-timeline{position:relative;width:100%;padding-right:22px}
+  .print-timeline:before{content:"";position:absolute;right:7px;top:10px;bottom:10px;width:2px;background:#d8dbe2}
+  .print-tl-item{position:relative;display:grid;grid-template-columns:50px minmax(0,1fr);gap:10px;align-items:start;width:100%;padding:4px 0}
+  .print-tl-dot{position:absolute;right:-20px;top:11px;width:10px;height:10px;border-radius:50%;background:#fff;border:2.5px solid #475569}
+  .print-tl-kind-start .print-tl-dot,.print-tl-kind-approval .print-tl-dot{border-color:#15803d}
+  .print-tl-kind-end .print-tl-dot{border-color:#dc2626}
+  .print-tl-kind-commercial .print-tl-dot{border-color:#2563eb}
+  .print-tl-kind-report .print-tl-dot,.print-tl-kind-warning .print-tl-dot{border-color:#d97706}
+  .print-tl-time{font-weight:700;font-size:11.5px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right;padding-top:6px;color:#334155;white-space:nowrap}
+  .print-tl-card{width:100%;min-width:0;border:1px solid #dce1ea;border-radius:8px;padding:7px 10px;background:#fff}
+  .print-tl-kind-commercial .print-tl-card{background:#f8faff;border-color:#cbd5f5}
+  .print-tl-kind-gap .print-tl-card{background:#f8fafc;border-style:dashed;padding:5px 10px}
+  .print-tl-kind-report .print-tl-card,.print-tl-kind-warning .print-tl-card{background:#fffbeb;border-color:#f3d28f}
+  .print-tl-kind-start .print-tl-card,.print-tl-kind-approval .print-tl-card{background:#f0fdf4;border-color:#bbf7d0}
+  .print-tl-title,.timeline-title{font-weight:700;font-size:12.5px;color:#111}
+  .print-tl-meta{font-size:11px;color:#555;margin-top:2px}
+  .print-tl-empty{color:#666;font-size:11.5px;margin:4px 0 0}
+  .tl-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .tl-title-wrap{display:inline-flex;align-items:baseline;gap:6px;min-width:0}
+  .tl-type-sub{font-size:11px;color:#64748b;font-weight:600}
+  .tl-badges{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .tl-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:#eef2f7;color:#334155;font-variant-numeric:tabular-nums}
+  .tl-badge.rb{background:#e0e7ff;color:#1e3a8a}
+  .tl-badge.status-on_time,.tl-badge.status-active{background:#dcfce7;color:#166534}
+  .tl-badge.status-late{background:#fee2e2;color:#991b1b}
+  .tl-badge.status-early{background:#fef3c7;color:#92400e}
+  .tl-route-box{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 8px;border-radius:6px;background:#fff;border:1px solid #e5e7eb}
+  .tl-route-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .tl-route-row+.tl-route-row{border-right:1px solid #e5e7eb;padding-right:8px}
+  .tl-route-place{display:flex;flex-direction:column;min-width:0}
+  .tl-route-lbl{font-size:10px;color:#64748b}
+  .tl-route-loc{font-size:12px;font-weight:700;color:#111}
+  .tl-route-time{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap}
+  .tl-sub-meta{margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10.5px;color:#555;font-variant-numeric:tabular-nums}
+  .tl-time-range{display:inline-block;direction:ltr}
+  svg{max-width:16px;max-height:16px}
+  @media print{button{display:none!important}}
   </style></head><body><h1>דוח משמרת</h1><div class="sub">${escapeHtml(formatDateHe(sh.date))} · ${escapeHtml(dayNameHe(sh.date))} · ${escapeHtml(dd)} · ${escapeHtml(dayLabel)}</div>
   <div class="grid"><div class="box"><b>שעות</b><div class="big">${intervals}</div><div>עבודה/לתשלום: ${fmtMin(c.workedMinutes??c.grossMinutes)} / ${fmtMin(c.grossMinutes)}</div><div>נהיגה מתועדת: <b>${fmtMin(om.driving)}</b></div><div>הפסקות בין סיבובים: <b>${bi.known?fmtMin(bi.minutes):'לא ידוע'}</b></div><div>זמן לא מתועד: <b>${om.undocumented===null?'לא ידוע':fmtMin(om.undocumented)}</b></div>${c.splitBonusMinutes?`<div>תוספת שעת פיצול: +1:00</div>`:''}</div><div class="box"><b>שכר צפוי</b><div class="big">${detailMoney(c.pay)}</div><div>נסיעות ${detailMoney(c.travel)} · אש״ל ${detailMoney(c.perDiem)}</div></div></div>
   <div class="section"><h2>ציר זמן המשמרת</h2>${timeline}</div>
