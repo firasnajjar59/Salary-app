@@ -1,0 +1,15 @@
+{
+  "name": "mahberet-regression-tests",
+  "private": true,
+  "description": "בדיקות רגרסיה לאפליקציית מחברת. התיקייה אינה חלק מהאפליקציה.",
+  "scripts": {
+    "test": "playwright test --project=behavior --project=known-bugs",
+    "test:behavior": "playwright test --project=behavior",
+    "test:bugs": "playwright test --project=known-bugs",
+    "visual:base": "playwright test --project=visual --update-snapshots",
+    "visual": "playwright test --project=visual",
+    "golden:update": "UPDATE_GOLDEN=1 playwright test --project=behavior payroll-grid"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
