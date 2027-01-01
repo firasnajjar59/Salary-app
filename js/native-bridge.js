@@ -430,9 +430,12 @@
     return alarms.slice(0, 60);
   }
 
+  // כשנתוני המשמרות פגומים הרשימה בזיכרון ריקה: לא מסנכרנים אותה ולא צורכים תור ממתין.
+  const shiftsDamaged = () => !!window.isShiftsStorageBroken?.();
+
   function syncLiveState(force = false){
     const plugin = getPlugin();
-    if(!plugin || typeof plugin.syncLiveState !== 'function') return false;
+    if(shiftsDamaged() || !plugin || typeof plugin.syncLiveState !== 'function') return false;
     try{
       const snap = buildLiveStateSnapshot();
       const hash = JSON.stringify(snap);
@@ -447,7 +450,7 @@
 
   function syncAlarms(force = false){
     const plugin = getPlugin();
-    if(!plugin || typeof plugin.syncAlarms !== 'function') return false;
+    if(shiftsDamaged() || !plugin || typeof plugin.syncAlarms !== 'function') return false;
     try{
       const alarms = buildUpcomingAlarms();
       const hash = JSON.stringify(alarms);
@@ -491,7 +494,7 @@
   }
 
   function handleNativeAction(payload){
-    if(!payload || typeof payload !== 'object') return;
+    if(shiftsDamaged() || !payload || typeof payload !== 'object') return;
     const action = String(payload.action || '').trim();
     const shiftId = String(payload.shiftId || '').trim();
     const tripId = String(payload.tripId || '').trim();
@@ -766,7 +769,7 @@
 
     let _consumingShare = false;
     async function consumePendingShare(){
-      if(_consumingShare || typeof plugin.consumePendingShare !== 'function') return;
+      if(shiftsDamaged() || _consumingShare || typeof plugin.consumePendingShare !== 'function') return;
       _consumingShare = true;
       try{
         const res = await plugin.consumePendingShare();
@@ -796,7 +799,7 @@
 
     let _consumingDispatcher = false;
     async function consumePendingDispatcher(){
-      if(_consumingDispatcher || typeof plugin.consumePendingDispatcherMessage !== 'function') return;
+      if(shiftsDamaged() || _consumingDispatcher || typeof plugin.consumePendingDispatcherMessage !== 'function') return;
       _consumingDispatcher = true;
       try{
         const res = await plugin.consumePendingDispatcherMessage();
@@ -817,7 +820,7 @@
 
     let _consumingMutations = false;
     async function consumeAndApplyWidgetMutations(){
-      if(_consumingMutations || typeof plugin.consumeWidgetMutations !== 'function') return false;
+      if(shiftsDamaged() || _consumingMutations || typeof plugin.consumeWidgetMutations !== 'function') return false;
       _consumingMutations = true;
       try{
         const res = await plugin.consumeWidgetMutations();
@@ -890,7 +893,7 @@
     window.addEventListener('salary-notification-settings-changed', () => setTimeout(() => syncAll(true), 80));
 
     async function consumePending(){
-      if(typeof plugin.consumePendingAction !== 'function') return;
+      if(shiftsDamaged() || typeof plugin.consumePendingAction !== 'function') return;
       try{
         const res = await plugin.consumePendingAction();
         if(res && res.action) handleNativeAction(res);

@@ -26,6 +26,7 @@
 
 ## נתונים
 מפתחות `salaryApp.*.v1`. אין לשנות שם מפתח או שדה קיים.
+נתוני משמרות שאי אפשר לקרוא: כל כתיבה אליהם חסומה, ואין גיבוי או סנכרון לאנדרואיד. כתיבה מעליהם רק דרך `writeRecoveredShifts` (ראו `openShiftsRecovery`).
 
 ## הוספה, העברה או שינוי שם של קובץ
 לעדכן יחד: `index.html` · `sw.js` (`APP_FILES`) · `version.json` (`otaFiles`) · בנייטיבי: `scripts/sync-web.mjs` (קבצים בשורש) ו-`DEFAULT_OTA_FILES`.

@@ -1376,18 +1376,127 @@ function dedupeShifts(list){
   });
 }
 
-let rawShifts=[];
-try{
-  rawShifts=JSON.parse(localStorage.getItem(KEY_SHIFTS)||'[]');
-}catch(e){
-  rawShifts=[];
+// נתוני משמרות שאי אפשר לקרוא אינם "רשימה ריקה": המקור נשאר במקומו, וכל כתיבה
+// אליו נחסמת עד שהמשתמש בוחר איך להתאושש (ראו openShiftsRecovery).
+function readStoredShifts(){
+  let raw=null;
+  try{
+    raw=localStorage.getItem(KEY_SHIFTS);
+    const list=JSON.parse(raw||'[]');
+    if(list===null || Array.isArray(list)) return {ok:true,list,raw};
+  }catch(_){}
+  return {ok:false,list:[],raw};
 }
+const storedShiftsAtLoad=readStoredShifts();
+const shiftsStorageBroken=!storedShiftsAtLoad.ok;
+function isShiftsStorageBroken(){ return shiftsStorageBroken; }
+const originalSetItem=Storage.prototype.setItem;
+if(shiftsStorageBroken){
+  Storage.prototype.setItem=function(key,value){
+    if(this===window.localStorage && key===KEY_SHIFTS) return;
+    return originalSetItem.call(this,key,value);
+  };
+}
+let rawShifts=storedShiftsAtLoad.list;
 let shifts=dedupeShifts(rawShifts);
 
 // If old buggy versions created duplicates, clean them once on load.
 if(shifts.length !== (Array.isArray(rawShifts)?rawShifts.length:0)){
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
 }
+
+/* ---------------- התאוששות מנתוני משמרות פגומים ---------------- */
+const DAMAGED_SHIFTS_PREFIX=KEY_SHIFTS+'.damaged-';
+
+// הדרך היחידה לכתוב מעל נתונים פגומים. שומרת קודם עותק; אם אין מקום, דורשת אישור נוסף.
+// כתיבה שנכשלת משאירה את המקור ללא שינוי.
+function writeRecoveredShifts(json){
+  const raw=storedShiftsAtLoad.raw;
+  // לשונית אחרת כבר שינתה את הנתונים מאז הטעינה: לא דורסים, טוענים מחדש.
+  if(readStoredShifts().raw!==raw){ location.reload(); return false; }
+  const copyKey=DAMAGED_SHIFTS_PREFIX+Date.now();
+  let copied=false;
+  try{
+    if(raw!==null){ originalSetItem.call(localStorage,copyKey,raw); copied=true; }
+  }catch(_){}
+  if(copied){
+    try{ originalSetItem.call(localStorage,KEY_SHIFTS,json); return true; }
+    catch(_){ localStorage.removeItem(copyKey); }
+  }
+  if(!confirm('אין מקום במכשיר לשמור עותק של הנתונים הפגומים.\nאם תמשיך, הם יוחלפו ולא יהיה אפשר לשחזר אותם. כדאי להוריד אותם קודם.\n\nלהמשיך?')) return false;
+  originalSetItem.call(localStorage,KEY_SHIFTS,json);
+  return true;
+}
+
+function downloadDamagedShifts(){
+  const raw=storedShiftsAtLoad.raw;
+  if(raw===null) return;
+  const filename=`salary-app-damaged-shifts-${new Date().toISOString().slice(0,10)}.txt`;
+  if(window.SalaryNativeBridge?.isNative() && typeof window.SalaryNativeBridge.saveAndShareFile==='function'){
+    window.SalaryNativeBridge.saveAndShareFile(filename,raw,'text/plain',{share:true,saveToDownloads:true}).then(res=>{
+      if(!res?.ok) alert('לא ניתן היה לשמור את הקובץ. נסה שוב.');
+    });
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([raw],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function startEmptyAfterDamagedShifts(){
+  const driveOn=getDriveBackupMeta().connected;
+  if(!confirm('להתחיל עם רשימת משמרות ריקה?\nעותק של הנתונים הפגומים יישמר במכשיר, אם יש מקום.'+(driveOn?'\n\nהגיבוי האוטומטי ל-Google Drive יכובה, כדי שלא ידרוס את הגיבוי הקיים.':''))) return;
+  try{
+    if(driveOn) saveDriveBackupMeta({autoBackup:false});
+    if(!writeRecoveredShifts('[]')) return;
+  }catch(_){
+    alert('לא ניתן היה לשמור. הנתונים המקוריים לא שונו.');
+    return;
+  }
+  location.reload();
+}
+
+function openShiftsRecovery(){
+  const box=document.createElement('div');
+  box.id='shiftsRecoveryOverlay';
+  box.className='app-lock-overlay';
+  box.style.zIndex='9999'; // מתחת למסך הנעילה
+  box.setAttribute('role','alertdialog');
+  box.setAttribute('aria-modal','true');
+  box.setAttribute('aria-labelledby','shiftsRecoveryTitle');
+  box.innerHTML=`<div class="app-lock-card" style="max-height:100%;overflow:auto">
+    <div class="app-lock-icon">⚠️</div>
+    <h2 id="shiftsRecoveryTitle">לא ניתן לקרוא את המשמרות</h2>
+    <p>נתוני המשמרות השמורים במכשיר פגומים. הם לא נמחקו ולא שונו.<br>עד שתבחר איך להמשיך, לא יישמרו משמרות ולא ייווצר גיבוי.</p>
+    <div style="display:grid;gap:10px">
+      <button type="button" class="primary" data-recover="download">הורד את הנתונים הפגומים</button>
+      <button type="button" class="secondary" data-recover="file">שחזר מקובץ גיבוי</button>
+      <button type="button" class="secondary" data-recover="drive">שחזר מ-Google Drive</button>
+      <button type="button" class="secondary" data-recover="retry">נסה לטעון שוב</button>
+      <button type="button" class="danger" data-recover="empty">התחל עם רשימה ריקה</button>
+    </div>
+  </div>`;
+  if(!getDriveBackupMeta().connected) box.querySelector('[data-recover="drive"]').remove();
+  if(storedShiftsAtLoad.raw===null) box.querySelector('[data-recover="download"]').remove();
+  const actions={
+    download:downloadDamagedShifts,
+    file:()=>$('restoreFile').click(),
+    drive:()=>requestDriveAccess('restore',true),
+    retry:()=>location.reload(),
+    empty:startEmptyAfterDamagedShifts
+  };
+  box.addEventListener('click',e=>{
+    const action=e.target.closest('[data-recover]')?.dataset.recover;
+    if(action) actions[action]();
+  });
+  document.body.appendChild(box);
+}
+if(shiftsStorageBroken) openShiftsRecovery();
 
 let editingShiftId = null;
 
@@ -9219,7 +9328,7 @@ async function handleDriveConnected(){
 
   if(localCount===0 && rCount>0 && remoteInfo?.payload && validateBackupPayload(remoteInfo.payload)){
     if(confirm(`נמצא גיבוי קיים בענן!\nמקור: ${src}\nתאריך: ${when}\nמשמרות בגיבוי: ${rCount}\n\nהאם לשחזר אותו עכשיו למכשיר זה?`)){
-      applyBackupPayload(remoteInfo.payload);
+      if(applyBackupPayload(remoteInfo.payload)===false) return;
       saveDriveBackupMeta({
         connected:true,
         autoBackup:true,
@@ -9255,6 +9364,10 @@ async function uploadDriveBackup(fileId,payload){
 async function backupToDrive(silent=false){
   const meta=getDriveBackupMeta();
   if(silent && (!meta.connected || meta.autoBackup===false)) return null;
+  if(shiftsStorageBroken || !readStoredShifts().ok){
+    renderCloudBackupStatus('הגיבוי הושהה: נתוני המשמרות במכשיר פגומים. הגיבוי בענן לא שונה.');
+    return null;
+  }
   if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
   const payload=buildBackupPayload();
   const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
@@ -9301,7 +9414,8 @@ async function backupToDrive(silent=false){
 
 function applyBackupPayload(payload){
   const cleanShifts=dedupeShifts(payload.data.shifts);
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(cleanShifts));
+  if(!shiftsStorageBroken) localStorage.setItem(KEY_SHIFTS,JSON.stringify(cleanShifts));
+  else if(!writeRecoveredShifts(JSON.stringify(cleanShifts))) return false;
   localStorage.setItem(KEY_SETTINGS,JSON.stringify(payload.data.settings));
   localStorage.setItem(KEY_PAYSLIPS,JSON.stringify(payload.data.payslips));
   if(payload.data.ddTables!==undefined){
@@ -9358,7 +9472,10 @@ async function restoreFromDrive(){
     renderCloudBackupStatus('השחזור בוטל');
     return;
   }
-  applyBackupPayload(payload);
+  if(applyBackupPayload(payload)===false){
+    renderCloudBackupStatus('השחזור בוטל');
+    return;
+  }
   saveDriveBackupMeta({
     connected:true,
     lastCloudRestoreAt:new Date().toISOString(),
@@ -9403,6 +9520,10 @@ function setupGoogleDriveBackup(){
 }
 
 function downloadBackupJson(){
+  if(shiftsStorageBroken || !readStoredShifts().ok){
+    alert('אי אפשר ליצור גיבוי: נתוני המשמרות במכשיר פגומים.');
+    return;
+  }
   const payload=buildBackupPayload();
   const json=JSON.stringify(payload,null,2);
   const now=new Date();
@@ -9462,7 +9583,7 @@ async function restoreBackupFromFile(file){
       return;
     }
 
-    applyBackupPayload(payload);
+    if(applyBackupPayload(payload)===false) return;
 
     alert('השחזור הושלם בהצלחה. האפליקציה תיטען מחדש.');
     location.reload();
@@ -9570,6 +9691,7 @@ function resetAllAppData(){
     BIOMETRIC_LOCK_KEY, APP_MODE_KEY, KEY_ACTIVE_MONTH, PRE_TRIP_NOTIF_SENT_KEY,
     'salaryApp.androidAppPromptDismissed.v1'
   ].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
+  try{ Object.keys(localStorage).filter(k=>k.startsWith(DAMAGED_SHIFTS_PREFIX)).forEach(k=>localStorage.removeItem(k)); }catch(_){}
   try{ sessionStorage.removeItem(LAST_ROUTE_SESSION_KEY); sessionStorage.removeItem(ACTIVE_TAB_SESSION_KEY); }catch(_){}
   clearAppUnlockSession();
   window.SalaryNativeBridge?.syncAll();
