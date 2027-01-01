@@ -77,13 +77,33 @@ if(isAppLocked()) setPageLocked(true);
 // ולכן כל עוד הוא קיים אפשר (ומותר, גם פעמיים) לחזור למצב הקודם.
 const RESTORE_JOURNAL_KEY='salaryApp.restoreJournal.v1';
 let replacingData=false; // החסימה על נתונים פגומים לא חלה על ההחלפה המבוקרת
-const interruptedRestore=undoInterruptedRestore();
+const RESTORE_BUSY_MS=3000; // שחזור חי נמשך הרבה פחות; יומן ישן יותר נשאר מתהליך שנסגר
+const interruptedRestore=resumeInterruptedRestore();
 
-// 'none' אין מה להחזיר, 'undone' הוחזר, 'failed' היומן נשאר וננסה שוב בפתיחה הבאה
+function readRestoreJournal(){
+  try{
+    const journal=JSON.parse(localStorage.getItem(RESTORE_JOURNAL_KEY)||'null');
+    return journal?.before && typeof journal.before==='object' ? journal : null;
+  }catch(_){ return null; }
+}
+
+// 'none' אין מה להחזיר, 'undone' הוחזר, 'failed' היומן נשאר וננסה שוב בפתיחה הבאה,
+// 'busy' ייתכן שלשונית אחרת משחזרת ברגע זה: לא נוגעים בנתונים ונטענים מחדש מיד אחרי
+function resumeInterruptedRestore(){
+  const journal=readRestoreJournal();
+  if(!journal) return 'none';
+  const wait=RESTORE_BUSY_MS-(Date.now()-journal.at);
+  if(wait>0 && wait<=RESTORE_BUSY_MS){
+    setTimeout(()=>location.reload(),wait+50);
+    return 'busy';
+  }
+  return undoInterruptedRestore();
+}
+
+// אפשר לקטוע ולהריץ שוב בכל נקודה: היומן נמחק רק אחרי שכל הערכים הקודמים אומתו.
 function undoInterruptedRestore(){
-  let journal;
-  try{ journal=JSON.parse(localStorage.getItem(RESTORE_JOURNAL_KEY)||'null'); }catch(_){ return 'none'; }
-  if(!journal?.before || typeof journal.before!=='object') return 'none';
+  const journal=readRestoreJournal();
+  if(!journal) return 'none';
   try{
     const before={...journal.before};
     // נתוני משמרות פגומים לא נשמרים פעמיים: היומן מפנה לעותק שלהם
@@ -91,13 +111,19 @@ function undoInterruptedRestore(){
       const original=localStorage.getItem(journal.copyKey);
       if(original!==null) before[journal.copyOf]=original;
     }
-    const changed=Object.keys(before).filter(k=>localStorage.getItem(k)!==before[k]);
-    // קודם מפנים מקום. הערכים הקודמים נכנסו יחד עם היומן לפני השחזור, ולכן ייכנסו גם עכשיו.
-    changed.forEach(k=>localStorage.removeItem(k));
-    changed.forEach(k=>{ if(before[k]!==null) localStorage.setItem(k,before[k]); });
-    if(changed.some(k=>localStorage.getItem(k)!==before[k])) return 'failed';
-    if(journal.copyKey) localStorage.removeItem(journal.copyKey);
+    const pending=()=>Object.keys(before).filter(k=>localStorage.getItem(k)!==before[k]);
+    const put=()=>pending().forEach(k=>{
+      try{ if(before[k]===null) localStorage.removeItem(k); else localStorage.setItem(k,before[k]); }catch(_){}
+    });
+    put(); // ישירות מעל הערך החדש, כדי שלשונית אחרת לא תראה מפתח חסר
+    if(pending().length){
+      // אין מקום: מפנים את הערכים החדשים. הקודמים נכנסו יחד עם היומן לפני השחזור, ולכן ייכנסו גם עכשיו.
+      pending().forEach(k=>localStorage.removeItem(k));
+      put();
+    }
+    if(pending().length) return 'failed';
     localStorage.removeItem(RESTORE_JOURNAL_KEY);
+    if(journal.copyKey) localStorage.removeItem(journal.copyKey);
     return 'undone';
   }catch(e){
     console.error('Restore undo failed',e);
@@ -1483,10 +1509,23 @@ function readStoredShifts(){
   }catch(_){}
   return {ok:false,list:[],raw};
 }
-// אם ההחזרה משחזור שנקטע לא הצליחה, מה ששמור כרגע אינו הנתונים של המשתמש ואסור לכתוב עליו
-const storedShiftsAtLoad=interruptedRestore==='failed' ? {ok:false,list:[],raw:null} : readStoredShifts();
+// אם ההחזרה משחזור שנקטע לא הושלמה, מה ששמור כרגע אינו הנתונים של המשתמש ואסור לכתוב עליו
+const restoreUnsettled=interruptedRestore==='failed' || interruptedRestore==='busy';
+const storedShiftsAtLoad=restoreUnsettled ? {ok:false,list:[],raw:shiftsBeforeInterruptedRestore()} : readStoredShifts();
 const shiftsStorageBroken=!storedShiftsAtLoad.ok;
-function isShiftsStorageBroken(){ return shiftsStorageBroken; }
+// גם בזמן שלשונית אחרת משחזרת (או נסגרה באמצע) אסור לסנכרן ולגבות: הנתונים השמורים חלקיים
+function isShiftsStorageBroken(){ return shiftsStorageBroken || !!readRestoreJournal(); }
+function shiftsBeforeInterruptedRestore(){
+  const journal=readRestoreJournal();
+  try{
+    if(journal?.copyKey) return localStorage.getItem(journal.copyKey);
+    return journal && KEY_SHIFTS in journal.before ? journal.before[KEY_SHIFTS] : localStorage.getItem(KEY_SHIFTS);
+  }catch(_){ return null; }
+}
+// לשונית אחרת החליפה את הנתונים: מה שבזיכרון כאן ישן, ושמירה ממנו הייתה דורסת אותם
+if(!shiftsStorageBroken) window.addEventListener('storage',e=>{
+  if(e.storageArea===window.localStorage && e.key===RESTORE_JOURNAL_KEY) location.reload();
+});
 if(shiftsStorageBroken){
   const originalSetItem=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){
@@ -1516,6 +1555,7 @@ function assertUnlocked(){
 
 // הדרך היחידה לכתוב מעל נתונים פגומים: בלי עותק מאומת של המקור לא כותבים דבר.
 function replaceDamagedShifts(changes){
+  assertNoPendingRestore();
   const raw=storedShiftsAtLoad.raw;
   if(raw===null) throw recoveryError('אי אפשר לגשת לאחסון של האפליקציה, ולכן הפעולה לא בוצעה.');
   if(readStoredShifts().raw!==raw) throw recoveryError('הנתונים השתנו בינתיים בלשונית אחרת, ולכן הפעולה לא בוצעה. לחץ על "נסה לטעון שוב".');
@@ -1530,12 +1570,20 @@ function replaceDamagedShifts(changes){
   writeAllOrNothing(changes,copyKey);
 }
 
+// יומן ממתין הוא העותק היחיד של הנתונים הקודמים: אסור להתחיל החלפה חדשה מעליו.
+function assertNoPendingRestore(){
+  if(!readRestoreJournal()) return;
+  setTimeout(()=>location.reload(),0);
+  throw recoveryError('שחזור קודם עדיין לא הסתיים, ולכן הפעולה לא בוצעה. האפליקציה תיטען מחדש, ואז אפשר לנסות שוב.');
+}
+
 // changes: מפתח → ערך חדש, או null למחיקה. כל הערכים מוכנים מראש; כאן רק כותבים.
 // סגירה פתאומית באמצע מטופלת בפתיחה הבאה (undoInterruptedRestore).
 function writeAllOrNothing(changes,copyKey=''){
+  assertNoPendingRestore();
   const keys=Object.keys(changes).filter(k=>localStorage.getItem(k)!==changes[k]);
   const before=Object.fromEntries(keys.filter(k=>!(copyKey && k===KEY_SHIFTS)).map(k=>[k,localStorage.getItem(k)]));
-  const journal=JSON.stringify(copyKey ? {before,copyKey,copyOf:KEY_SHIFTS} : {before});
+  const journal=JSON.stringify({at:Date.now(),before,...(copyKey?{copyKey,copyOf:KEY_SHIFTS}:{})});
   try{
     localStorage.setItem(RESTORE_JOURNAL_KEY,journal);
     if(localStorage.getItem(RESTORE_JOURNAL_KEY)!==journal) throw new Error('journal mismatch');
@@ -1554,15 +1602,17 @@ function writeAllOrNothing(changes,copyKey=''){
     console.error('Data replacement failed',e);
     try{ if(localStorage.getItem(RESTORE_JOURNAL_KEY)!==journal) localStorage.setItem(RESTORE_JOURNAL_KEY,journal); }catch(_){}
     const undone=undoInterruptedRestore()==='undone';
+    // לא ממשיכים לעבוד על נתונים חלקיים: הטעינה הבאה מנסה שוב, או חוסמת את המסך
+    if(!undone) setTimeout(()=>location.reload(),0);
     const reason=e?.name==='QuotaExceededError' ? 'אין מספיק מקום באחסון האפליקציה' : 'שמירת הנתונים נכשלה';
-    throw recoveryError(`הפעולה נכשלה באמצע: ${reason}. ${undone ? 'כל הנתונים הוחזרו למצבם הקודם.' : 'הנתונים הקודמים שמורים ויוחזרו בפתיחה הבאה. סגור את האפליקציה ופתח אותה מחדש.'}`);
+    throw recoveryError(`הפעולה נכשלה באמצע: ${reason}. ${undone ? 'כל הנתונים הוחזרו למצבם הקודם.' : 'הנתונים הקודמים שמורים במכשיר, והאפליקציה תיטען מחדש כדי להחזיר אותם.'}`);
   }finally{
     replacingData=false;
   }
 }
 
 if(interruptedRestore==='undone') window.addEventListener('load',()=>setTimeout(()=>{
-  alert('השחזור הקודם לא הושלם כי האפליקציה נסגרה באמצע. הנתונים שהיו לפניו הוחזרו במלואם. אפשר לנסות לשחזר שוב.');
+  alert('השחזור הקודם לא הושלם. הנתונים שהיו לפניו הוחזרו במלואם. אפשר לנסות לשחזר שוב.');
 },600));
 
 function downloadDamagedShifts(){
@@ -1621,6 +1671,12 @@ async function runRecoveryAction(action){
   }
 }
 
+const RECOVERY_TEXT={
+  damaged:['לא ניתן לקרוא את המשמרות','נתוני המשמרות השמורים במכשיר פגומים. הם לא נמחקו ולא שונו.<br>עד שתבחר איך להמשיך, לא יישמרו משמרות ולא ייווצר גיבוי.'],
+  failed:['הנתונים הקודמים עדיין לא הוחזרו','שחזור קודם נקטע באמצע, והחזרת הנתונים שהיו לפניו לא הושלמה, כנראה כי אין מקום באחסון. הנתונים הקודמים שמורים במכשיר.<br>פנה מקום במכשיר ונסה לטעון שוב. עד אז לא יישמרו משמרות ולא ייווצר גיבוי.'],
+  busy:['שחזור נתונים מתבצע','האפליקציה תיטען מחדש לבד בעוד רגע.']
+};
+
 function buildShiftsRecovery(){
   const box=document.createElement('div');
   box.id='shiftsRecoveryOverlay';
@@ -1629,10 +1685,11 @@ function buildShiftsRecovery(){
   box.setAttribute('role','alertdialog');
   box.setAttribute('aria-modal','true');
   box.setAttribute('aria-labelledby','shiftsRecoveryTitle');
+  const [title,text]=RECOVERY_TEXT[interruptedRestore]||RECOVERY_TEXT.damaged;
   box.innerHTML=`<div class="app-lock-card" style="max-height:100%;overflow:auto">
     <div class="app-lock-icon">⚠️</div>
-    <h2 id="shiftsRecoveryTitle">לא ניתן לקרוא את המשמרות</h2>
-    <p>נתוני המשמרות השמורים במכשיר פגומים. הם לא נמחקו ולא שונו.<br>עד שתבחר איך להמשיך, לא יישמרו משמרות ולא ייווצר גיבוי.</p>
+    <h2 id="shiftsRecoveryTitle">${title}</h2>
+    <p>${text}</p>
     <div style="display:grid;gap:10px">
       <button type="button" class="primary" data-recover="download">הורד את הנתונים הפגומים</button>
       <button type="button" class="secondary" data-recover="file">שחזר מקובץ גיבוי</button>
@@ -1642,8 +1699,13 @@ function buildShiftsRecovery(){
     </div>
     <div id="shiftsRecoveryStatus" class="note" role="status"></div>
   </div>`;
-  if(!getDriveBackupMeta().connected) box.querySelector('[data-recover="drive"]').remove();
-  if(storedShiftsAtLoad.raw===null) box.querySelector('[data-recover="download"]').remove();
+  // בהחזרה שלא הושלמה אין מה להחליף: רק להוריד את המשמרות הקודמות ולנסות שוב
+  if(restoreUnsettled) box.querySelectorAll('[data-recover]').forEach(b=>{
+    if(interruptedRestore==='busy' || !['download','retry'].includes(b.dataset.recover)) b.remove();
+    else if(b.dataset.recover==='download') b.textContent='הורד את המשמרות הקודמות';
+  });
+  if(!getDriveBackupMeta().connected) box.querySelector('[data-recover="drive"]')?.remove();
+  if(storedShiftsAtLoad.raw===null) box.querySelector('[data-recover="download"]')?.remove();
   box.addEventListener('click',e=>{
     const action=e.target.closest('[data-recover]')?.dataset.recover;
     if(action) runRecoveryAction(action);
@@ -9142,6 +9204,12 @@ $('saveHomeLayout').onclick=()=>{ saveHomeLayout(); alert('תצוגת מסך ה�
 $('saveAnalyticsCharts').onclick=()=>{ saveAnalyticsChartLayout(); alert('תצוגת הגרפים נשמרה.'); };
 $('monthFilter').onchange=renderSummary;
 
+// '' או הסיבה שאסור לגבות עכשיו. נבדק לפני בניית הגיבוי ואחריה, כי לשונית אחרת יכולה לשחזר בינתיים.
+function backupBlockedReason(){
+  if(readRestoreJournal()) return 'מתבצע שחזור נתונים שעדיין לא הסתיים.';
+  return shiftsStorageBroken || !readStoredShifts().ok ? 'נתוני המשמרות במכשיר פגומים.' : '';
+}
+
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
@@ -9534,12 +9602,14 @@ async function uploadDriveBackup(fileId,payload){
 async function backupToDrive(silent=false){
   const meta=getDriveBackupMeta();
   if(silent && (!meta.connected || meta.autoBackup===false)) return null;
-  if(shiftsStorageBroken || !readStoredShifts().ok){
-    renderCloudBackupStatus('הגיבוי הושהה: נתוני המשמרות במכשיר פגומים. הגיבוי בענן לא שונה.');
+  const blocked=backupBlockedReason();
+  const payload=blocked ? null : buildBackupPayload();
+  const reason=blocked || backupBlockedReason();
+  if(reason){
+    renderCloudBackupStatus(`הגיבוי הושהה: ${reason} הגיבוי בענן לא שונה.`);
     return null;
   }
   if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
-  const payload=buildBackupPayload();
   const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
   let file=await findDriveBackup();
 
@@ -9695,11 +9765,13 @@ function setupGoogleDriveBackup(){
 
 function downloadBackupJson(){
   if(!requireUnlocked()) return;
-  if(shiftsStorageBroken || !readStoredShifts().ok){
-    alert('אי אפשר ליצור גיבוי: נתוני המשמרות במכשיר פגומים.');
+  const blocked=backupBlockedReason();
+  const payload=blocked ? null : buildBackupPayload();
+  const reason=blocked || backupBlockedReason();
+  if(reason){
+    alert('אי אפשר ליצור גיבוי: '+reason);
     return;
   }
-  const payload=buildBackupPayload();
   const json=JSON.stringify(payload,null,2);
   const now=new Date();
   const stamp=[

@@ -1,8 +1,9 @@
 // שחזור גיבוי כשנתוני המשמרות במכשיר תקינים (D5): הכול או כלום, מקובץ ומ-Drive.
-const { test, expect, KEYS, stored, storedShifts } = require('../helpers/app');
+const { test, expect, chromium, KEYS, stored, storedShifts } = require('../helpers/app');
 const { shift, leave, trip, days } = require('../helpers/data');
 const { fakeDrive } = require('../helpers/drive');
 const { fakeNative } = require('../helpers/native');
+const { fakePush, fakeNotifications } = require('../helpers/push');
 
 const JOURNAL = 'salaryApp.restoreJournal.v1';
 const LOCK = { [KEYS.lock]: { enabled: true, credentialId: 'AAAA' } };
@@ -27,9 +28,11 @@ const failOn = key => { const real = Storage.prototype.setItem; Storage.prototyp
 const dieAfter = key => {
   const P = Storage.prototype, set = P.setItem, remove = P.removeItem; let dead = false;
   const armed = s => s === localStorage && sessionStorage.getItem('__fail');
-  P.setItem = function (k, v) { if (dead && this === localStorage) return; set.call(this, k, v); if (k === key && armed(this)) dead = true; };
-  P.removeItem = function (k) { if (dead && this === localStorage) return; remove.call(this, k); if (k === key && armed(this)) dead = true; };
+  P.setItem = function (k, v) { if (dead && armed(this)) return; set.call(this, k, v); if (k === key && armed(this)) dead = true; };
+  P.removeItem = function (k) { if (dead && armed(this)) return; remove.call(this, k); if (k === key && armed(this)) dead = true; };
 };
+// יומן "ישן": התהליך שכתב אותו כבר לא חי. בלי זה הפתיחה ממתינה עד 3 שניות, למקרה שלשונית אחרת עדיין משחזרת
+const age = page => page.evaluate(k => { const j = JSON.parse(localStorage.getItem(k)); j.at -= 10000; localStorage.setItem(k, JSON.stringify(j)); }, JOURNAL);
 const drivePage = async (boot, file, o = {}) => {
   const drive = fakeDrive({ file });
   const page = await boot({ ...MINE, routes: drive.routes, ...o, ls: { ...MINE.ls, [KEYS.drive]: { connected: true }, [KEYS.device]: 'dev_test', ...(o.ls || {}) } });
@@ -75,7 +78,7 @@ test.describe('סגירה פתאומית באמצע השחזור', () => {
       await arm(page);
       await choose(page);
       await page.waitForTimeout(500);
-      await arm(page, false);
+      await arm(page, false); await age(page);
       await page.reload(); await page.waitForTimeout(900);
       expect(await snapshot(page)).toEqual(before);
       expect(last(page)).toContain('השחזור הקודם לא הושלם');
@@ -102,8 +105,16 @@ test('סגירה באמצע, וגם ההחזרה נכשלת: אין כתיבה �
   await choose(page);
   await page.waitForTimeout(500);
   await page.evaluate(() => { sessionStorage.removeItem('__fail'); sessionStorage.setItem('__blocked', '1'); });
+  await age(page);
   await page.reload(); await page.waitForTimeout(400);
-  await expect(page.locator('#shiftsRecoveryOverlay')).toBeVisible(); // לא "רשימה ריקה" שאפשר לשמור
+  const box = page.locator('#shiftsRecoveryOverlay');
+  await expect(box).toBeVisible(); // לא "רשימה ריקה" שאפשר לשמור
+  await expect(box).toContainText('הנתונים הקודמים שמורים במכשיר');
+  expect(await box.locator('[data-recover]').evaluateAll(l => l.map(b => b.dataset.recover))).toEqual(['download', 'retry']); // אין פעולה שמחליפה נתונים
+  const [dl] = await Promise.all([page.waitForEvent('download'), box.locator('[data-recover="download"]').click()]);
+  expect(JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'))).toEqual(MINE.shifts);
+  await page.reload(); await page.waitForTimeout(300); // גם אחרי כמה פתיחות כושלות היומן נשאר
+  await expect(box).toBeVisible();
   await page.evaluate(() => { sessionStorage.removeItem('__blocked'); localStorage.setItem(KEY_SHIFTS, '[]'); });
   await Promise.all([page.waitForEvent('load'), page.locator('[data-recover="retry"]').click()]);
   await expect(page.locator('#shiftsRecoveryOverlay')).toHaveCount(0);
@@ -118,7 +129,7 @@ test('נתוני משמרות פגומים וסגירה באמצע השחזור:
     await arm(page);
     await choose(page);
     await page.waitForTimeout(500);
-    await arm(page, false);
+    await arm(page, false); await age(page);
     await page.reload(); await page.waitForTimeout(400);
     expect(await snapshot(page)).toEqual(before);
     await expect(page.locator('#shiftsRecoveryOverlay')).toBeVisible();
@@ -264,4 +275,209 @@ test('איפוס מלא מוחק גם יומן החזרה', async ({ boot }) => 
   const page = await boot({ ...MINE, ls: { ...MINE.ls, [JOURNAL]: '{oops' } });
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => { resetAllAppData(); })]);
   expect(await page.evaluate(k => localStorage.getItem(k), JOURNAL)).toBeNull();
+});
+
+// מצב שנשאר אחרי שלשונית נסגרה באמצע שחזור: יומן עם הערכים הקודמים, וחלק מהנתונים כבר הוחלפו
+const interrupt = (page, ageMs = 0) => page.evaluate(([J, K, ms]) => {
+  const keys = [K.shifts, K.settings, K.payslips, K.ddPrev, K.reportTpl], before = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)]));
+  localStorage.setItem(J, JSON.stringify({ at: Date.now() - ms, before }));
+  localStorage.setItem(K.shifts, '[]'); localStorage.setItem(K.settings, '{"baseRate":"99"}');
+}, [JOURNAL, KEYS, ageMs]);
+
+test.describe('סגירה חוזרת באמצע ההתאוששות', () => {
+  for (const mode of ['רגיל', 'נתונים פגומים', 'אחסון צפוף'])
+    test(`${mode}: כל צירוף של שתי סגירות, בכל פעולת אחסון, מסתיים במצב הקודם`, async ({ boot }) => {
+      const page = await boot(MINE);
+      const r = await page.evaluate(([J, K, mode]) => {
+        const P = Storage.prototype, set = P.setItem, remove = P.removeItem, copy = K.shifts + '.damaged-1';
+        const old = { [K.shifts]: mode === 'נתונים פגומים' ? '[{"id":1' : '[{"id":"mine"}]', [K.settings]: '{"baseRate":"60"}', [K.payslips]: '{"a":1}', [K.ddPrev]: '{"keep":1}', [K.reportTpl]: null };
+        const fresh = { [K.shifts]: '[{"id":"restored"}]', [K.settings]: '{"baseRate":"99"}', [K.payslips]: '{}', [K.ddPrev]: null, [K.reportTpl]: '[]' };
+        const keys = Object.keys(old), put = (k, v) => v === null ? remove.call(localStorage, k) : set.call(localStorage, k, v);
+        const damaged = mode === 'נתונים פגומים', tight = mode === 'אחסון צפוף';
+        const arrange = written => {
+          keys.forEach((k, i) => put(k, i < written ? fresh[k] : old[k]));
+          const before = { ...old }; if (damaged) { delete before[K.shifts]; put(copy, old[K.shifts]); }
+          put(J, JSON.stringify({ at: 0, before, ...(damaged ? { copyKey: copy, copyOf: K.shifts } : {}) }));
+        };
+        // מריץ את ההתאוששות; אחרי n פעולות אחסון האפליקציה "נסגרת". באחסון צפוף כתיבה מצליחה רק אחרי שכל הערכים החדשים פונו
+        const run = n => {
+          let left = n;
+          P.setItem = function (k, v) { if (left-- <= 0) return; if (tight && keys.some(x => fresh[x] !== null && localStorage.getItem(x) === fresh[x])) throw new DOMException('full', 'QuotaExceededError'); set.call(this, k, v); };
+          P.removeItem = function (k) { if (left-- <= 0) return; remove.call(this, k); };
+          try { return undoInterruptedRestore(); } finally { P.setItem = set; P.removeItem = remove; }
+        };
+        const back = () => keys.every(k => localStorage.getItem(k) === old[k]);
+        const bad = []; let combos = 0;
+        for (let written = 0; written <= keys.length; written++) for (let n = 0; n < 16; n++) for (let m = 0; m < 16; m++) {
+          arrange(written); combos++;
+          for (const ops of [n, m]) { run(ops); if (localStorage.getItem(J) === null && !back()) bad.push(['היומן נמחק מוקדם', written, n, m]); }
+          run(Infinity);
+          if (!back() || localStorage.getItem(J) !== null) bad.push(['לא הוחזר', written, n, m]);
+          remove.call(localStorage, copy);
+        }
+        return { bad: bad.slice(0, 5), combos };
+      }, [JOURNAL, KEYS, mode]);
+      expect(r).toEqual({ bad: [], combos: 1536 });
+    });
+
+  test('תהליך הלשונית נהרג באמת באמצע הכתיבה, ואז שוב באמצע ההתאוששות', async ({ server }) => {
+    const browser = await chromium.launch();
+    try {
+      const context = await browser.newContext({ serviceWorkers: 'block' });
+      await context.addInitScript(k => { // נתקע (ולא חוזר) מיד אחרי כתיבת המפתח, כל עוד הבדיקה מבקשת
+        const real = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, v) { real.call(this, key, v); if (key === k && localStorage.getItem('__hang')) for (;;); };
+      }, KEYS.settings);
+      const keep = await context.newPage(); await keep.goto(server.url + '/privacy.html'); // דף בלי האפליקציה, לקריאת האחסון
+      await keep.evaluate(([K, s]) => { localStorage.setItem(K.shifts, s); localStorage.setItem(K.settings, '{"baseRate":"60"}'); localStorage.setItem(K.mode, 'full'); localStorage.setItem(K.androidPrompt, '1'); }, [KEYS, JSON.stringify(MINE.shifts)]);
+      const cdp = await browser.newBrowserCDPSession();
+      const state = p => p.evaluate(([K, J]) => ({ shifts: JSON.parse(localStorage.getItem(K.shifts) || 'null')?.map(s => s.id), rate: JSON.parse(localStorage.getItem(K.settings) || '{}').baseRate, journal: !!localStorage.getItem(J) }), [KEYS, JOURNAL]);
+      const renderers = async () => (await cdp.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer').map(p => p.id);
+      const killAll = async () => { for (const id of await renderers()) try { process.kill(id, 'SIGKILL'); } catch {} };
+      const reader = async () => { const p = await context.newPage(); await p.goto(server.url + '/privacy.html'); return p; };
+
+      const app = await context.newPage(); app.on('dialog', d => d.accept().catch(() => {}));
+      await app.goto(server.url + '/index.html'); await app.waitForTimeout(500);
+      await app.evaluate(() => localStorage.setItem('__hang', '1'));
+      choose(app).catch(() => {});
+      await new Promise(r => setTimeout(r, 1200));
+      await killAll();
+      let p = await reader();
+      expect(await state(p)).toEqual({ shifts: ['restored'], rate: '99', journal: true }); // נשאר מצב חלקי אמיתי
+      await age(p);
+      const again = await context.newPage(); again.goto(server.url + '/index.html').catch(() => {}); // ההתאוששות נתקעת אחרי ההגדרות
+      await new Promise(r => setTimeout(r, 1200));
+      await killAll();
+      p = await reader();
+      expect((await state(p)).journal).toBe(true);
+      await p.evaluate(() => localStorage.removeItem('__hang'));
+      const last = await context.newPage(); last.on('dialog', d => d.accept().catch(() => {}));
+      await last.goto(server.url + '/index.html'); await last.waitForTimeout(500);
+      expect(await state(last)).toEqual({ shifts: MINE.shifts.map(s => s.id), rate: '60', journal: false });
+    } finally { await browser.close(); }
+  });
+});
+
+test.describe('שתי לשוניות', () => {
+  const save = page => page.evaluate(() => { applyDispatcherShifts([{ date: '2026-12-30', start: '06:00', end: '14:00', dayType: 'regular' }]); });
+  const ids = async page => (await storedShifts(page)).map(s => s.id);
+
+  test('לשונית פתוחה נטענת מחדש אחרי שחזור בלשונית אחרת, ושמירה בה לא דורסת אותו', async ({ boot }) => {
+    const a = await boot(MINE), b = await a.openAnother();
+    await Promise.all([b.waitForEvent('load'), a.waitForEvent('load'), choose(a)]);
+    await b.waitForTimeout(300);
+    expect(await b.evaluate(() => shifts.map(s => s.id))).toEqual(['restored']);
+    await save(b);
+    expect((await ids(a))[0]).toBe('restored');
+    expect(await ids(a)).toHaveLength(2);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('לשונית שנפתחת בזמן שחזור חי לא מחזירה, לא כותבת ולא מציגה רשימה ריקה; אחריו היא נטענת רגיל', async ({ boot }) => {
+    const a = await boot(MINE);
+    await interrupt(a); // השחזור עדיין "רץ"
+    const before = await snapshot(a);
+    const b = await a.openAnother();
+    await expect(b.locator('#shiftsRecoveryOverlay')).toContainText('שחזור נתונים מתבצע');
+    await expect(b.locator('#shiftsRecoveryOverlay button')).toHaveCount(0);
+    await save(b);
+    const now = await snapshot(b);
+    for (const k of [JOURNAL, KEYS.shifts, KEYS.settings]) expect(now[k]).toBe(before[k]);
+    await a.evaluate(([J, K]) => { localStorage.setItem(K.shifts, '[{"id":"z","date":"2026-12-02","start":"06:00","end":"14:00"}]'); localStorage.removeItem(J); }, [JOURNAL, KEYS]);
+    await expect(b.locator('#shiftsRecoveryOverlay')).toHaveCount(0, { timeout: 8000 });
+    expect(await ids(b)).toEqual(['z']);
+  });
+
+  test('לשונית אחת נסגרה באמצע שחזור: השנייה מחזירה את הנתונים לבד', async ({ boot }) => {
+    const a = await boot(MINE), b = await a.openAnother();
+    const before = await snapshot(a);
+    await interrupt(a); await a.close();
+    await expect.poll(() => last(b), { timeout: 9000 }).toContain('השחזור הקודם לא הושלם');
+    expect(await snapshot(b)).toEqual(before);
+    expect(await b.evaluate(() => shifts.length)).toBe(3);
+  });
+
+  test('שחזור חדש לא דורס יומן ממתין', async ({ boot }) => {
+    const page = await boot(MINE);
+    const before = await snapshot(page);
+    await interrupt(page);
+    const pending = await snapshot(page);
+    const [message, journal] = await page.evaluate(([p, J]) => { let m; try { applyBackupPayload(p); } catch (e) { m = e.message; } return [m, localStorage.getItem(J)]; }, [FULL, JOURNAL]);
+    expect(message).toContain('שחזור קודם עדיין לא הסתיים');
+    expect(journal).toBe(pending[JOURNAL]);
+    await expect.poll(() => last(page), { timeout: 9000 }).toContain('השחזור הקודם לא הושלם'); // נטען מחדש ומחזיר
+    expect(await snapshot(page)).toEqual(before);
+  });
+});
+
+test.describe('גיבוי וסנכרון לא פועלים על נתונים חלקיים', () => {
+  test('Drive וקובץ: מושהים כל עוד השחזור לא הסתיים, וחוזרים אחריו', async ({ boot }) => {
+    const drive = fakeDrive();
+    const page = await boot({ ...MINE, ls: { ...MINE.ls, [KEYS.drive]: { connected: true, autoBackup: true } }, routes: drive.routes });
+    await drive.signIn(page);
+    let downloads = 0; page.on('download', () => downloads++);
+    const saved = (await snapshot(page))[KEYS.shifts];
+    await interrupt(page);
+    await page.evaluate(async () => { await backupToDrive(true); await backupToDrive(false); downloadBackupJson(); });
+    await page.waitForTimeout(200);
+    expect(drive.requests).toEqual([]); expect(downloads).toBe(0);
+    expect(last(page)).toContain('מתבצע שחזור נתונים');
+    await expect(page.locator('#cloudBackupStatus')).toContainText('הגיבוי בענן לא שונה');
+    await page.evaluate(([J, k, v]) => { localStorage.setItem(k, v); localStorage.removeItem(J); }, [JOURNAL, KEYS.shifts, saved]);
+    await page.evaluate(() => backupToDrive(true));
+    expect(drive.uploads[0].data.shifts).toEqual(MINE.shifts);
+  });
+
+  test('שחזור בלשונית אחרת באמצע בניית הגיבוי: הגיבוי נזרק', async ({ boot }) => {
+    const drive = fakeDrive();
+    const page = await boot({ ...MINE, ls: { ...MINE.ls, [KEYS.drive]: { connected: true, autoBackup: true } }, routes: drive.routes });
+    await drive.signIn(page);
+    await page.evaluate(J => { const real = buildBackupPayload; buildBackupPayload = () => { const p = real(); localStorage.setItem(J, JSON.stringify({ at: Date.now(), before: {} })); return p; }; }, JOURNAL);
+    await page.evaluate(() => backupToDrive(true));
+    expect(drive.requests).toEqual([]);
+  });
+
+  test('אנדרואיד: בזמן שחזור ובהתאוששות שנכשלה אין סנכרון לווידג׳טים ולתזכורות, והפעולות מהווידג׳ט לא נצרכות', async ({ boot }) => {
+    const page = await boot({ ...MINE, init: [fakeNative({ consumeWidgetMutations: { mutations: [{ type: 'x' }] } }), [failOn, KEYS.shifts]] });
+    const before = await snapshot(page);
+    const calls = () => page.evaluate(() => window.__native.calls.map(c => c[0]).filter(n => /^sync|^consumeWidget/.test(n)));
+    await page.evaluate(() => { window.__native.calls.length = 0; });
+    await interrupt(page, 10000); await page.evaluate(() => { window.SalaryNativeBridge.syncAll(true); });
+    await page.waitForTimeout(200);
+    expect(await calls()).toEqual([]);
+    await arm(page); await page.reload(); await page.waitForTimeout(1500); // ההחזרה נכשלת
+    await expect(page.locator('#shiftsRecoveryOverlay')).toBeVisible();
+    expect(await calls()).toEqual([]);
+    await arm(page, false); await page.reload(); await page.waitForTimeout(1500);
+    expect(await snapshot(page)).toMatchObject({ [KEYS.shifts]: before[KEYS.shifts], [KEYS.settings]: before[KEYS.settings] });
+    expect(await calls()).toContain('syncLiveState');
+  });
+});
+
+test('Push: על נתונים חלקיים לא מבטלים תזכורות קיימות', async ({ boot }) => {
+  const push = fakePush();
+  const page = await boot({ ...MINE, shifts: [shift({ id: 'f', date: '2026-12-20' })], settings: { notificationPreferences: { shift: { enabled: true, leadMinutes: 60 } } }, ls: { ...MINE.ls, [KEYS.pushDevice]: push.device }, routes: push.routes, init: [fakeNotifications], settle: 2500 });
+  expect(push.take().length).toBeGreaterThan(0); // המסלול פעיל
+  await interrupt(page); // המשמרות "נעלמו" באמצע שחזור
+  await page.evaluate(() => { dispatchEvent(new CustomEvent('salary-shift-changed', { detail: { action: 'upsert', shiftId: 'f' } })); dispatchEvent(new CustomEvent('salary-notification-settings-changed')); });
+  await page.waitForTimeout(400);
+  expect(push.take()).toEqual([]);
+});
+
+test('גם ההחזרה המיידית נכשלת: האפליקציה לא ממשיכה על נתונים חלקיים, והכול חוזר כשהתקלה חולפת', async ({ boot }) => {
+  // מרגע כתיבת ההגדרות החדשות כל כתיבה נכשלת, גם אחרי טעינה מחדש
+  const jam = k => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (key, v) { if (this === localStorage && sessionStorage.getItem('__fail')) { if (key === k) sessionStorage.setItem('__jam', '1'); if (sessionStorage.getItem('__jam')) throw new DOMException('full', 'QuotaExceededError'); } return real.call(this, key, v); }; };
+  const drive = fakeDrive();
+  const page = await boot({ ...MINE, ls: { ...MINE.ls, [KEYS.drive]: { connected: true, autoBackup: true } }, routes: drive.routes, init: [[jam, KEYS.settings]] });
+  const before = await snapshot(page);
+  await arm(page);
+  await Promise.all([page.waitForEvent('load'), choose(page)]);
+  expect(last(page)).toContain('הנתונים הקודמים שמורים במכשיר');
+  await expect(page.locator('#shiftsRecoveryOverlay')).toContainText('עדיין לא הוחזרו', { timeout: 9000 });
+  await drive.signIn(page); await page.evaluate(() => backupToDrive(true));
+  expect(drive.uploads).toEqual([]);
+  await arm(page, false);
+  await Promise.all([page.waitForEvent('load'), page.locator('[data-recover="retry"]').click()]);
+  await page.waitForTimeout(400);
+  expect(await snapshot(page)).toEqual(before);
 });
