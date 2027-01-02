@@ -1704,7 +1704,7 @@ function startEmptyAfterDamagedShifts(){
   const driveOn=getDriveBackupMeta().connected;
   if(!confirm('להתחיל עם רשימת משמרות ריקה?\nעותק של הנתונים הפגומים יישמר במכשיר.'+(driveOn?'\n\nהגיבוי האוטומטי ל-Google Drive יכובה, כדי שלא ידרוס את הגיבוי הקיים.':''))) return;
   assertUnlocked();
-  replaceDamagedShifts({...(driveOn?driveMetaChange({autoBackup:false}):{}),[KEY_SHIFTS]:'[]'});
+  replaceDamagedShifts({...forgetCloudBackupChange(driveOn?{autoBackup:false}:{}),[KEY_SHIFTS]:'[]'});
   location.reload();
 }
 
@@ -9528,6 +9528,14 @@ function backupBlockedReason(){
   return shiftsStorageBroken || !readStoredShifts().ok ? 'נתוני המשמרות במכשיר פגומים.' : '';
 }
 
+// גיבוי שחסר בו מידע שיש במכשיר, או שאי אפשר יהיה לשחזר ממנו, לא מחליף גיבוי קיים בלי אישור.
+function isBackupIncomplete(payload){
+  const unreadable=[KEY_SETTINGS,KEY_PAYSLIPS,KEY_DD_TABLES,PERSONAL_EVENTS_KEY,CALENDAR_PREFS_KEY,APP_THEME_KEY,APP_FONT_KEY,APP_GOAL_KEY,APP_LEAVE_BAL_KEY,APP_REPORT_TPL_KEY]
+    .some(k=>{ try{ JSON.parse(localStorage.getItem(k)||'0'); return false; }catch(_){ return true; } });
+  if(unreadable || !validateBackupPayload(payload)) return true;
+  try{ assertBackupRecords(payload); return false; }catch(_){ return true; }
+}
+
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
@@ -9601,6 +9609,14 @@ function getDriveBackupMeta(){
 }
 
 function driveMetaChange(patch){ return {[KEY_DRIVE_BACKUP]:JSON.stringify({...getDriveBackupMeta(),...patch})}; }
+
+// הנתונים במכשיר הוחלפו או נמחקו, ולכן אינם המשך של הגיבוי שבענן: הגיבוי הבא לא ידרוס אותו בלי אישור.
+function forgetCloudBackupChange(patch={}){
+  return localStorage.getItem(KEY_DRIVE_BACKUP)===null ? {} : driveMetaChange({lastSyncedCloudModifiedAt:'',lastUploadExportedAt:'',...patch});
+}
+function forgetCloudBackup(){
+  Object.entries(forgetCloudBackupChange()).forEach(([k,v])=>localStorage.setItem(k,v));
+}
 
 function saveDriveBackupMeta(patch){
   const current=getDriveBackupMeta();
@@ -9800,8 +9816,12 @@ async function findDriveBackup(){
   });
   const r=await driveFetch(`https://www.googleapis.com/drive/v3/files?${params}`);
   const data=await r.json();
-  return Array.isArray(data.files) && data.files.length ? data.files[0] : null;
+  const files=Array.isArray(data.files) ? data.files : [];
+  return files.find(f=>!isEmptyDriveFile(f)) || files[0] || null;
 }
+
+// קובץ שנוצר, והאפליקציה נסגרה לפני שהועלה אליו תוכן
+function isEmptyDriveFile(file){ return String(file?.size)==='0'; }
 
 async function inspectDriveBackupFile(file){
   if(!file || !file.id) return null;
@@ -9821,9 +9841,9 @@ async function inspectDriveBackupFile(file){
       shiftCount:Number.isFinite(shiftCount)?shiftCount:0
     };
   }catch(error){
+    if(!(error instanceof SyntaxError)) throw error; // הורדה שנכשלה אינה גיבוי ריק או פגום
     return {
       file,
-      error,
       payload:null,
       modifiedTime:file.modifiedTime||'',
       exportedAt:file.modifiedTime||'',
@@ -9834,33 +9854,25 @@ async function inspectDriveBackupFile(file){
   }
 }
 
-function evaluateDriveOverwriteRisk(remoteInfo,localShiftCount){
-  if(!remoteInfo) return {conflict:false};
-  const localDeviceId=getDriveDeviceId();
+// האם הגיבוי שבענן הוא זה שהמכשיר הזה העלה או שחזר לאחרונה, ולכן הנתונים כאן הם ההמשך שלו.
+// מספר המשמרות, הגודל והשעון של המכשיר אינם ראיה: מחיקה מכוונת מגובה כרגיל.
+function isKnownCloudBackup(remoteInfo){
   const meta=getDriveBackupMeta();
-  const lastKnownMs=Math.max(
-    Date.parse(meta.lastSyncedCloudModifiedAt||'')||0,
-    Date.parse(meta.lastBackupAt||'')||0,
-    Date.parse(meta.lastCloudRestoreAt||'')||0
-  );
-  const remoteMs=Date.parse(remoteInfo.modifiedTime||remoteInfo.exportedAt||'')||0;
-  const isOtherSource=remoteInfo.sourceDeviceId
-    ? (remoteInfo.sourceDeviceId!==localDeviceId)
-    : (remoteMs>lastKnownMs+60000);
-  const isRemoteNewer=remoteMs>lastKnownMs+30000;
-  const hasMoreShifts=remoteInfo.shiftCount>localShiftCount;
-  const wouldWipeWithEmpty=localShiftCount===0 && remoteInfo.shiftCount>0;
+  const remoteMs=Date.parse(remoteInfo.modifiedTime)||0;
+  const fromHere=remoteInfo.sourceDeviceId===getDriveDeviceId();
+  if(remoteMs && remoteMs===Date.parse(meta.lastSyncedCloudModifiedAt)) return true;
+  // העלאה שהצליחה, אבל התשובה לא הגיעה
+  if(fromHere && meta.lastUploadExportedAt && remoteInfo.payload?.exportedAt===meta.lastUploadExportedAt) return true;
+  // חיבור מגרסה ישנה, שעוד לא שמרה את זמן הגיבוי שבענן
+  return meta.lastSyncedCloudModifiedAt===undefined && (fromHere || !remoteInfo.sourceDeviceId)
+    && remoteMs<=(Date.parse(meta.lastBackupAt)||0)+30000;
+}
 
-  if(wouldWipeWithEmpty){
-    return {conflict:true,kind:'empty_local',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
-  }
-  if(isOtherSource && (isRemoteNewer || hasMoreShifts)){
-    return {conflict:true,kind:'other_source',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
-  }
-  if(isRemoteNewer && hasMoreShifts){
-    return {conflict:true,kind:'remote_newer',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
-  }
-  return {conflict:false,isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
+function evaluateDriveOverwriteRisk(remoteInfo,payload){
+  const unreadable=!validateBackupPayload(remoteInfo.payload);
+  const incomplete=isBackupIncomplete(payload);
+  const emptyLocal=payload.data.shifts.length===0 && remoteInfo.shiftCount>0;
+  return {conflict:unreadable || incomplete || emptyLocal || !isKnownCloudBackup(remoteInfo),unreadable,incomplete};
 }
 
 async function handleDriveConnected(){
@@ -9868,7 +9880,7 @@ async function handleDriveConnected(){
   const localPayload=buildBackupPayload();
   const localCount=Array.isArray(localPayload?.data?.shifts)?localPayload.data.shifts.length:0;
   const existingFile=await findDriveBackup();
-  if(!existingFile){
+  if(!existingFile || isEmptyDriveFile(existingFile)){
     if(localCount>0){
       await backupToDrive(false);
     }else{
@@ -9917,7 +9929,21 @@ async function uploadDriveBackup(fileId,payload){
   return r.json();
 }
 
-async function backupToDrive(silent=false){
+// גיבוי אחד בכל רגע. כישלון אוטומטי מוצג בסטטוס; כישלון ידני גם נזרק, כדי שהמשתמש יקבל הודעה.
+let driveBackupQueue=Promise.resolve();
+function backupToDrive(silent=false){
+  const run=driveBackupQueue.then(()=>runDriveBackup(silent)).catch(e=>{
+    console.error('Google Drive backup failed',e);
+    const message='הגיבוי לא הושלם. '+driveErrorText(e,'הגיבוי ל-Google Drive נכשל.');
+    renderCloudBackupStatus(message);
+    if(silent) return null;
+    throw new Error(message);
+  });
+  driveBackupQueue=run.catch(()=>{});
+  return run;
+}
+
+async function runDriveBackup(silent){
   const meta=getDriveBackupMeta();
   if(silent && (!meta.connected || meta.autoBackup===false)) return null;
   const blocked=backupBlockedReason();
@@ -9930,51 +9956,66 @@ async function backupToDrive(silent=false){
   if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
   const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
   let file=await findDriveBackup();
+  let known={};
 
-  if(file){
+  if(file && !isEmptyDriveFile(file)){
     const remoteInfo=await inspectDriveBackupFile(file);
-    const risk=evaluateDriveOverwriteRisk(remoteInfo,localCount);
+    const risk=evaluateDriveOverwriteRisk(remoteInfo,payload);
     if(risk.conflict){
       const when=formatBackupDate(remoteInfo?.modifiedTime);
       const src=remoteInfo?.sourcePlatform||'התקנה אחרת';
-      const rCount=remoteInfo?.shiftCount||0;
+      const rCount=risk.unreadable ? 'לא ניתן לקרוא' : (remoteInfo?.shiftCount||0);
+      const damaged=risk.incomplete ? 'חלק מהנתונים במכשיר פגומים, והגיבוי מכאן לא יהיה מלא.' : '';
       if(silent){
-        renderCloudBackupStatus(`⚠️ גיבוי אוטומטי הושהה כדי לא לדרוס גיבוי מ־${src} (${rCount} משמרות, ${when}). לחץ «שחזר מהענן» או «נתק Google Drive».`);
+        renderCloudBackupStatus(`⚠️ גיבוי אוטומטי הושהה כדי לא לדרוס גיבוי מ־${src} (${risk.unreadable?rCount:rCount+' משמרות'}, ${when}). ${damaged?damaged+' ':''}לחץ «שחזר מהענן», «גבה עכשיו» או «נתק Google Drive».`);
         return null;
       }
       const msg=
         `⚠️ שים לב — הגנה מדריסת גיבוי!\n\n`
         +`בענן קיים גיבוי מ־${src}\n`
         +`תאריך: ${when}\n`
-        +`משמרות בענן: ${rCount} · משמרות כאן: ${localCount}\n\n`
-        +`האם אתה בטוח שברצונך לדרוס את הגיבוי שבענן בנתונים מכאן?\n`
+        +`משמרות בענן: ${rCount} · משמרות כאן: ${localCount}\n`
+        +(damaged?`${damaged}\n`:'')
+        +`\nהאם אתה בטוח שברצונך לדרוס את הגיבוי שבענן בנתונים מכאן?\n`
         +`(כדי לקבל את הנתונים מהענן — לחץ «ביטול» ואז «שחזר מהענן».)`;
+      assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
       if(!confirm(msg)){
         renderCloudBackupStatus('הגיבוי בוטל — הגיבוי בענן נשמר ללא שינוי');
         return null;
       }
-    }
+    }else known={lastSyncedCloudModifiedAt:file.modifiedTime};
   }
 
   if(!silent) renderCloudBackupStatus('מגבה...');
+  // ל-Drive אין כתיבה מותנית. בדיקה חוזרת צמוד להעלאה מצמצמת את החלון שבו מכשיר אחר כתב בינתיים.
+  const latest=await findDriveBackup();
+  if(latest?.id!==file?.id || latest?.modifiedTime!==file?.modifiedTime) throw new Error('הגיבוי בענן השתנה בינתיים ממקום אחר, ולא נדרס. נסה שוב.');
   if(!file) file=await createDriveBackupFile();
+  // נרשם לפני ההעלאה: אם התשובה לא תגיע, הגיבוי הבא יזהה שהקובץ בענן הוא שלנו
+  try{ saveDriveBackupMeta({...known,lastUploadExportedAt:payload.exportedAt}); }catch(_){}
   const uploaded=await uploadDriveBackup(file.id,payload);
   const nowIso=new Date().toISOString();
+  const wasReset=getDriveBackupMeta().lastUploadExportedAt===''; // הנתונים במכשיר נמחקו או הוחלפו בזמן ההעלאה
   saveDriveBackupMeta({
     connected:true,
     autoBackup:meta.autoBackup===false?false:true,
     lastBackupAt:nowIso,
-    lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso
+    ...(wasReset?{}:{lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso})
   });
   renderCloudBackupStatus('הגיבוי הושלם');
   return uploaded;
+}
+
+// fetch נכשל עם TypeError כשאין רשת
+function driveErrorText(e,fallback){
+  return e instanceof TypeError ? 'אין חיבור ל-Google Drive. בדוק את החיבור לאינטרנט ונסה שוב.' : e?.message||fallback;
 }
 
 // כל הערכים מחושבים לפני שנוגעים באחסון, ואז נכתבים יחד.
 function applyBackupPayload(payload,driveMeta){
   assertUnlocked(); // ייתכן שננעלה בזמן שחלון האישור היה פתוח
   assertBackupRecords(payload);
-  const changes={...backupToStorage(payload.data),...(driveMeta?driveMetaChange(driveMeta):{})};
+  const changes={...backupToStorage(payload.data),...(driveMeta?driveMetaChange(driveMeta):forgetCloudBackupChange())};
   if(shiftsStorageBroken) replaceDamagedShifts(changes);
   else writeAllOrNothing(changes);
 }
@@ -10007,8 +10048,7 @@ async function restoreFromDrive(){
     return await runDriveRestore();
   }catch(e){
     if(e?.recovery) throw e;
-    // fetch נכשל עם TypeError כשאין רשת
-    throw recoveryError((e instanceof TypeError ? 'אין חיבור ל-Google Drive. בדוק את החיבור לאינטרנט ונסה שוב.' : e?.message||'השחזור מ-Google Drive נכשל.')+' '+RECOVERY_UNCHANGED);
+    throw recoveryError(driveErrorText(e,'השחזור מ-Google Drive נכשל.')+' '+RECOVERY_UNCHANGED);
   }
 }
 
@@ -10022,8 +10062,6 @@ async function runDriveRestore(){
   }
   const remoteInfo=await inspectDriveBackupFile(file);
   const payload=remoteInfo?.payload;
-  // הורדה שנכשלה אינה קובץ פגום
-  if(remoteInfo?.error && !(remoteInfo.error instanceof SyntaxError)) throw remoteInfo.error;
   if(!validateBackupPayload(payload)) throw new Error('קובץ הגיבוי בענן אינו תקין או אינו שייך לאפליקציה הזו.');
   assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
   assertBackupRecords(payload);
@@ -10055,7 +10093,10 @@ function maybeRunDailyCloudBackup(){
 function setupGoogleDriveBackup(){
   renderCloudBackupStatus();
   if($('connectDriveBtn')) $('connectDriveBtn').onclick=()=>requestDriveAccess('connect',true);
-  if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=()=>requestDriveAccess('backup',true);
+  if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=async()=>{
+    try{ await requestDriveAccess('backup',true); }
+    catch(e){ alert(e.message); }
+  };
   if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=async()=>{
     try{ await requestDriveAccess('restore',true); }
     catch(e){ renderCloudBackupStatus(e.message); alert(e.message); }
@@ -10252,6 +10293,7 @@ function resetSalaryRatesOnly(){
 
 function resetShiftsOnly(){
   if(!confirmUnlocked('למחוק את כל המשמרות השמורות (כולל סיבובים, דוחות נהג ואישורים)?\n\nההגדרות ותעריפי השכר שלך יישמרו. מומלץ ליצור גיבוי לפני המחיקה.')) return;
+  try{ forgetCloudBackup(); }catch(_){}
   shifts=[];
   try{ localStorage.setItem(KEY_SHIFTS,'[]'); }catch(_){}
   try{ localStorage.removeItem(PRE_TRIP_NOTIF_SENT_KEY); }catch(_){}
@@ -10265,6 +10307,7 @@ function resetShiftsOnly(){
 
 function resetAllAppData(){
   if(!confirmUnlocked('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
+  try{ forgetCloudBackup(); }catch(_){}
   [
     RESTORE_JOURNAL_KEY, KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
     PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY,
