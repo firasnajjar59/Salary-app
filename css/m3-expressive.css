@@ -6130,6 +6130,459 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trips-add-btn{
   color:#002A78 !important;
 }
 
+/* =====================================================================
+   28. STITCH ADD / EDIT SHIFT MODAL (#shiftModal)
+   ===================================================================== */
+#shiftModal{
+  --sm-sheet:#FFFFFF;
+  --sm-low:#EEF3FB;
+  --sm-cont:#E5ECF8;
+  --sm-input:#FFFFFF;
+  --sm-text:#191B23;
+  --sm-muted:#434655;
+  --sm-outline:#C3C6D7;
+  --sm-pri:#2563EB;
+  --sm-on-pri:#FFFFFF;
+  --sm-pri-c:#DBE1FF;
+  --sm-on-pri-c:#00174B;
+  --sm-suc:#006E2D;
+  --sm-suc-c:#DCFCE7;
+  --sm-on-suc-c:#002109;
+  --sm-warn:#904D00;
+  --sm-warn-c:#FEF3C7;
+  --sm-on-warn-c:#2F1500;
+  --sm-err:#DC2626;
+  --sm-err-c:#FFDAD6;
+  --sm-on-err-c:#93000B;
+}
+html[data-theme="dark"] #shiftModal{
+  --sm-sheet:#171E2B;
+  --sm-low:#212B3D;
+  --sm-cont:#212B3D;
+  --sm-input:#283347;
+  --sm-text:#E1E2ED;
+  --sm-muted:#C3C6D7;
+  --sm-outline:#434655;
+  --sm-pri:#B4C5FF;
+  --sm-on-pri:#002A78;
+  --sm-pri-c:#2563EB;
+  --sm-on-pri-c:#EEEFFF;
+  --sm-suc:#62DF7D;
+  --sm-suc-c:#005320;
+  --sm-on-suc-c:#7FFC97;
+  --sm-warn:#FFB77D;
+  --sm-warn-c:#6E3900;
+  --sm-on-warn-c:#FFDCC3;
+  --sm-err:#FFB4AB;
+  --sm-err-c:#93000B;
+  --sm-on-err-c:#FFDAD6;
+}
+#shiftModal svg{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex-shrink:0;
+}
+#shiftModal .sm-sheet,
+html[data-theme="dark"] #shiftModal .sm-sheet{
+  background:var(--sm-sheet) !important;
+  color:var(--sm-text) !important;
+  border-radius:28px 28px 0 0 !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  display:flex !important;
+  flex-direction:column !important;
+  max-height:92dvh !important;
+}
+#shiftModal .sm-sheet::before{
+  display:none !important;
+  content:none !important;
+}
+#shiftModal .sm-header,
+html[data-theme="dark"] #shiftModal .sm-header{
+  position:sticky !important;
+  top:0 !important;
+  z-index:10 !important;
+  background:var(--sm-sheet) !important;
+  padding:10px 16px 12px !important;
+  margin:0 !important;
+  border-bottom:1px solid var(--sm-cont) !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+#shiftModal .sm-handle{
+  width:40px;
+  height:4px;
+  border-radius:999px;
+  background:var(--sm-outline);
+  margin:0 auto;
+}
+#shiftModal .sm-header-row{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  width:100% !important;
+}
+#shiftModal .sm-head-start{
+  display:flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  min-width:0 !important;
+}
+#shiftModal .sm-head-ic{
+  width:40px;
+  height:40px;
+  border-radius:16px;
+  background:var(--sm-pri-c);
+  color:var(--sm-on-pri-c);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+#shiftModal:has(#leaveShiftFields:not(.hidden)) .sm-head-ic{
+  background:var(--sm-suc-c);
+  color:var(--sm-on-suc-c);
+}
+#shiftModal .sm-head-ic svg{width:20px;height:20px}
+#shiftModal .sm-head-titles{
+  display:flex !important;
+  flex-direction:column !important;
+  min-width:0 !important;
+  gap:1px !important;
+}
+#shiftModal #shiftModalTitle{
+  font-size:18px !important;
+  font-weight:700 !important;
+  line-height:24px !important;
+  color:var(--sm-text) !important;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#shiftModal .sm-head-sub{
+  font-size:12px !important;
+  line-height:16px !important;
+  color:var(--sm-muted) !important;
+}
+#shiftModal .sm-close,
+html[data-theme="dark"] #shiftModal .sm-close{
+  width:36px !important;
+  height:36px !important;
+  min-width:36px !important;
+  min-height:36px !important;
+  border-radius:999px !important;
+  border:0 !important;
+  padding:0 !important;
+  background:var(--sm-cont) !important;
+  color:var(--sm-muted) !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  box-shadow:none !important;
+  flex-shrink:0 !important;
+}
+#shiftModal .sm-close svg{width:19px;height:19px}
+
+/* Scrollable Body */
+#shiftModal .sm-body{
+  flex:1 1 auto !important;
+  overflow-y:auto !important;
+  padding:14px 16px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+}
+
+/* Tonal Section Cards */
+#shiftModal .sm-card{
+  border-radius:16px !important;
+  background:var(--sm-low) !important;
+  padding:12px !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+#shiftModal .sm-stack{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+#shiftModal .sm-grid-2{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:10px !important;
+}
+#shiftModal .sm-dd-grid:has(#shiftLineWrap.hidden):has(#shiftDdWrap.hidden){
+  display:none !important;
+}
+#shiftModal .sm-field{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:4px !important;
+  min-width:0 !important;
+}
+#shiftModal .sm-field > label{
+  font-size:12px !important;
+  font-weight:600 !important;
+  line-height:15px !important;
+  color:var(--sm-muted) !important;
+  margin:0 !important;
+}
+#shiftModal .sm-field input[type="date"],
+#shiftModal .sm-field input[type="time"],
+#shiftModal .sm-field input[type="number"],
+#shiftModal .sm-field textarea,
+#shiftModal .sm-field select,
+html[data-theme="dark"] #shiftModal .sm-field input[type="date"],
+html[data-theme="dark"] #shiftModal .sm-field input[type="time"],
+html[data-theme="dark"] #shiftModal .sm-field input[type="number"],
+html[data-theme="dark"] #shiftModal .sm-field textarea,
+html[data-theme="dark"] #shiftModal .sm-field select{
+  width:100% !important;
+  min-width:0 !important;
+  border-radius:12px !important;
+  border:1px solid var(--sm-outline) !important;
+  background:var(--sm-input) !important;
+  color:var(--sm-text) !important;
+  padding:8px 10px !important;
+  font-size:13.5px !important;
+  font-weight:600 !important;
+  line-height:20px !important;
+  min-height:40px !important;
+  margin:0 !important;
+  box-shadow:none !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftModal .sm-field textarea{
+  min-height:60px !important;
+  font-weight:400 !important;
+  resize:vertical;
+}
+#shiftModal .sm-select-wrap{
+  position:relative !important;
+  display:flex !important;
+  align-items:center !important;
+}
+#shiftModal .sm-select-wrap select{
+  -webkit-appearance:none !important;
+  appearance:none !important;
+  background-image:none !important;
+  padding-inline-end:30px !important;
+}
+#shiftModal .sm-select-wrap .sm-chev{
+  position:absolute;
+  inset-inline-end:9px;
+  width:16px;
+  height:16px;
+  color:var(--sm-muted);
+  pointer-events:none;
+}
+#shiftModal .sm-input-unit{
+  position:relative !important;
+  display:flex !important;
+  align-items:center !important;
+}
+#shiftModal .sm-field .sm-input-unit input,
+html[data-theme="dark"] #shiftModal .sm-field .sm-input-unit input{
+  padding-left:32px !important;
+}
+#shiftModal .sm-input-unit .sm-unit{
+  position:absolute;
+  left:11px;
+  font-size:13px;
+  font-weight:700;
+  color:var(--sm-muted);
+  pointer-events:none;
+}
+#shiftModal .sm-dd-pill-note{
+  margin:0 !important;
+  font-size:11.5px !important;
+  line-height:16px !important;
+  color:var(--sm-on-pri-c) !important;
+  background:var(--sm-pri-c) !important;
+  border-radius:12px !important;
+  padding:6px 10px !important;
+  font-weight:600 !important;
+}
+#shiftModal:has(#shiftDdWrap.hidden) .sm-dd-pill-note{
+  display:none !important;
+}
+
+/* Split Shift Conditional Card */
+#shiftModal .sm-split-card,
+html[data-theme="dark"] #shiftModal .sm-split-card{
+  border-radius:16px !important;
+  background:var(--sm-warn-c) !important;
+  color:var(--sm-on-warn-c) !important;
+  border:0 !important;
+  padding:12px !important;
+  margin:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+#shiftModal .sm-split-card .sm-section-title{
+  font-size:15px !important;
+  font-weight:700 !important;
+  color:var(--sm-on-warn-c) !important;
+  margin:0 !important;
+}
+#shiftModal .sm-split-card .sm-field > label{
+  color:var(--sm-on-warn-c) !important;
+}
+#shiftModal .sm-check-row,
+html[data-theme="dark"] #shiftModal .sm-check-row{
+  margin:0 !important;
+  padding:8px 10px !important;
+  border-radius:12px !important;
+  background:var(--sm-input) !important;
+  color:var(--sm-text) !important;
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+}
+#shiftModal .sm-split-card .split-gap-info:not(:empty){
+  border-radius:999px !important;
+  background:var(--sm-input) !important;
+  color:var(--sm-on-warn-c) !important;
+  padding:5px 10px !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  align-self:flex-start !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftModal .sm-split-note{
+  margin:0 !important;
+  font-size:11.5px !important;
+  line-height:16px !important;
+  color:var(--sm-on-warn-c) !important;
+  opacity:.9;
+}
+
+/* Leave Day Conditional Card */
+#shiftModal .sm-leave-card,
+html[data-theme="dark"] #shiftModal .sm-leave-card{
+  border-radius:16px !important;
+  background:var(--sm-suc-c) !important;
+  color:var(--sm-on-suc-c) !important;
+  border:0 !important;
+  padding:12px !important;
+  margin:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+#shiftModal .sm-leave-card .sm-section-title{
+  font-size:15px !important;
+  font-weight:700 !important;
+  color:var(--sm-on-suc-c) !important;
+  margin:0 !important;
+}
+#shiftModal .sm-leave-card .sm-field > label{
+  color:var(--sm-on-suc-c) !important;
+}
+#shiftModal .sm-chips-row{
+  display:flex !important;
+  flex-wrap:wrap !important;
+  gap:6px !important;
+  margin:0 !important;
+}
+#shiftModal .sm-chips-row .leave-pct-chip,
+html[data-theme="dark"] #shiftModal .sm-chips-row .leave-pct-chip{
+  border-radius:999px !important;
+  border:0 !important;
+  padding:5px 11px !important;
+  min-height:30px !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  background:var(--sm-input) !important;
+  color:var(--sm-text) !important;
+  box-shadow:none !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftModal .sm-chips-row .leave-pct-chip.active,
+html[data-theme="dark"] #shiftModal .sm-chips-row .leave-pct-chip.active{
+  background:var(--sm-on-suc-c) !important;
+  color:var(--sm-sheet) !important;
+}
+#shiftModal .sm-leave-preview,
+html[data-theme="dark"] #shiftModal .sm-leave-preview{
+  border-radius:12px !important;
+  background:var(--sm-input) !important;
+  color:var(--sm-text) !important;
+  padding:9px 12px !important;
+  font-size:12.5px !important;
+  font-weight:600 !important;
+  line-height:18px !important;
+  border:0 !important;
+  margin:0 !important;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Special Extras Header */
+#shiftModal .sm-extras-head{
+  display:flex !important;
+  align-items:center !important;
+  gap:6px !important;
+}
+#shiftModal .sm-extras-head svg{
+  width:17px;
+  height:17px;
+  color:var(--sm-pri);
+}
+#shiftModal .sm-extras-head h3{
+  margin:0 !important;
+  font-size:15px !important;
+  font-weight:700 !important;
+  color:var(--sm-text) !important;
+}
+
+/* Validation Banner */
+#shiftModal .shift-validation-banner,
+html[data-theme="dark"] #shiftModal .shift-validation-banner{
+  border-radius:16px !important;
+  background:var(--sm-err-c) !important;
+  color:var(--sm-on-err-c) !important;
+  border:0 !important;
+  padding:10px 12px !important;
+  margin:0 !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  line-height:18px !important;
+}
+
+/* Sticky Bottom Primary Action */
+#shiftModal .sm-footer{
+  position:sticky !important;
+  bottom:0 !important;
+  z-index:10 !important;
+  padding:12px 16px 16px !important;
+  border-top:1px solid var(--sm-cont) !important;
+  background:var(--sm-sheet) !important;
+}
+#shiftModal .sm-submit-btn,
+html[data-theme="dark"] #shiftModal .sm-submit-btn{
+  width:100% !important;
+  min-height:46px !important;
+  border-radius:999px !important;
+  border:0 !important;
+  background:var(--sm-pri) !important;
+  color:var(--sm-on-pri) !important;
+  font-size:15px !important;
+  font-weight:700 !important;
+  box-shadow:none !important;
+  margin:0 !important;
+}
+
+#shiftModal .hidden,
+html[data-theme="dark"] #shiftModal .hidden{
+  display:none !important;
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;
