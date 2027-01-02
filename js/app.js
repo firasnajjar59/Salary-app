@@ -4981,6 +4981,7 @@ function updateBulkDeleteBar(){
     const sa=$('bulkTopSelectAll'); if(sa) sa.textContent=allSel?'בטל סימון מוצגות':'☑ סמן הכול';
     if(showBars) positionBulkTopBar();
   }
+  if(typeof syncLiveQuickFabVisibility==='function') syncLiveQuickFabVisibility();
 }
 window.addEventListener('resize',positionBulkTopBar);
 function clearShiftSelection(){
@@ -5763,6 +5764,28 @@ function currentLiveShift(now=new Date()){
     .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.start||'').localeCompare(String(b.start||'')));
   return candidates.find(sh=>shiftLiveState(sh,now).visible)||null;
 }
+function hasOpenOverlayOrModal(){
+  if(document.querySelector('.modal:not(.hidden), .app-lock-overlay:not(.hidden)')) return true;
+  const dialogs=document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+  for(const el of dialogs){
+    if(el.id==='liveQuickMenu' || el.closest('#liveQuickFabWrap')) continue;
+    if(!el.closest('.hidden')) return true;
+  }
+  return false;
+}
+function shouldSuppressLiveQuickFab(){
+  const onSettings=!!($('settings') && !$('settings').classList.contains('hidden'));
+  const onCompare=document.body.classList.contains('on-compare-page') || !!($('companyComparePage') && !$('companyComparePage').classList.contains('hidden'));
+  const hasSelection=typeof selectedShiftIds!=='undefined' && selectedShiftIds.size>0;
+  return onSettings || onCompare || hasSelection || hasOpenOverlayOrModal();
+}
+function syncLiveQuickFabVisibility(){
+  const wrap=$('liveQuickFabWrap');
+  if(!wrap) return;
+  const suppress=shouldSuppressLiveQuickFab();
+  wrap.classList.toggle('live-fab-suppressed',suppress);
+  if(suppress) closeLiveQuickMenu();
+}
 function closeLiveQuickMenu(){
   $('liveQuickMenu')?.classList.add('hidden');
   $('liveQuickMenu')?.setAttribute('aria-hidden','true');
@@ -5781,6 +5804,7 @@ function refreshLiveQuickActions(){
   const sh=currentLiveShift();
   if(!sh){wrap.classList.add('hidden');closeLiveQuickMenu();return;}
   wrap.classList.remove('hidden');
+  syncLiveQuickFabVisibility();
   const trips=normalizedTrips(sh);
   const active=activeTripForShift(sh), nextPlanned=nextUnstartedPlannedTrip(sh);
   const activeIdx=active ? trips.findIndex(t=>t.id===active.id) : -1;
@@ -5823,13 +5847,52 @@ function refreshLiveQuickActions(){
 }
 function toggleLiveQuickMenu(){
   refreshLiveQuickActions();
-  const menu=$('liveQuickMenu'),fab=$('liveQuickFab');
-  if(!menu||$('liveQuickFabWrap')?.classList.contains('hidden'))return;
+  const menu=$('liveQuickMenu'),fab=$('liveQuickFab'),wrap=$('liveQuickFabWrap');
+  if(!menu||!wrap||wrap.classList.contains('hidden')||wrap.classList.contains('live-fab-suppressed'))return;
   const open=menu.classList.contains('hidden');
   menu.classList.toggle('hidden',!open);menu.setAttribute('aria-hidden',open?'false':'true');
   fab?.setAttribute('aria-expanded',open?'true':'false');
 }
 window.liveQuickAction=liveQuickAction;
+window.syncLiveQuickFabVisibility=syncLiveQuickFabVisibility;
+(function initLiveQuickFabObserver(){
+  if(typeof MutationObserver==='undefined') return;
+  let scheduled=false;
+  const schedule=()=>{
+    if(scheduled) return;
+    scheduled=true;
+    queueMicrotask(()=>{ scheduled=false; syncLiveQuickFabVisibility(); });
+  };
+  const attrObs=new MutationObserver(schedule);
+  const attach=node=>{
+    if(!(node instanceof Element)) return;
+    if(node.matches('.modal, .app-lock-overlay, [role="dialog"], [role="alertdialog"], #settings, #companyComparePage')){
+      if(node.id!=='liveQuickMenu' && !node.closest('#liveQuickFabWrap')){
+        attrObs.observe(node,{attributes:true,attributeFilter:['class','hidden','aria-hidden']});
+      }
+    }
+  };
+  const bindAll=()=>{
+    document.querySelectorAll('.modal, .app-lock-overlay, [role="dialog"], [role="alertdialog"], #settings, #companyComparePage').forEach(attach);
+    const bodyObs=new MutationObserver(muts=>{
+      let hit=false;
+      for(const m of muts){
+        m.addedNodes.forEach(n=>{
+          if(n instanceof Element){
+            attach(n);
+            if(n.matches('.modal, .app-lock-overlay, [role="dialog"], [role="alertdialog"]')) hit=true;
+          }
+        });
+        if(m.removedNodes.length) hit=true;
+      }
+      if(hit) schedule();
+    });
+    if(document.body) bodyObs.observe(document.body,{childList:true});
+    syncLiveQuickFabVisibility();
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindAll,{once:true});
+  else bindAll();
+})();
 function clockFromAbsMin(absMin){
   const m=((Math.round(absMin)%1440)+1440)%1440;
   return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
