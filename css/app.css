@@ -3939,6 +3939,30 @@ html[data-theme=dark] .live-trip-card.is-active{
   font-size:var(--fs-label);
   font-weight:700;
 }
+.dup-banner{
+  margin:0 0 12px;
+}
+.pill.pill-warning.pay-check:not(.hidden){
+  display:inline-block;
+  width:fit-content;
+  white-space:nowrap;
+  margin:2px 0;
+  padding:3px 8px;
+  font-size:11px;
+  line-height:1.4;
+  background:#fee2e2!important;
+  color:#991b1b!important;
+  border:1px solid #fecaca!important;
+}
+.st-col-pay .pill.pill-warning.pay-check:not(.hidden){
+  padding:2px 5px;
+  font-size:10px;
+}
+html[data-theme=dark] .pill.pill-warning.pay-check:not(.hidden){
+  background:#4c1d24!important;
+  color:#fecaca!important;
+  border-color:#7f1d1d!important;
+}
 .today-warnings-row{
   display:flex;
   flex-wrap:wrap;

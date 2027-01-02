@@ -344,10 +344,21 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
     }
   }
 
+  // משמרת שנמחקה ככפילות: בלי ביטול, השרת היה שולח תזכורת שנייה לאותה משמרת
+  const canceledMergedIds=new Set();
+  async function cancelMergedShiftReminders(device){
+    for(const id of window.mergedShiftIds?.()||[]){
+      if(canceledMergedIds.has(id)) continue;
+      const result=await cancelServerReminder(device,"shift",String(id)).catch(()=>null);
+      if(result?.ok) canceledMergedIds.add(id);
+    }
+  }
+
   async function syncNotificationSchedules(){
     if(window.isShiftsStorageBroken?.()) return; // נתונים חלקיים היו מבטלים תזכורות תקינות
     const device=loadPushDevice();
     if(!device?.deviceId || !device?.deviceSecret || Notification.permission!=="granted") return;
+    await cancelMergedShiftReminders(device);
 
     const p=pushPrefs();
     const now=Date.now();
@@ -471,6 +482,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/fireba
   window.addEventListener('salary-shift-changed',ev=>{
     const action=ev.detail?.action;
     const shiftId=ev.detail?.shiftId;
+    const pushDevice=loadPushDevice();
+    if(pushDevice?.deviceId && pushDevice?.deviceSecret) cancelMergedShiftReminders(pushDevice);
     if(!shiftId) return;
     if(action==='delete'){
       const device=loadPushDevice();
