@@ -5816,92 +5816,283 @@ html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
   flex-shrink:0 !important;
 }
 #shiftDetailsPage details.shift-trips-accordion .tl-acc-icon svg{width:18px;height:18px}
+#shiftDetailsPage details.shift-trips-accordion.is-empty .tl-acc-icon{
+  background:var(--sd-cont) !important;
+  color:var(--sd-muted) !important;
+}
 #shiftDetailsPage details.shift-trips-accordion .sd-trips-count{
   display:inline-flex !important;
   align-items:center !important;
   padding:4px 10px !important;
   border-radius:999px !important;
-  background:var(--sd-sec-c) !important;
-  color:var(--sd-on-sec-c) !important;
+  background:var(--sd-pri-c) !important;
+  color:var(--sd-on-pri-c) !important;
   font-size:12px !important;
   font-weight:700 !important;
   font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage details.shift-trips-accordion.is-empty .sd-trips-count{
+  background:var(--sd-cont) !important;
+  color:var(--sd-muted) !important;
 }
 #shiftDetailsPage details.shift-trips-accordion .shift-section-body{
   padding:0 14px 14px !important;
   display:flex !important;
   flex-direction:column !important;
-  gap:12px !important;
+  gap:10px !important;
 }
 #shiftDetailsPage .live-trip-list{
   display:flex !important;
   flex-direction:column !important;
   gap:10px !important;
 }
-#shiftDetailsPage .live-trip-card,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-card{
-  border-radius:18px !important;
+#shiftDetailsPage .live-trip-card.sd-trip-card,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-card.sd-trip-card{
+  border-radius:16px !important;
   background:var(--sd-low) !important;
-  border:1px solid color-mix(in srgb,var(--sd-outline) 42%,transparent) !important;
+  border:0 !important;
   padding:12px !important;
   box-shadow:none !important;
-  transition:border-color 120ms ease,background-color 120ms ease;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
 }
-#shiftDetailsPage .live-trip-card.is-active,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-card.is-active{
-  background:color-mix(in srgb,var(--sd-suc-c) 55%,var(--sd-surface)) !important;
-  border-color:color-mix(in srgb,var(--sd-live) 45%,transparent) !important;
-  border-inline-start:4px solid var(--sd-live) !important;
+#shiftDetailsPage .live-trip-card.sd-trip-card.is-active,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-card.sd-trip-card.is-active{
+  background:var(--sd-suc-c) !important;
+  border-inline-start:4px solid var(--sd-suc) !important;
 }
-#shiftDetailsPage .live-trip-card.is-empty{
-  border-style:dashed !important;
-}
-#shiftDetailsPage .live-trip-tap{
+#shiftDetailsPage .sd-trip-card .live-trip-tap{
   cursor:pointer;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
 }
-#shiftDetailsPage .live-trip-actions{
+#shiftDetailsPage .sd-trip-head{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+  flex-wrap:wrap !important;
+}
+#shiftDetailsPage .sd-trip-title{
+  font-size:15px !important;
+  font-weight:700 !important;
+  line-height:20px !important;
+  color:var(--sd-text) !important;
+}
+#shiftDetailsPage .sd-trip-card.is-active .sd-trip-title{
+  color:var(--sd-on-suc-c) !important;
+}
+#shiftDetailsPage .sd-trip-meta-pills{
+  display:flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  flex-wrap:wrap !important;
+}
+#shiftDetailsPage .sd-trip-pill{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:5px !important;
+  padding:3px 9px !important;
+  border-radius:999px !important;
+  font-size:11.5px !important;
+  font-weight:700 !important;
+  line-height:15px !important;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap !important;
+}
+#shiftDetailsPage .sd-trip-pill.is-rb{background:var(--sd-pri-c);color:var(--sd-on-pri-c)}
+#shiftDetailsPage .sd-trip-pill.is-rb-sec{background:var(--sd-sec-c);color:var(--sd-on-sec-c)}
+#shiftDetailsPage .sd-trip-pill.is-train{background:var(--sd-cont);color:var(--sd-muted)}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-train{background:var(--sd-high);color:var(--sd-muted)}
+#shiftDetailsPage .sd-trip-pill.is-muted{background:var(--sd-cont);color:var(--sd-muted)}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-muted{background:var(--sd-high);color:var(--sd-muted)}
+#shiftDetailsPage .sd-trip-pill.status-late{background:var(--sd-err-c);color:var(--sd-on-err-c)}
+#shiftDetailsPage .sd-trip-pill.status-on_time,
+#shiftDetailsPage .sd-trip-pill.status-early{background:var(--sd-suc-c);color:var(--sd-on-suc-c)}
+#shiftDetailsPage .sd-trip-pill.is-live{
+  background:var(--sd-surface);
+  color:var(--sd-on-suc-c);
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-live{
+  background:var(--sd-bg);
+  color:var(--sd-on-suc-c);
+}
+@keyframes sdPulseDot{0%,100%{opacity:1}50%{opacity:.35}}
+#shiftDetailsPage .sd-pulse-dot{
+  width:8px;
+  height:8px;
+  border-radius:999px;
+  background:var(--sd-suc);
+  display:inline-block;
+  flex-shrink:0;
+  animation:sdPulseDot 1.4s ease-in-out infinite;
+}
+
+/* Inset Route Box with 2-dot vertical rail */
+#shiftDetailsPage .sd-trip-route{
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:stretch !important;
+  gap:10px !important;
+  padding:9px 11px !important;
+  border-radius:12px !important;
+  background:var(--sd-surface) !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-route{
+  background:var(--sd-high) !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-route{
+  background:var(--sd-cont) !important;
+}
+#shiftDetailsPage .sd-trip-rail{
+  width:10px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  padding:5px 0 !important;
+  flex-shrink:0 !important;
+}
+#shiftDetailsPage .sd-tr-dot{
+  width:8px;
+  height:8px;
+  border-radius:999px;
+  flex-shrink:0;
+  background:var(--sd-pri);
+}
+#shiftDetailsPage .sd-tr-line{
+  width:2px;
+  flex:1 1 auto;
+  margin:3px 0;
+  background:var(--sd-outline);
+  opacity:.75;
+}
+#shiftDetailsPage .sd-trip-card.is-empty .sd-tr-dot{background:var(--sd-sec)}
+#shiftDetailsPage .sd-trip-card.is-commercial .sd-tr-dot.is-start{background:var(--sd-pri)}
+#shiftDetailsPage .sd-trip-card.is-commercial .sd-tr-dot.is-end{background:var(--sd-err)}
+#shiftDetailsPage .sd-trip-card.is-scheduled .sd-tr-dot.is-start,
+#shiftDetailsPage .sd-trip-card.is-scheduled .sd-tr-dot.is-end{background:var(--sd-outline)}
+#shiftDetailsPage .sd-trip-card.is-active .sd-tr-dot.is-start,
+#shiftDetailsPage .sd-trip-card.is-active .sd-tr-dot.is-end{background:var(--sd-suc)}
+#shiftDetailsPage .sd-trip-card.is-active .sd-tr-dot.is-end{animation:sdPulseDot 1.4s ease-in-out infinite}
+
+#shiftDetailsPage .sd-trip-stops{
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:4px !important;
+  font-size:13px !important;
+  line-height:18px !important;
+  color:var(--sd-text) !important;
+}
+#shiftDetailsPage .sd-trip-stops b{
+  font-weight:700 !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .sd-tr-live-txt{
+  color:var(--sd-suc) !important;
+}
+#shiftDetailsPage .sd-trip-sub{
+  margin:0 !important;
+  font-size:12px !important;
+  line-height:16px !important;
+  color:var(--sd-muted) !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .sd-trip-card.is-active .sd-trip-sub{
+  color:var(--sd-on-suc-c) !important;
+  opacity:.9;
+}
+
+/* Trip Action Footer */
+#shiftDetailsPage .live-trip-actions.sd-trip-actions{
   display:flex !important;
   flex-wrap:wrap !important;
   align-items:center !important;
+  justify-content:space-between !important;
   gap:8px !important;
-  margin-top:10px !important;
-  padding-top:10px !important;
-  border-top:1px solid color-mix(in srgb,var(--sd-outline) 35%,transparent) !important;
+  margin-top:2px !important;
+  padding-top:8px !important;
+  border-top:1px solid var(--sd-cont) !important;
 }
-#shiftDetailsPage .live-trip-actions button,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button{
+html[data-theme="dark"] #shiftDetailsPage .live-trip-actions.sd-trip-actions{
+  border-top-color:var(--sd-high) !important;
+}
+#shiftDetailsPage .live-trip-actions.sd-trip-actions.is-active-actions{
+  border-top:0 !important;
+  padding-top:2px !important;
+}
+#shiftDetailsPage .sd-trip-end-btns{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  margin-inline-start:auto !important;
+}
+#shiftDetailsPage .sd-trip-actions button,
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:5px !important;
   border-radius:999px !important;
-  min-height:34px !important;
-  padding:6px 12px !important;
-  font-size:12.5px !important;
+  min-height:32px !important;
+  padding:5px 12px !important;
+  font-size:12px !important;
   font-weight:700 !important;
   border:0 !important;
   box-shadow:none !important;
   width:auto !important;
 }
-#shiftDetailsPage .live-trip-actions button.primary,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.primary{
-  background:var(--sd-pri) !important;
-  color:#FFFFFF !important;
+#shiftDetailsPage .sd-trip-actions button svg{
+  width:14px !important;
+  height:14px !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.primary{
-  color:#002A78 !important;
+#shiftDetailsPage .sd-trip-actions button.sd-trip-start-btn,
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-start-btn{
+  background:var(--sd-pri-c) !important;
+  color:var(--sd-on-pri-c) !important;
 }
-#shiftDetailsPage .live-trip-actions button.secondary,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.secondary{
+#shiftDetailsPage .sd-trip-actions button.sd-trip-stop-btn,
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-stop-btn{
+  width:100% !important;
+  min-height:38px !important;
+  padding:8px 14px !important;
+  font-size:13px !important;
+  background:var(--sd-surface) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-stop-btn{
+  background:var(--sd-bg) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+#shiftDetailsPage .sd-trip-actions button.secondary,
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.secondary{
+  background:var(--sd-cont) !important;
+  color:var(--sd-text) !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.secondary{
   background:var(--sd-high) !important;
   color:var(--sd-text) !important;
-  border:1px solid color-mix(in srgb,var(--sd-outline) 45%,transparent) !important;
 }
-#shiftDetailsPage .live-trip-actions button.danger,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.danger{
+#shiftDetailsPage .sd-trip-card.is-active .sd-trip-actions button.secondary{
+  background:rgba(255,255,255,.72) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-actions button.secondary{
+  background:rgba(15,20,30,.55) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+#shiftDetailsPage .sd-trip-actions button.danger,
+html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.danger{
   background:var(--sd-err-c) !important;
   color:var(--sd-on-err-c) !important;
-  margin-inline-start:auto !important;
+  margin-inline-start:0 !important;
 }
 #shiftDetailsPage .sd-empty-box{
   display:flex !important;
-  align-items:flex-start !important;
+  align-items:center !important;
   gap:10px !important;
   padding:14px !important;
   border-radius:16px !important;
@@ -5911,8 +6102,7 @@ html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.danger{
 #shiftDetailsPage .sd-empty-box svg{
   width:20px;
   height:20px;
-  color:var(--sd-pri);
-  margin-top:1px;
+  color:var(--sd-muted);
 }
 #shiftDetailsPage .sd-empty-text{
   margin:0 !important;
@@ -5921,11 +6111,10 @@ html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.danger{
   color:var(--sd-muted) !important;
 }
 #shiftDetailsPage .sd-trips-add-wrap{
-  margin:0 !important;
+  margin:2px 0 0 !important;
   padding:0 !important;
 }
-#shiftDetailsPage .sd-trips-add-btn,
-html[data-theme="dark"] #shiftDetailsPage .sd-trips-add-btn{
+#shiftDetailsPage .sd-trips-add-btn{
   width:100% !important;
   min-height:44px !important;
   border-radius:999px !important;
@@ -5935,6 +6124,10 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trips-add-btn{
   font-size:14px !important;
   font-weight:700 !important;
   box-shadow:none !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .sd-trips-add-btn{
+  background:var(--sd-pri) !important;
+  color:#002A78 !important;
 }
 
 /* Ensure .hidden ALWAYS wins */
