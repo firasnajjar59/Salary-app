@@ -7985,6 +7985,15 @@ html[data-theme="dark"] #settings{
 html[data-theme="dark"] #settings .hidden{
   display:none !important;
 }
+@keyframes m3SettingsFade{
+  from{opacity:0}
+  to{opacity:1}
+}
+#settings.m3-view-enter{
+  animation:m3SettingsFade var(--m3-dur-view,220ms) ease-out !important;
+  will-change:opacity !important;
+  transform:none !important;
+}
 
 /* Floating Save Button (#floatingSaveSettings) */
 #floatingSaveSettings,
@@ -8117,10 +8126,13 @@ html[data-theme="dark"] #settings .settings-summary-icon{
 }
 #settings .settings-accordion > details > summary::after{
   content:"" !important;
+  display:inline-block !important;
+  border:0 !important;
   width:20px !important;
   height:20px !important;
   flex:0 0 auto !important;
   margin-right:auto !important;
+  transform:rotate(0deg) !important;
   background-color:var(--st-muted) !important;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat !important;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat !important;
@@ -8221,6 +8233,17 @@ html[data-theme="dark"] #settings input:disabled{
 #settings input[type="range"]{
   accent-color:var(--st-pri) !important;
   min-height:28px !important;
+  background:transparent !important;
+  border:0 !important;
+  padding:0 !important;
+}
+#settings input[type="range"]::-webkit-slider-runnable-track{
+  height:6px;
+  border-radius:9999px;
+  background:var(--st-high);
+}
+#settings input[type="range"]::-webkit-slider-thumb{
+  margin-top:-5px;
 }
 #settings button.primary,
 #settings a.primary,
