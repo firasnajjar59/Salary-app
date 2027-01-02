@@ -1491,6 +1491,7 @@ function shiftSignature(sh){
 const SHIFT_SIGNATURE_FIELDS=['date','start','end','breakMin','notes','dayType','leavePayPct','splitEnd1','splitStart2','splitEnd2','splitDidNotReturn','bonus','extraLoopType','nightLineType','line','ddType','ddNumber'];
 // מזהים, מונים וזמני יצירה שהאפליקציה מייצרת לבד ואינם מידע של המשתמש. בדיווחים ובאישורים הכול נחשב מידע.
 const TECHNICAL_FIELDS={shift:['id','icsSeq','icsExportedSeq'],trips:['id','createdAt'],plannedEvents:['id'],ddPlanSnapshot:['copiedAt']};
+const DEDUPE_IGNORED=[...TECHNICAL_FIELDS.shift,...SHIFT_SIGNATURE_FIELDS];
 
 function isBlankValue(v,key){
   if(v===undefined || v===null || v==='' || v===false || v===0 || v==='0') return true;
@@ -1511,21 +1512,52 @@ function hasAllInfoOf(kept,other,ignored=[]){
   });
 }
 
+// מזהה של משמרת או סיבוב שנמחקו ככפילות -> המזהה שנשאר. הווידג'ט, התזכורות וההתראות עוד מחזיקים את הישן.
+const mergedIds=new Map();
+function currentId(id,exists){
+  for(let i=0;i<20 && !exists(id) && mergedIds.has(id);i++) id=mergedIds.get(id);
+  return id;
+}
+const currentShiftId=id=>currentId(id,x=>shifts.some(sh=>sh?.id===x));
+const currentTripId=(sh,id)=>currentId(id,x=>!!tripById(sh,x));
+window.currentShiftRef=(shiftId,tripId='')=>{
+  const id=currentShiftId(shiftId), sh=shifts.find(x=>x?.id===id);
+  return {shiftId:id,tripId:sh && tripId ? currentTripId(sh,tripId) : tripId};
+};
+// משמרות שנמחקו ככפילות ושהתזכורת שלהן בשרת עוד לא בוטלה (push.js)
+window.mergedShiftIds=()=>[...mergedIds.keys()].filter(id=>!shifts.some(sh=>sh?.id===id));
+
+// full מכילה את כל המידע של poor. הזהות היא של הראשונה, אלא אם רק השנייה כבר יוצאה ליומן.
+function mergeDuplicate(first,second,full){
+  const poor=full===first?second:first;
+  const exported=sh=>sh.icsExportedSeq!==undefined && sh.icsExportedSeq!==null;
+  const keep=!first.id || (second.id && exported(second) && !exported(first)) ? second : first;
+  const drop=keep===first?second:first;
+  const link=(from,to)=>{ if(from && to && from!==to) mergedIds.set(from,to); };
+  link(drop.id,keep.id);
+  if(Array.isArray(poor.trips) && Array.isArray(full.trips)) poor.trips.forEach((t,i)=>link(t?.id,full.trips[i]?.id));
+  if(keep===full) return full;
+  const out={...full};
+  ['id','icsSeq','icsExportedSeq'].forEach(k=>{ if(keep[k]===undefined) delete out[k]; else out[k]=keep[k]; });
+  // האירוע שביומן מסומן לעדכון רק אם נוסף לו מידע
+  if(exported(keep) && !hasAllInfoOf(keep,full,DEDUPE_IGNORED)) out.icsSeq=Number(keep.icsSeq||0)+1;
+  return out;
+}
+
 // מוחק רק רשומה שכל המידע שלה נמצא ברשומה שנשארת. כששתיהן מכילות מידע שונה, שתיהן נשארות.
-// כשהמאוחרת מלאה יותר, היא מחליפה את הראשונה אבל עם הזהות שלה, כי התזכורות והיומן מפנים אליה.
 function dedupeShifts(list){
-  const ignored=[...TECHNICAL_FIELDS.shift,...SHIFT_SIGNATURE_FIELDS];
   const kept=[], bySignature=new Map();
   (Array.isArray(list)?list:[]).forEach(sh=>{
     const sig=shiftSignature(sh);
-    const same=bySignature.get(sig)||[];
+    const same=(bySignature.get(sig)||[]).filter(i=>kept[i]);
     bySignature.set(sig,same);
-    if(same.some(i=>kept[i] && hasAllInfoOf(kept[i],sh,ignored))) return;
-    const poorer=same.filter(i=>kept[i] && hasAllInfoOf(sh,kept[i],ignored));
+    const fuller=same.find(i=>hasAllInfoOf(kept[i],sh,DEDUPE_IGNORED));
+    if(fuller!==undefined){ kept[fuller]=mergeDuplicate(kept[fuller],sh,kept[fuller]); return; }
+    const poorer=same.filter(i=>hasAllInfoOf(sh,kept[i],DEDUPE_IGNORED));
     if(!poorer.length){ same.push(kept.push(sh)-1); return; }
-    const {id,icsSeq,icsExportedSeq}=kept[poorer[0]];
+    const merged=poorer.reduceRight((full,i)=>mergeDuplicate(kept[i],full,full),sh);
     poorer.forEach(i=>{ kept[i]=null; });
-    kept[poorer[0]]={...sh,id,icsSeq,icsExportedSeq};
+    kept[poorer[0]]=merged;
   });
   return kept.filter(Boolean);
 }
@@ -2312,10 +2344,10 @@ function applyNativeWidgetMutations(mutations){
   for(const mut of mutations){
     if(!mut || typeof mut!=='object') continue;
     const type=String(mut.type||'').trim();
-    const shiftId=String(mut.shiftId||'').trim();
-    const tripId=String(mut.tripId||'').trim();
+    const shiftId=currentShiftId(String(mut.shiftId||'').trim());
     const sh=shifts.find(x=>x && x.id===shiftId);
     if(!sh) continue;
+    const tripId=currentTripId(sh,String(mut.tripId||'').trim());
     if(!Array.isArray(sh.trips)) sh.trips=[];
 
     if(type==='start-trip'){
@@ -2778,7 +2810,7 @@ if('serviceWorker' in navigator){
       return;
     }
     if(msg.type!=='ACTIVE_TRIP_ACTION') return;
-    const {action,shiftId,tripId}=msg;
+    const {action}=msg, {shiftId,tripId}=window.currentShiftRef(msg.shiftId,msg.tripId);
     if(action==='finish-trip' && shiftId && tripId){
       finishActiveTripNow(shiftId,tripId);
     }else if(action==='start-trip' && shiftId && tripId){
@@ -3568,18 +3600,15 @@ function openDeepLinkFromUrl(){
         if(typeof window.openRosterImportModal==='function') window.openRosterImportModal();
       },40);
     }else if(action==='finishTrip'){
-      const sid=u.searchParams.get('shiftId')||'';
-      const tid=u.searchParams.get('tripId')||'';
+      const {shiftId:sid,tripId:tid}=window.currentShiftRef(u.searchParams.get('shiftId')||'',u.searchParams.get('tripId')||'');
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>finishActiveTripNow(sid,tid),40);
     }else if(action==='startTrip'){
-      const sid=u.searchParams.get('shiftId')||'';
-      const tid=u.searchParams.get('tripId')||'';
+      const {shiftId:sid,tripId:tid}=window.currentShiftRef(u.searchParams.get('shiftId')||'',u.searchParams.get('tripId')||'');
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>startPlannedTripNow(sid,tid),40);
     }else if(action==='editTrip'){
-      const sid=u.searchParams.get('shiftId')||'';
-      const tid=u.searchParams.get('tripId')||'';
+      const {shiftId:sid,tripId:tid}=window.currentShiftRef(u.searchParams.get('shiftId')||'',u.searchParams.get('tripId')||'');
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>openTripModal(sid,tid),40);
     }else if(view==='summary'){
@@ -3589,7 +3618,7 @@ function openDeepLinkFromUrl(){
       }
       showAppTab('summary',{historyMode:'replace'});
     }else if(view==='shift'){
-      const id=u.searchParams.get('id');
+      const id=currentShiftId(u.searchParams.get('id'));
       const sh=id ? shifts.find(x=>x.id===id) : null;
       if(sh){
         openShiftDetails(id,{historyMode:'replace'});

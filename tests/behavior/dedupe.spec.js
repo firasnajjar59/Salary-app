@@ -2,6 +2,7 @@
 const { test, expect, KEYS, storedShifts, set } = require('../helpers/app');
 const { shift, leave, trip } = require('../helpers/data');
 const { fakeNative } = require('../helpers/native');
+const { fakePush, fakeNotifications } = require('../helpers/push');
 
 const T = (o = {}) => trip({ id: 't1', startTime: '07:00', endTime: '08:00', rb: 'RB1', ...o });
 const ids = list => list.map(s => s.id);
@@ -73,7 +74,7 @@ test.describe('כפילות אמיתית עדיין נמחקת', () => {
     expect(ids(await dedupe(page, [{ id: 'old', date: '2026-12-15', start: '06:00', end: '15:00' }, shift({ id: 'new' })]))).toEqual(['old']);
   });
 
-  test('אחת מתועדת והשנייה ריקה או רק מתוכננת: נשאר התיעוד, עם המזהה של הראשונה', async ({ boot }) => {
+  test('אחת מתועדת והשנייה ריקה או רק מתוכננת: נשאר התיעוד, עם המזהה שיוצא ליומן', async ({ boot }) => {
     const page = await boot({});
     const plan = id => trip({ id, source: 'dd', plannedStart: '06:30', plannedEnd: '07:38' });
     const done = { ...plan('t2'), startTime: '06:31', endTime: '07:40', rb: 'RB9', timingStatus: 'late', varianceMinutes: 2 };
@@ -82,7 +83,7 @@ test.describe('כפילות אמיתית עדיין נמחקת', () => {
     for (const list of [[first, second], [second, first]]) {
       const [out, ...rest] = await dedupe(page, list);
       expect(rest).toEqual([]);
-      expect(out.id).toBe(list[0].id); expect(out.icsExportedSeq).toBe(list[0].icsExportedSeq);
+      expect(out.id).toBe('a'); expect(out.icsExportedSeq).toBe(3); // רק a יוצאה ליומן
       expect(out.trips).toEqual([done]); expect(out.reports).toEqual(reports); // הקישור בין הדיווח לסיבוב נשמר
     }
   });
@@ -150,4 +151,74 @@ test('אנדרואיד: הווידג׳ט והתזכורות מקבלים את ש
   expect(ids(await page.evaluate(() => shifts))).toEqual(['a', 'b']);
   expect(await page.evaluate(() => window.__native.count('syncLiveState'))).toBeGreaterThan(0);
   expect(page.errors).toEqual([]);
+});
+
+test.describe('הקישורים של הרשומה שנמחקה ממשיכים לעבוד', () => {
+  const plan = (id, o = {}) => trip({ id, source: 'dd', plannedStart: '10:08', plannedEnd: '11:16', ...o });
+  const today = (id, t, o = {}) => shift({ id, date: '2026-12-16', trips: [plan(t)], ...o });
+  const report = { reports: [{ id: 'r', type: 'אחר', description: 'x' }] };
+
+  for (const [name, extraA, extraB] of [['זהות', {}, {}], ['השנייה מלאה יותר', {}, report], ['הראשונה מלאה יותר', report, {}]])
+    test(`פעולות ווידג׳ט והתראות על כל אחת מהשתיים מגיעות לזו שנשארה (${name})`, async ({ boot }) => {
+      for (const [sid, tid] of [['a', 't1'], ['b', 't2']]) {
+        const list = [today('a', 't1', extraA), today('b', 't2', extraB)];
+        const widget = await boot({ shifts: list });
+        await widget.evaluate(([s, t]) => applyNativeWidgetMutations([{ type: 'start-trip', shiftId: s, tripId: t, timeHm: '10:09' }, { type: 'finish-trip', shiftId: s, tripId: t, timeHm: '11:10' }]), [sid, tid]);
+        const [only, ...rest] = await storedShifts(widget);
+        expect(rest).toEqual([]); expect(only.trips).toHaveLength(1);
+        expect(only.trips[0]).toMatchObject({ startTime: '10:09', endTime: '11:10' });
+
+        const action = await boot({ shifts: list, init: [fakeNative()] });
+        await action.evaluate(([s, t]) => window.__native.listeners.nativeAction({ action: 'start-trip', shiftId: s, tripId: t }), [sid, tid]);
+        await action.waitForTimeout(300);
+        expect((await storedShifts(action))[0].trips[0].active).toBe(true);
+
+        const link = await boot({ shifts: list, path: `/index.html?action=startTrip&shiftId=${sid}&tripId=${tid}` });
+        await link.clock.runFor(200);
+        expect((await storedShifts(link))[0].trips[0].active).toBe(true);
+      }
+    });
+
+  test('רשומה ישנה בלי מזהה: נשמר המזהה של השנייה, בכל סדר', async ({ boot }) => {
+    const page = await boot({});
+    for (const extra of [{}, report]) {
+      const noId = shift({}); delete noId.id;
+      for (const list of [[noId, shift({ id: 'b', ...extra })], [shift({ id: 'b', ...extra }), noId]]) expect(ids(await dedupe(page, list))).toEqual(['b']);
+    }
+  });
+
+  test('יומן: נשמר המזהה של הרשומה שכבר יוצאה, והיא מסומנת לעדכון רק אם נוסף לה מידע', async ({ boot }) => {
+    const page = await boot({});
+    const sent = { icsSeq: 2, icsExportedSeq: 2 };
+    expect(await dedupe(page, [shift({ id: 'a' }), shift({ id: 'b', ...sent })])).toMatchObject([{ id: 'b', ...sent }]);
+    expect(await dedupe(page, [shift({ id: 'a', ...report }), shift({ id: 'b', ...sent })])).toMatchObject([{ id: 'b', icsSeq: 3, icsExportedSeq: 2, ...report }]);
+    expect(await dedupe(page, [shift({ id: 'a', ...sent }), shift({ id: 'b', ...sent })])).toMatchObject([{ id: 'a', ...sent }]);
+  });
+
+  test('תזכורת Push של הרשומה שנמחקה מבוטלת פעם אחת, ושל זו שנשארה נוצרת', async ({ boot }) => {
+    const push = fakePush(), future = { date: '2026-12-20' };
+    const page = await boot({ shifts: [shift({ id: 'a', ...future }), shift({ id: 'b', ...future }), shift({ id: 'c', ...future, ...report, notes: 'אחרת' })], settings: { notificationPreferences: { shift: { enabled: true, leadMinutes: 60 } } }, init: [fakeNotifications], routes: push.routes, ls: { [KEYS.pushDevice]: push.device } });
+    await page.clock.runFor(1600); await page.waitForTimeout(400);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('salary-notification-settings-changed'))); await page.waitForTimeout(300);
+    const refs = name => push.posts.filter(p => p.name === name && p.body.type === 'shift').map(p => p.body.referenceId);
+    expect(refs('cancelReminder')).toEqual(['b']);
+    expect(refs('createReminder')).toEqual(['a', 'c']);
+  });
+
+  test('כפילות שנוצרה ונמחקה בזמן השימוש: התזכורת שלה מבוטלת מיד', async ({ boot }) => {
+    const push = fakePush(), future = { date: '2026-12-20', dayType: 'regular' };
+    const page = await boot({ shifts: [shift({ id: 'a', ...future }), shift({ id: 'b', ...future, notes: 'x' })], init: [fakeNotifications], routes: push.routes, ls: { [KEYS.pushDevice]: push.device } });
+    await page.clock.runFor(1600); await page.waitForTimeout(300); push.take();
+    await page.evaluate(() => { shifts[1].notes = ''; applyDispatcherShifts([{ date: '2026-12-30', start: '06:00', end: '14:00', dayType: 'regular' }]); });
+    await page.waitForTimeout(300);
+    expect(push.posts.filter(p => p.name === 'cancelReminder').map(p => p.body.referenceId)).toContain('b');
+  });
+});
+
+test('שכר: שתי משמרות עם מידע שונה נספרות שתיהן, והנסיעות פעם אחת ליום', async ({ boot }) => {
+  const gross = async list => { const p = await boot({ shifts: list, settings: { baseRate: '60', travelPerDay: '16' } }); return p.evaluate(() => { setActiveAppMonth('2026-12'); renderSummary(); return document.getElementById('gross').textContent.replace(/[^\d]/g, ''); }); };
+  const a = shift({ id: 'a', trips: [T()] }), b = shift({ id: 'b', reports: [{ id: 'r' }] });
+  expect(await gross([a])).toBe('594');
+  expect(await gross([a, shift({ id: 'c' })])).toBe('594');
+  expect(await gross([a, b])).toBe('1173'); // 594.25 + 578.25
 });

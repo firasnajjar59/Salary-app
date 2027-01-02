@@ -496,9 +496,10 @@
   function handleNativeAction(payload){
     if(shiftsDamaged() || !payload || typeof payload !== 'object') return;
     const action = String(payload.action || '').trim();
-    const shiftId = String(payload.shiftId || '').trim();
-    const tripId = String(payload.tripId || '').trim();
+    let shiftId = String(payload.shiftId || '').trim();
+    let tripId = String(payload.tripId || '').trim();
     if(!action) return;
+    if(typeof window.currentShiftRef === 'function') ({ shiftId, tripId } = window.currentShiftRef(shiftId, tripId));
 
     // Deduplicate identical actions delivered within 2.5 seconds (prevents double-start alert!)
     const key = `${action}|${shiftId}|${tripId}`;
