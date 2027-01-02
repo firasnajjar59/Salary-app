@@ -9948,17 +9948,22 @@ async function driveFetch(url,options={}){
   return response;
 }
 
-async function findDriveBackup(){
+// כל גיבוי הוא קובץ נפרד באותו שם, מהחדש לישן. גרסאות ישנות של האפליקציה קוראות תמיד את החדש ביותר.
+async function listDriveBackups(){
   const params=new URLSearchParams({
     spaces:'appDataFolder',
     q:`name='${DRIVE_BACKUP_FILE.replaceAll("'","\\'")}' and trashed=false`,
-    fields:'files(id,name,modifiedTime,size)',
+    fields:'nextPageToken,files(id,name,modifiedTime,size,sha256Checksum,appProperties)',
     orderBy:'modifiedTime desc',
-    pageSize:'10'
+    pageSize:'100'
   });
   const r=await driveFetch(`https://www.googleapis.com/drive/v3/files?${params}`);
   const data=await r.json();
-  const files=Array.isArray(data.files) ? data.files : [];
+  return {files:Array.isArray(data.files) ? data.files : [],complete:!data.nextPageToken};
+}
+
+async function findDriveBackup(){
+  const {files}=await listDriveBackups();
   return files.find(f=>!isEmptyDriveFile(f)) || files[0] || null;
 }
 
@@ -10010,9 +10015,8 @@ function isKnownCloudBackup(remoteInfo){
     && remoteMs<=(Date.parse(meta.lastBackupAt)||0)+30000;
 }
 
-function evaluateDriveOverwriteRisk(remoteInfo,payload){
+function evaluateDriveOverwriteRisk(remoteInfo,payload,incomplete=isBackupIncomplete(payload)){
   const unreadable=!validateBackupPayload(remoteInfo.payload);
-  const incomplete=isBackupIncomplete(payload);
   const emptyLocal=!payload.data.shifts?.length && remoteInfo.shiftCount>0;
   return {conflict:unreadable || incomplete || emptyLocal || !isKnownCloudBackup(remoteInfo),unreadable,incomplete};
 }
@@ -10058,22 +10062,88 @@ async function handleDriveConnected(){
   renderCloudBackupStatus(`מחובר! בענן יש גיבוי מ־${src} (${rCount} משמרות, ${when}). בחר «גבה עכשיו» או «שחזר מהענן».`);
 }
 
-async function createDriveBackupFile(){
-  const r=await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,modifiedTime',{
+const DRIVE_BACKUPS_KEPT=10; // הגיבויים האחרונים
+const DRIVE_DEVICES_KEPT=10; // ובנוסף האחרון מכל מכשיר. התקנה מחדש יוצרת מזהה חדש, ולכן יש תקרה
+
+// השם, התוכן והפרטים נשלחים בבקשה אחת: סגירה באמצע לא משאירה קובץ ריק ולא נוגעת בגיבוי קודם.
+async function createDriveBackup(payload,text,incomplete){
+  const metadata={name:DRIVE_BACKUP_FILE,parents:['appDataFolder'],mimeType:'application/json',appProperties:{
+    deviceId:payload.sourceDeviceId,platform:payload.sourcePlatform,shiftCount:String(payload.shiftCount),exportedAt:payload.exportedAt,
+    sha256:await sha256Hex(text),...(incomplete?{incomplete:'1'}:{})
+  }};
+  const boundary='salary-'+Math.random().toString(36).slice(2);
+  const part=json=>`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${json}\r\n`;
+  const r=await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime',{
     method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:DRIVE_BACKUP_FILE,parents:['appDataFolder'],mimeType:'application/json'})
+    headers:{'Content-Type':`multipart/related; boundary=${boundary}`},
+    body:`${part(JSON.stringify(metadata))}${part(text)}--${boundary}--`
   });
   return r.json();
 }
 
-async function uploadDriveBackup(fileId,payload){
-  const r=await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,modifiedTime`,{
-    method:'PATCH',
-    headers:{'Content-Type':'application/json;charset=utf-8'},
-    body:JSON.stringify(payload)
+async function sha256Hex(text){
+  try{
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+    return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(_){ return ''; }
+}
+
+async function downloadDriveFile(id){
+  return (await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).text();
+}
+async function deleteDriveFile(id){
+  await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`,{method:'DELETE'});
+}
+
+// גיבוי נחשב שמור רק אחרי שנקרא בחזרה ונמצא זהה למה שנשלח
+async function verifyDriveBackup(file,text){
+  if(await downloadDriveFile(file.id)===text) return;
+  await deleteDriveFile(file.id).catch(()=>{}); // רק הקובץ שנוצר עכשיו, ושידוע שאינו מה שנשלח
+  throw new Error('הקובץ שנשמר בענן לא זהה לנתונים שנשלחו. הגיבויים הקודמים לא שונו. נסה שוב.');
+}
+
+// מי יצר את הגיבוי, או null כשהתקינות או המקור אינם ודאיים. קובץ כזה אינו נמחק ואינו נספר.
+// גרסה ישנה של האפליקציה יכולה להחליף תוכן בלי לעדכן את הפרטים, ולכן סומכים עליהם רק כשהחתימה תואמת.
+async function identifyDriveBackup(file){
+  const info=file.appProperties||{};
+  if(info.incomplete) return null;
+  if(info.deviceId && info.sha256 && info.sha256===file.sha256Checksum) return info.deviceId;
+  if(isEmptyDriveFile(file)) return null;
+  const {payload}=await inspectDriveBackupFile(file);
+  if(!validateBackupPayload(payload)) return null;
+  try{ assertBackupRecords(payload); }catch(_){ return null; }
+  return typeof payload.sourceDeviceId==='string' && payload.sourceDeviceId ? payload.sourceDeviceId : null;
+}
+
+// רץ רק אחרי שגיבוי חדש ומלא אומת (saved), ומוחק רק גיבויים שתקינותם ומקורם ודאיים.
+async function pruneDriveBackups({files,complete},saved){
+  if(!complete || files.length<=DRIVE_BACKUPS_KEPT) return;
+  const known=[];
+  for(const file of files){
+    const deviceId=await identifyDriveBackup(file);
+    if(deviceId) known.push({file,deviceId});
+  }
+  if(!known.some(k=>k.file.id===saved.id)) return; // גם כשהמשתמש אישר גיבוי חסר: הקודמים נשארים
+  const devices=new Set(known.slice(0,DRIVE_BACKUPS_KEPT).map(k=>k.deviceId));
+  const extra=known.slice(DRIVE_BACKUPS_KEPT).filter(k=>{
+    if(devices.has(k.deviceId) || devices.size>=DRIVE_DEVICES_KEPT) return true;
+    devices.add(k.deviceId);
+    return false;
   });
-  return r.json();
+  for(const {file} of extra) await deleteDriveFile(file.id);
+}
+
+// הגיבוי כבר שמור ומאומת. כשל מכאן והלאה אינו כישלון של הגיבוי.
+async function afterDriveBackupSaved(saved){
+  const list=await listDriveBackups();
+  if(!list.files.some(f=>f.id===saved.id)) return; // הרשימה עוד לא התעדכנה
+  const newest=list.files[0];
+  if(newest.id!==saved.id){ // מכשיר אחר גיבה באותו זמן. שני הגיבויים נשמרו
+    const remoteInfo=await inspectDriveBackupFile(newest);
+    saveDriveBackupMeta({paused:drivePausedInfo({unreadable:!validateBackupPayload(remoteInfo.payload)},remoteInfo)});
+    return;
+  }
+  await pruneDriveBackups(list,saved);
 }
 
 // גיבוי אחד בכל רגע. כישלון אוטומטי מוצג בסטטוס; כישלון ידני גם נזרק, כדי שהמשתמש יקבל הודעה.
@@ -10102,12 +10172,13 @@ async function runDriveBackup(silent){
   }
   if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
   const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
-  let file=await findDriveBackup();
+  const file=await findDriveBackup();
   let known={};
+  const incomplete=isBackupIncomplete(payload);
 
   if(file && !isEmptyDriveFile(file)){
     const remoteInfo=await inspectDriveBackupFile(file);
-    const risk=evaluateDriveOverwriteRisk(remoteInfo,payload);
+    const risk=evaluateDriveOverwriteRisk(remoteInfo,payload,incomplete);
     if(risk.conflict){
       const when=formatBackupDate(remoteInfo?.modifiedTime);
       const src=remoteInfo?.sourcePlatform||'התקנה אחרת';
@@ -10131,17 +10202,26 @@ async function runDriveBackup(silent){
         renderCloudBackupStatus('הגיבוי בוטל — הגיבוי בענן נשמר ללא שינוי');
         return null;
       }
-    }else known={lastSyncedCloudModifiedAt:file.modifiedTime};
+    }else{
+      known={lastSyncedCloudModifiedAt:file.modifiedTime};
+      // שום דבר לא השתנה: עוד עותק זהה רק היה דוחק החוצה גרסאות קודמות
+      if(JSON.stringify(remoteInfo.payload.data)===JSON.stringify(payload.data)){
+        saveDriveBackupMeta({...known,lastBackupAt:new Date().toISOString(),paused:null});
+        renderCloudBackupStatus('הגיבוי הושלם (אין שינויים מאז הגיבוי הקודם)');
+        return file;
+      }
+    }
   }
 
   if(!silent) renderCloudBackupStatus('מגבה...');
   // ל-Drive אין כתיבה מותנית. בדיקה חוזרת צמוד להעלאה מצמצמת את החלון שבו מכשיר אחר כתב בינתיים.
   const latest=await findDriveBackup();
   if(latest?.id!==file?.id || latest?.modifiedTime!==file?.modifiedTime) throw new Error('הגיבוי בענן השתנה בינתיים ממקום אחר, ולא נדרס. נסה שוב.');
-  if(!file) file=await createDriveBackupFile();
   // נרשם לפני ההעלאה: אם התשובה לא תגיע, הגיבוי הבא יזהה שהקובץ בענן הוא שלנו
   try{ saveDriveBackupMeta({...known,lastUploadExportedAt:payload.exportedAt}); }catch(_){}
-  const uploaded=await uploadDriveBackup(file.id,payload);
+  const text=JSON.stringify(payload);
+  const uploaded=await createDriveBackup(payload,text,incomplete);
+  await verifyDriveBackup(uploaded,text);
   const nowIso=new Date().toISOString();
   const wasReset=getDriveBackupMeta().lastUploadExportedAt===''; // הנתונים במכשיר נמחקו או הוחלפו בזמן ההעלאה
   saveDriveBackupMeta({
@@ -10151,6 +10231,7 @@ async function runDriveBackup(silent){
     paused:null,
     ...(wasReset?{}:{lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso})
   });
+  await afterDriveBackupSaved(uploaded).catch(e=>console.error('Drive backup cleanup failed',e));
   renderCloudBackupStatus('הגיבוי הושלם');
   return uploaded;
 }
