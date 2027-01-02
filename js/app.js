@@ -7492,10 +7492,11 @@ function renderDdPreview(){
   const tables=ddPreviewTables();
   const opts={tablesOverride:tables,sourceLabel:ddPreviewSource};
   const line=$('ddPreviewLine')?.value||defaultLineKey(tables), day=Number($('ddPreviewDay')?.value||0), number=$('ddPreviewSelect')?.value||'', date=ddPreviewPseudoDate(day);
-  if(!number){box.innerHTML='<div class="note">ביום הזה אין טבלת DD קבועה. שישי ושבת נשארים להזנה ידנית.</div>';return;}
+  const ddvEmpty=msg=>`<div class="ddv-empty-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><p>${msg}</p></div>`;
+  if(!number){box.innerHTML=ddvEmpty('ביום הזה אין טבלת DD קבועה. שישי ושבת נשארים להזנה ידנית.');return;}
   const tpl=resolveDdTemplate(date,'DD',number,line,opts);
   const duty=resolveDdSchedule(date,'DD',number,line,opts);
-  if(!tpl){box.innerHTML='<div class="note">ה־DD לא נמצא.</div>';return;}
+  if(!tpl){box.innerHTML=ddvEmpty('ה־DD לא נמצא.');return;}
   const periodInfo=ddItemPeriod(tpl,duty,tables,line);
   const start=operationalToClock(tpl.start), end=operationalToClock(tpl.end);
   const duration=operationalDurationMinutes(tpl.start,tpl.end);
@@ -7521,47 +7522,81 @@ function renderDdPreview(){
   const splitBreakText=sum.splitBreak?cleanHm(sum.splitBreak):'';
   const statsCls=splitBreakText?'dd-preview-stats dd-preview-stats-4':'dd-preview-stats dd-preview-stats-3';
 
-  const tripCardsHtml=ddActivitiesAccordionHtml(acts);
+  const actItemsHtml=acts.map(a=>{
+    const aStart=operationalToClock(a.start), aEnd=operationalToClock(a.end);
+    const aDur=Math.max(0,operationalDurationMinutes(a.start,a.end));
+    const isComm=a.type==='נסיעה מסחרית';
+    const isEmpty=a.type==='נסיעה ריקה';
+    if(!isComm && !isEmpty){
+      return `<div class="ddv-act-pill">
+        <span class="ddv-act-pill-lbl">${escapeHtml(a.type||'פעילות')}</span>
+        <span class="ddv-act-time" dir="ltr">${escapeHtml(aStart||'—')}–${escapeHtml(aEnd||'—')}</span>
+      </div>`;
+    }
+    const routeTxt=[a.from,a.to].filter(Boolean).map(escapeHtml).join(' ← ');
+    return `<div class="ddv-act-card ${isComm?'is-comm':'is-empty'}">
+      <div class="ddv-act-top">
+        <div class="ddv-act-badges">
+          <span class="ddv-act-type">${escapeHtml(a.type||'נסיעה')}</span>
+          ${a.rb?`<span class="ddv-act-rb" dir="ltr">${escapeHtml(a.rb)}</span>`:''}
+        </div>
+        <span class="ddv-act-time" dir="ltr">${escapeHtml(aStart||'—')}–${escapeHtml(aEnd||'—')}</span>
+      </div>
+      ${(routeTxt||aDur>0)?`<div class="ddv-act-bot">
+        <span class="ddv-act-route">${routeTxt||'—'}</span>
+        ${aDur>0?`<span class="ddv-act-dur" dir="ltr">${fmtMin(aDur)}</span>`:''}
+      </div>`:''}
+    </div>`;
+  }).join('');
 
   box.innerHTML=`
     <div class="dd-preview-hero dd-preview-hero-v2">
       <div class="dd-preview-hero-top">
-        <strong>DD${escapeHtml(number)}</strong>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span class="shift-hero-line-badge">קו ${escapeHtml(lineLabel(line))}</span>
-          ${periodInfo?`<span class="dd-preview-period-pill">תוקף ${escapeHtml(periodInfo.label)}</span>`:''}
+        <strong dir="ltr">DD${escapeHtml(number)}</strong>
+        <div class="ddv-hero-pills">
+          <span class="shift-hero-line-badge ddv-line-${escapeHtml(line)}"><i class="ddv-line-dot" aria-hidden="true"></i>קו ${escapeHtml(lineLabel(line))}</span>
+          ${periodInfo?`<span class="dd-preview-period-pill">תוקף <span dir="ltr">${escapeHtml(periodInfo.label)}</span></span>`:''}
         </div>
       </div>
       <div class="shift-schedule-box dd-preview-schedule">
-        <div class="shift-schedule-row">
-          <div class="shift-leg-place">
-            <span class="shift-leg-label">מתחיל</span>
-            ${first?.from?`<strong class="shift-leg-loc">${escapeHtml(first.from)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+        <div class="ddv-sched-rail" aria-hidden="true"><span class="ddv-dot-start"></span><span class="ddv-dot-line"></span><span class="ddv-dot-end"></span></div>
+        <div class="ddv-sched-rows">
+          <div class="shift-schedule-row">
+            <div class="shift-leg-place">
+              <span class="shift-leg-label">מתחיל</span>
+              ${first?.from?`<strong class="shift-leg-loc">${escapeHtml(first.from)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+            </div>
+            <div class="shift-leg-time">
+              <span class="shift-leg-at">בשעה</span>
+              <strong class="shift-time-big ddv-time-start" dir="ltr">${escapeHtml(start||'—')}</strong>
+            </div>
           </div>
-          <div class="shift-leg-time">
-            <span class="shift-leg-at">בשעה</span>
-            <strong class="shift-time-big">${escapeHtml(start||'—')}</strong>
-          </div>
-        </div>
-        <div class="shift-schedule-row">
-          <div class="shift-leg-place">
-            <span class="shift-leg-label">מסיים</span>
-            ${last?.to?`<strong class="shift-leg-loc">${escapeHtml(last.to)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
-          </div>
-          <div class="shift-leg-time">
-            <span class="shift-leg-at">בשעה</span>
-            <strong class="shift-time-big">${escapeHtml(end||'—')}</strong>
+          <div class="shift-schedule-row">
+            <div class="shift-leg-place">
+              <span class="shift-leg-label">מסיים</span>
+              ${last?.to?`<strong class="shift-leg-loc">${escapeHtml(last.to)}</strong>`:'<strong class="shift-leg-loc">—</strong>'}
+            </div>
+            <div class="shift-leg-time">
+              <span class="shift-leg-at">בשעה</span>
+              <strong class="shift-time-big" dir="ltr">${escapeHtml(end||'—')}</strong>
+            </div>
           </div>
         </div>
       </div>
     </div>
     <div class="${statsCls}">
-      <div class="dd-preview-stat"><span>שעות עבודה</span><b>${escapeHtml(workText)}</b></div>
-      <div class="dd-preview-stat"><span>נהיגה מתוכננת</span><b>${escapeHtml(drivingText)}</b></div>
-      <div class="dd-preview-stat"><span>זמן הפסקות</span><b>${escapeHtml(breakText)}</b></div>
-      ${splitBreakText?`<div class="dd-preview-stat"><span>הפסקת פיצול</span><b>${escapeHtml(splitBreakText)}</b></div>`:''}
+      <div class="dd-preview-stat"><span class="ddv-stat-ic ddv-ic-pri" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b dir="ltr">${escapeHtml(workText)}</b><span>שעות עבודה</span></div>
+      <div class="dd-preview-stat"><span class="ddv-stat-ic ddv-ic-sec" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3"/></svg></span><b dir="ltr">${escapeHtml(drivingText)}</b><span>זמן נהיגה</span></div>
+      <div class="dd-preview-stat"><span class="ddv-stat-ic ddv-ic-suc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg></span><b dir="ltr">${escapeHtml(breakText)}</b><span>הפסקה / רענון</span></div>
+      ${splitBreakText?`<div class="dd-preview-stat ddv-stat-split"><span class="ddv-stat-ic ddv-ic-warn" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg></span><b dir="ltr">${escapeHtml(splitBreakText)}</b><span>הפסקת פיצול</span></div>`:''}
     </div>
-    ${duty?`<div class="dd-preview-list">${tripCardsHtml}</div>`:`<div class="note" style="margin-top:12px">ליום זה נשמרות כרגע שעות ה־DD בלבד, ללא סיבובים.</div>`}`;
+    ${duty && acts.length?`<details class="ddv-acts-accordion" open>
+      <summary>
+        <span>סיבובים ופעילויות במשמרת · ${acts.length} פריטים</span>
+        <svg class="ddv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="dd-preview-list ddv-acts-body">${actItemsHtml}</div>
+    </details>`:ddvEmpty('ליום זה נשמרות כרגע שעות ה־DD בלבד, ללא סיבובים.')}`;
 }
 
 
