@@ -7378,7 +7378,7 @@ html[data-theme="dark"] #driveCompareModal{
 }
 #driveVersionsModal{z-index:1500 !important}
 #driveCompareModal{z-index:1510 !important}
-body:has(#driveVersionsModal:not(.hidden), #driveCompareModal:not(.hidden)) #liveQuickFabWrap{display:none !important}
+#liveQuickFabWrap.live-fab-suppressed{display:none !important}
 
 :is(#driveVersionsModal,#driveCompareModal) svg{
   fill:none;

@@ -281,15 +281,14 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('כפתור הברק הצף מוסתר מעל חלונות גרסאות קודמות והשוואה לפני שחזור', async ({ boot }) => {
-    const { page } = await start(boot, [cloud(days('2026-10-01', 2))], { shifts: here() });
-    await openDriveSettings(page);
-    // מדמים כפתור ברק צף פעיל (כמו בזמן משמרת חיה)
-    await page.evaluate(() => {
-      document.getElementById('liveQuickFabWrap')?.classList.remove('hidden');
-    });
+  test('כפתור הברק הצף מוסתר בהגדרות ומעל חלונות גרסאות קודמות והשוואה לפני שחזור', async ({ boot }) => {
+    const liveShift = shift({ id: 'live_dv', date: '2026-12-16', start: '08:00', end: '16:00' });
+    const { page } = await start(boot, [cloud(days('2026-10-01', 2))], { shifts: [liveShift] });
     const fab = page.locator('#liveQuickFabWrap');
     await expect(fab).toBeVisible();
+
+    await openDriveSettings(page);
+    await expect(fab).toBeHidden();
 
     await page.click('#cloudVersionsBtn');
     await expect(page.locator('#driveVersionsModal')).not.toHaveClass(/hidden/);
@@ -302,6 +301,9 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
     await page.click('#driveCompareFooter button[data-dv-action="back-to-list"]');
     await expect(fab).toBeHidden();
     await page.click('#closeDriveVersionsBtn');
+    await expect(fab).toBeHidden();
+
+    await page.evaluate(() => { if (typeof showAppTab === 'function') showAppTab('mainDashboard'); });
     await expect(fab).toBeVisible();
     expect(page.errors).toEqual([]);
   });
