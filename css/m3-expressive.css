@@ -8809,6 +8809,279 @@ html[data-theme="dark"] #dispatcherSenderFilterInput{
   width:100% !important;
 }
 
+/* ---- Group 4: System, Privacy & Backup ---- */
+/* 13. Biometric App Lock & 14. Notifications */
+#settings .security-status,
+html[data-theme="dark"] #settings .security-status{
+  margin-top:10px !important;
+  padding:10px 12px !important;
+  border-radius:16px !important;
+  border:0 !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  font-size:13px !important;
+  font-weight:600 !important;
+  line-height:19px !important;
+}
+#settings .settings-accordion-body .detail-row,
+html[data-theme="dark"] #settings .settings-accordion-body .detail-row{
+  background:var(--st-low) !important;
+  border:0 !important;
+  border-radius:16px !important;
+  padding:12px !important;
+}
+#settings .settings-accordion-body .detail-row input[type="text"],
+#settings .settings-accordion-body .detail-row input[type="number"],
+#settings .settings-accordion-body .detail-row input[type="time"],
+#settings .settings-accordion-body .detail-row select,
+html[data-theme="dark"] #settings .settings-accordion-body .detail-row input[type="text"],
+html[data-theme="dark"] #settings .settings-accordion-body .detail-row input[type="number"],
+html[data-theme="dark"] #settings .settings-accordion-body .detail-row input[type="time"],
+html[data-theme="dark"] #settings .settings-accordion-body .detail-row select{
+  background:var(--st-input-inner) !important;
+}
+#settings .settings-accordion-body .detail-row input:disabled,
+html[data-theme="dark"] #settings .settings-accordion-body .detail-row input:disabled{
+  background:var(--st-cont) !important;
+}
+#saveNotificationPreferences,
+html[data-theme="dark"] #saveNotificationPreferences{
+  width:100% !important;
+  background:var(--st-sec-c) !important;
+  color:var(--st-on-sec-c) !important;
+}
+
+/* 15. Driver Report Types */
+#reportTypesList{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:6px !important;
+  margin-top:12px !important;
+}
+#reportTypesList .report-type-chip,
+html[data-theme="dark"] #reportTypesList .report-type-chip{
+  width:100% !important;
+  min-height:48px !important;
+  border-radius:16px !important;
+  border:0 !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  padding:4px 14px 4px 4px !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  font-size:14px !important;
+  font-weight:500 !important;
+}
+#reportTypesList .report-type-chip button,
+html[data-theme="dark"] #reportTypesList .report-type-chip button{
+  width:42px !important;
+  height:42px !important;
+  min-height:42px !important;
+  border-radius:9999px !important;
+  background:transparent !important;
+  color:var(--st-muted) !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  font-size:20px !important;
+  padding:0 !important;
+}
+#resetReportTypesBtn{width:100% !important}
+
+/* 16. Google Drive Backup (#googleDriveSettingsCard — preserves #cloudVersionsBtn from PR #46/#47) */
+#googleDriveSettingsCard #cloudVersionsBtn{
+  background:#DBE1FF !important;
+  color:#00174B !important;
+  border:0 !important;
+}
+html[data-theme="dark"] #googleDriveSettingsCard #cloudVersionsBtn{
+  background:#2563EB !important;
+  color:#EEEFFF !important;
+  border:0 !important;
+}
+#googleDriveSettingsCard #disconnectDriveBtn,
+html[data-theme="dark"] #googleDriveSettingsCard #disconnectDriveBtn{
+  grid-column:1 / -1 !important;
+  background:var(--st-err-c) !important;
+  color:var(--st-on-err-c) !important;
+}
+#googleDriveSettingsCard #driveAutoBackupWrap,
+html[data-theme="dark"] #googleDriveSettingsCard #driveAutoBackupWrap{
+  min-height:48px !important;
+  margin-top:12px !important;
+  padding:12px !important;
+  border-radius:16px !important;
+  border:0 !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  flex-direction:row-reverse !important;
+  gap:10px !important;
+  font-size:13.5px !important;
+  font-weight:600 !important;
+}
+#googleDriveSettingsCard #cloudBackupStatus,
+html[data-theme="dark"] #googleDriveSettingsCard #cloudBackupStatus{
+  margin-top:10px !important;
+  padding:10px 12px !important;
+  border-radius:16px !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  font-weight:600 !important;
+  font-variant-numeric:tabular-nums !important;
+}
+#googleDriveSettingsCard a[href="privacy.html"]{
+  color:var(--st-pri-text) !important;
+  font-weight:700 !important;
+  text-decoration:none !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  min-height:40px !important;
+}
+
+/* 17. Native Android App OTA/APK Update (#nativeAppUpdateCard) */
+#nativeAppVersionText,
+html[data-theme="dark"] #nativeAppVersionText{
+  padding:10px 12px !important;
+  border-radius:16px !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  font-weight:700 !important;
+  font-variant-numeric:tabular-nums !important;
+}
+
+/* 18. Local JSON Backup */
+#backupBtn,
+html[data-theme="dark"] #backupBtn{
+  background:var(--st-pri-c) !important;
+  color:var(--st-on-pri-c) !important;
+}
+
+/* 19. Android APK Download (#androidAppDownloadSettingsCard) */
+#androidAppDownloadSettingsCard .android-download-actions{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
+}
+#androidAppDownloadSettingsCard .android-download-actions > a{
+  width:100% !important;
+}
+
+/* 20. Share App (#shareAppSettingsCard) */
+#shareAppSettingsCard .share-app-actions{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:8px !important;
+}
+#shareAppWhatsappBtn,
+html[data-theme="dark"] #shareAppWhatsappBtn{
+  grid-column:1 / -1 !important;
+  width:100% !important;
+  background:var(--st-suc) !important;
+  color:var(--st-on-suc) !important;
+}
+#shareAppSettingsCard a[href="./install.html"]{
+  color:var(--st-pri-text) !important;
+  min-height:44px !important;
+  align-items:center !important;
+}
+
+/* 21. Reset Settings & Data (#resetSettingsCard — 4 risk tiers) */
+#resetSettingsCard .settings-summary-icon,
+html[data-theme="dark"] #resetSettingsCard .settings-summary-icon{
+  background:var(--st-err-c) !important;
+  color:var(--st-on-err-c) !important;
+}
+#resetSettingsCard .settings-accordion-body > .note:first-child,
+html[data-theme="dark"] #resetSettingsCard .settings-accordion-body > .note:first-child{
+  background:var(--st-warn-c) !important;
+  color:var(--st-on-warn-c) !important;
+  border-radius:16px !important;
+  padding:12px !important;
+  margin:0 0 10px !important;
+  font-weight:500 !important;
+}
+#resetSettingsCard .reset-options-list{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
+}
+#resetSettingsCard .reset-option-row,
+html[data-theme="dark"] #resetSettingsCard .reset-option-row{
+  border-radius:16px !important;
+  border:0 !important;
+  padding:12px !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+}
+#resetSettingsCard .reset-option-copy{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:3px !important;
+  min-width:0 !important;
+  flex:1 1 auto !important;
+}
+#resetSettingsCard .reset-option-copy strong{
+  font-family:var(--m3-font-display) !important;
+  font-size:14.5px !important;
+  font-weight:700 !important;
+  color:inherit !important;
+  justify-content:flex-start !important;
+}
+#resetSettingsCard .reset-option-copy small{
+  font-size:12px !important;
+  line-height:16px !important;
+  color:var(--st-muted) !important;
+}
+#resetSettingsCard .reset-option-btn{
+  flex:0 0 auto !important;
+  min-width:96px !important;
+  padding:8px 14px !important;
+  font-size:12.5px !important;
+  white-space:nowrap !important;
+}
+#resetSettingsCard .reset-option-row:not(.reset-option-warn):not(.reset-option-danger) .reset-option-btn,
+html[data-theme="dark"] #resetSettingsCard .reset-option-row:not(.reset-option-warn):not(.reset-option-danger) .reset-option-btn{
+  background:var(--st-cont) !important;
+  color:var(--st-text) !important;
+}
+#resetSettingsCard .reset-option-warn,
+html[data-theme="dark"] #resetSettingsCard .reset-option-warn{
+  background:var(--st-warn-c) !important;
+  color:var(--st-on-warn-c) !important;
+}
+#resetSettingsCard .reset-option-warn small,
+html[data-theme="dark"] #resetSettingsCard .reset-option-warn small{
+  color:var(--st-on-warn-c) !important;
+  opacity:0.9;
+}
+#resetSettingsCard .reset-option-danger,
+html[data-theme="dark"] #resetSettingsCard .reset-option-danger{
+  background:var(--st-err-c) !important;
+  color:var(--st-on-err-c) !important;
+}
+#resetSettingsCard .reset-option-danger small,
+html[data-theme="dark"] #resetSettingsCard .reset-option-danger small{
+  color:var(--st-on-err-c) !important;
+  opacity:0.92;
+}
+@media (max-width:360px){
+  #resetSettingsCard .reset-option-row{
+    flex-direction:column !important;
+    align-items:stretch !important;
+  }
+  #resetSettingsCard .reset-option-btn{
+    width:100% !important;
+  }
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;
