@@ -83,7 +83,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: app/tests
         env:
-          MIN_TESTS: '547'
+          MIN_TESTS: '549'
         run: |
           node <<'EOF'
           const fs = require('fs');

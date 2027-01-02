@@ -13521,7 +13521,8 @@ function isRunningNativeApp(){
     comparison:null,
     compareBanner:null,   // {tone, code, message, retryKind}
     showAllOnlyHere:false,
-    restoring:false
+    restoring:false,
+    reqSeq:0
   };
 
   function pad2(n){ return String(n).padStart(2,'0'); }
@@ -13591,6 +13592,8 @@ function isRunningNativeApp(){
 
   function closeVersionsModal(){
     if(state.restoring) return;
+    state.reqSeq++;
+    state.listLoading=false;
     state.verifyingId='';
     setModalVisible('driveVersionsModal', false);
   }
@@ -13899,6 +13902,7 @@ function isRunningNativeApp(){
   // Must be called directly from click handler with NO await before window.driveVersions.list()
   function runList(){
     if(!window.driveVersions) return;
+    const seq=++state.reqSeq;
     state.listLoading=true;
     state.listError=null;
     state.partialError='';
@@ -13907,6 +13911,7 @@ function isRunningNativeApp(){
     renderVersionsList();
     const p=window.driveVersions.list();
     Promise.resolve(p).then(res=>{
+      if(seq!==state.reqSeq) return;
       state.listLoading=false;
       if(!res || !res.ok){
         const code=res?.code||'failed';
@@ -13931,11 +13936,13 @@ function isRunningNativeApp(){
   // Must be called directly from click handler with NO await before window.driveVersions.compare(id)
   function runCompare(id){
     if(!window.driveVersions || !id || state.verifyingId || state.restoring) return;
+    const seq=++state.reqSeq;
     state.verifyingId=id;
     state.listError=null;
     renderVersionsList();
     const p=window.driveVersions.compare(id);
     Promise.resolve(p).then(res=>{
+      if(seq!==state.reqSeq) return;
       state.verifyingId='';
       if(!res || !res.ok){
         const code=res?.code||'failed';
