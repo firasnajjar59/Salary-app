@@ -121,17 +121,17 @@
       </div>
       <div class="forecast-grid">
         <div class="forecast-box">
-          <span>נצבר עד היום</span>
+          <span>נצבר עד היום <span class="pill pill-warning pay-check hidden" data-pay-check="accrued">⚠ לבדיקה</span></span>
           <strong id="dashboardAccruedGross">₪0</strong>
           <small id="dashboardAccruedMeta"></small>
         </div>
         <div class="forecast-box">
-          <span>צפי לפי משמרות שהוזנו</span>
+          <span>צפי לפי משמרות שהוזנו <span class="pill pill-warning pay-check hidden" data-pay-check="forecast">⚠ לבדיקה</span></span>
           <strong id="dashboardForecastGross">₪0</strong>
           <small id="dashboardForecastMeta"></small>
         </div>
         <div class="forecast-box">
-          <span>נטו משוער לחודש</span>
+          <span>נטו משוער לחודש <span class="pill pill-warning pay-check hidden" data-pay-check="forecast">⚠ לבדיקה</span></span>
           <strong id="dashboardForecastNet">₪0</strong>
           <small>לפי הגדרות המס והניכויים הנוכחיות</small>
         </div>
@@ -162,7 +162,7 @@
       </div>
       <div class="comparison-grid">
         <div class="comparison-box">
-          <span>ברוטו מול חודש קודם</span>
+          <span>ברוטו מול חודש קודם <span class="pill pill-warning pay-check hidden" data-pay-check="compare">⚠ לבדיקה</span></span>
           <strong id="compareGross">₪0</strong>
           <div class="comparison-delta-wrap"><div id="compareGrossDelta" class="comparison-delta same">—</div></div>
         </div>
@@ -177,7 +177,7 @@
           <div class="comparison-delta-wrap"><div id="compareShiftsDelta" class="comparison-delta same">—</div></div>
         </div>
         <div class="comparison-box">
-          <span>נטו משוער מול חודש קודם</span>
+          <span>נטו משוער מול חודש קודם <span class="pill pill-warning pay-check hidden" data-pay-check="compare">⚠ לבדיקה</span></span>
           <strong id="compareNet">₪0</strong>
           <div class="comparison-delta-wrap"><div id="compareNetDelta" class="comparison-delta same">—</div></div>
         </div>
@@ -191,7 +191,7 @@
           <div class="chart-card-head">
             <div class="chart-card-title-wrap">
               <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V14M10 20V8M16 20V12M22 20H2"/></svg>
-              <div class="chart-title">ברוטו — 6 חודשים אחרונים</div>
+              <div class="chart-title">ברוטו — 6 חודשים אחרונים <span class="pill pill-warning pay-check hidden" data-pay-check="history">⚠ לבדיקה</span></div>
             </div>
             <span class="chart-current-val" data-chart-current></span>
           </div>
@@ -201,7 +201,7 @@
           <div class="chart-card-head">
             <div class="chart-card-title-wrap">
               <svg class="chart-card-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
-              <div class="chart-title">נטו משוער — 6 חודשים אחרונים</div>
+              <div class="chart-title">נטו משוער — 6 חודשים אחרונים <span class="pill pill-warning pay-check hidden" data-pay-check="history">⚠ לבדיקה</span></div>
             </div>
             <span class="chart-current-val" data-chart-current></span>
           </div>
@@ -457,6 +457,7 @@
               <option value="hasReport" data-feature="docs">דוח נהג</option>
               <option value="hasApproval" data-feature="docs">אישור / שינוי</option>
               <option value="hasWarning">חריגות זמנים</option>
+              <option value="suspectDup">חשד לכפילות</option>
               <option value="friday">שישי</option>
               <option value="saturday">שבת</option>
               <option value="sick">יום מחלה</option>
@@ -547,9 +548,9 @@
       </div>
       <div class="sum-hero" id="sumHero">
         <div class="sum-hero-main">
-          <span class="sum-hero-label">נטו משוער</span>
+          <span class="sum-hero-label">נטו משוער <span class="pill pill-warning pay-check hidden" data-pay-check="summary">⚠ לבדיקה</span></span>
           <strong class="sum-hero-val money" dir="ltr" data-sum-mirror="net">₪0</strong>
-          <span class="sum-hero-sub">ברוטו מחושב <b dir="ltr" data-sum-mirror="gross">₪0</b></span>
+          <span class="sum-hero-sub">ברוטו מחושב <b dir="ltr" data-sum-mirror="gross">₪0</b> <span class="pill pill-warning pay-check hidden" data-pay-check="summary">⚠ לבדיקה</span></span>
         </div>
         <div class="sum-ring" id="sumRing" aria-label="יחס נטו לברוטו">
           <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="sum-ring-bg" cx="32" cy="32" r="26"/><circle class="sum-ring-fg" id="sumRingFg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
@@ -562,9 +563,10 @@
         <div class="sum-tile"><span class="sum-ic sum-ic-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/></svg></span><strong id="sumNight" dir="ltr">0:00</strong><span class="sum-lbl">שעות לילה</span></div>
         <div class="sum-tile"><span class="sum-ic sum-ic-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span><strong id="sumWeekend" dir="ltr">0:00</strong><span class="sum-lbl">שישי/שבת/חג</span></div>
       </div>
+      <div id="sumDupBanner" class="shift-validation-banner dup-banner hidden" role="status"></div>
       <div class="sum-money-row">
-        <div class="sum-money sum-money-gross"><span>ברוטו מחושב</span><strong id="gross" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarGross" style="width:0"></b></i></div>
-        <div class="sum-money sum-money-net"><span>נטו משוער</span><strong id="net" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarNet" style="width:0"></b></i></div>
+        <div class="sum-money sum-money-gross"><span>ברוטו מחושב <span class="pill pill-warning pay-check hidden" data-pay-check="summary">⚠ לבדיקה</span></span><strong id="gross" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarGross" style="width:0"></b></i></div>
+        <div class="sum-money sum-money-net"><span>נטו משוער <span class="pill pill-warning pay-check hidden" data-pay-check="summary">⚠ לבדיקה</span></span><strong id="net" class="money" dir="ltr">₪0</strong><i class="sum-bar"><b id="sumBarNet" style="width:0"></b></i></div>
       </div>
       <details class="summary-rich-accordion" id="monthlyRichSummaryCard">
         <summary>
@@ -727,10 +729,11 @@
     </div>
 
     <div class="card">
+      <div id="payslipDupBanner" class="shift-validation-banner dup-banner hidden" role="status"></div>
       <div class="compare-table-wrap">
         <table class="compare-table">
           <thead>
-            <tr><th>רכיב</th><th>לפי האפליקציה</th><th>לפי התלוש</th><th>הפרש</th></tr>
+            <tr><th>רכיב</th><th>לפי האפליקציה <span class="pill pill-warning pay-check hidden" data-pay-check="payslip">⚠ לבדיקה</span></th><th>לפי התלוש</th><th>הפרש</th></tr>
           </thead>
           <tbody id="payslipCompareBody"></tbody>
         </table>
