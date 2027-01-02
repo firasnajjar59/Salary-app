@@ -988,7 +988,7 @@ function renderLeaveBalanceUi(){
   refreshDateInputDisplays();
 }
 
-function renderNetGoalWidget(accruedGross, forecastGross){
+function renderNetGoalWidget(accruedGross, forecastGross, payCheck=''){
   const body=$('netGoalBody');
   const toggleBtn=$('toggleNetGoalEditBtn');
   if(!body) return;
@@ -1027,7 +1027,7 @@ function renderNetGoalWidget(accruedGross, forecastGross){
     <div class="goal-progress-wrap">
       <div class="goal-numbers-row">
         <strong class="goal-big-val">${currency(fcNet)}</strong>
-        <span class="goal-target-meta">יעד: ${currency(goal)} (${fcPct}%)</span>
+        ${payCheck}<span class="goal-target-meta">יעד: ${currency(goal)} (${fcPct}%)</span>
       </div>
       <div class="goal-bar-track" role="progressbar" aria-valuenow="${fcPct}" aria-valuemin="0" aria-valuemax="100">
         <div class="goal-bar-forecast" style="width:${fcPct}%"></div>
@@ -1137,7 +1137,7 @@ function renderDdProfitabilityStats(){
 
   const hourlyHtml=`<div class="dd-stats-hourly-bar">
     <div class="dd-stats-hourly-box">
-      <span>שכר אפקטיבי (ברוטו לשעה)</span>
+      <span>שכר אפקטיבי (ברוטו לשעה) ${payCheckHtml(source)}</span>
       <strong>${currency(effGrossHour)} / ש׳</strong>
     </div>
     <div class="dd-stats-hourly-box">
@@ -1479,23 +1479,87 @@ function saveHomeLayout(){
   applyHomeLayout(homeLayoutDraft);
 }
 
+// אותו תאריך, שעות, הערות ותוספות. אינו מעיד שהסיבובים, הדיווחים או שאר השדות זהים (ראו dedupeShifts).
 function shiftSignature(sh){
-  return [
+  return JSON.stringify([
     sh.date||'', sh.start||'', sh.end||'', String(sh.breakMin||0), String(sh.notes||''),
-    sh.dayType||'auto', String(sh.leavePayPct??''), sh.splitEnd1||'', sh.splitStart2||'', sh.splitEnd2||'', String(!!sh.splitDidNotReturn), String(sh.bonus||0),
+    sh.dayType||'auto', String(sh.leavePayPct??''), sh.splitEnd1||'', sh.splitStart2||'', sh.splitEnd2||'', !!sh.splitDidNotReturn, String(sh.bonus||0),
     sh.extraLoopType||'none', sh.nightLineType||'none',
     shiftLine(sh), sh.ddType||'', String(sh.ddNumber||'')
-  ].join('|');
+  ]);
+}
+const SHIFT_SIGNATURE_FIELDS=['date','start','end','breakMin','notes','dayType','leavePayPct','splitEnd1','splitStart2','splitEnd2','splitDidNotReturn','bonus','extraLoopType','nightLineType','line','ddType','ddNumber'];
+// מזהים, מונים וזמני יצירה שהאפליקציה מייצרת לבד ואינם מידע של המשתמש. בדיווחים ובאישורים הכול נחשב מידע.
+const TECHNICAL_FIELDS={shift:['id','icsSeq','icsExportedSeq'],trips:['id','createdAt'],plannedEvents:['id'],ddPlanSnapshot:['copiedAt']};
+const DEDUPE_IGNORED=[...TECHNICAL_FIELDS.shift,...SHIFT_SIGNATURE_FIELDS];
+
+function isBlankValue(v,key){
+  if(v===undefined || v===null || v==='' || v===false || v===0 || v==='0') return true;
+  if(key==='timingStatus') return v==='planned';
+  return typeof v==='object' && Object.values(v).every(x=>isBlankValue(x));
 }
 
-function dedupeShifts(list){
-  const seen=new Set();
-  return (Array.isArray(list)?list:[]).filter(sh=>{
-    const sig=shiftSignature(sh);
-    if(seen.has(sig)) return false;
-    seen.add(sig);
-    return true;
+// האם כל המידע שב-other כבר נמצא ב-kept. שדה לא מוכר נחשב מידע.
+function hasAllInfoOf(kept,other,ignored=[]){
+  return Object.keys(other).every(key=>{
+    const a=kept?.[key], b=other[key];
+    if(ignored.includes(key) || a===b || isBlankValue(b,key)) return true;
+    if(!a || typeof a!=='object' || typeof b!=='object' || Array.isArray(a)!==Array.isArray(b)) return false;
+    const technical=TECHNICAL_FIELDS[key]||[];
+    return Array.isArray(b) && technical.length
+      ? b.every((x,i)=>!!x && typeof x==='object' ? hasAllInfoOf(a[i],x,technical) : a[i]===x)
+      : hasAllInfoOf(a,b,technical);
   });
+}
+
+// מזהה של משמרת או סיבוב שנמחקו ככפילות -> המזהה שנשאר. הווידג'ט, התזכורות וההתראות עוד מחזיקים את הישן.
+const mergedIds=new Map();
+function currentId(id,exists){
+  for(let i=0;i<20 && !exists(id) && mergedIds.has(id);i++) id=mergedIds.get(id);
+  return id;
+}
+const currentShiftId=id=>currentId(id,x=>shifts.some(sh=>sh?.id===x));
+const currentTripId=(sh,id)=>currentId(id,x=>!!tripById(sh,x));
+window.currentShiftRef=(shiftId,tripId='')=>{
+  const id=currentShiftId(shiftId), sh=shifts.find(x=>x?.id===id);
+  return {shiftId:id,tripId:sh && tripId ? currentTripId(sh,tripId) : tripId};
+};
+// משמרות שנמחקו ככפילות ושהתזכורת שלהן בשרת עוד לא בוטלה (push.js)
+window.mergedShiftIds=()=>[...mergedIds.keys()].filter(id=>!shifts.some(sh=>sh?.id===id));
+
+// full מכילה את כל המידע של poor. הזהות היא של הראשונה, אלא אם רק השנייה כבר יוצאה ליומן.
+function mergeDuplicate(first,second,full){
+  const poor=full===first?second:first;
+  const exported=sh=>sh.icsExportedSeq!==undefined && sh.icsExportedSeq!==null;
+  const keep=!first.id || (second.id && exported(second) && !exported(first)) ? second : first;
+  const drop=keep===first?second:first;
+  const link=(from,to)=>{ if(from && to && from!==to) mergedIds.set(from,to); };
+  link(drop.id,keep.id);
+  if(Array.isArray(poor.trips) && Array.isArray(full.trips)) poor.trips.forEach((t,i)=>link(t?.id,full.trips[i]?.id));
+  if(keep===full) return full;
+  const out={...full};
+  ['id','icsSeq','icsExportedSeq'].forEach(k=>{ if(keep[k]===undefined) delete out[k]; else out[k]=keep[k]; });
+  // האירוע שביומן מסומן לעדכון רק אם נוסף לו מידע
+  if(exported(keep) && !hasAllInfoOf(keep,full,DEDUPE_IGNORED)) out.icsSeq=Number(keep.icsSeq||0)+1;
+  return out;
+}
+
+// מוחק רק רשומה שכל המידע שלה נמצא ברשומה שנשארת. כששתיהן מכילות מידע שונה, שתיהן נשארות.
+function dedupeShifts(list){
+  const kept=[], bySignature=new Map();
+  (Array.isArray(list)?list:[]).forEach(sh=>{
+    const sig=shiftSignature(sh);
+    const same=(bySignature.get(sig)||[]).filter(i=>kept[i]);
+    bySignature.set(sig,same);
+    const fuller=same.find(i=>hasAllInfoOf(kept[i],sh,DEDUPE_IGNORED));
+    if(fuller!==undefined){ kept[fuller]=mergeDuplicate(kept[fuller],sh,kept[fuller]); return; }
+    const poorer=same.filter(i=>hasAllInfoOf(sh,kept[i],DEDUPE_IGNORED));
+    if(!poorer.length){ same.push(kept.push(sh)-1); return; }
+    const merged=poorer.reduceRight((full,i)=>mergeDuplicate(kept[i],full,full),sh);
+    poorer.forEach(i=>{ kept[i]=null; });
+    kept[poorer[0]]=merged;
+  });
+  return kept.filter(Boolean);
 }
 
 // נתוני משמרות שאי אפשר לקרוא אינם "רשימה ריקה": המקור נשאר במקומו, וכל כתיבה
@@ -2293,10 +2357,10 @@ function applyNativeWidgetMutations(mutations){
   for(const mut of mutations){
     if(!mut || typeof mut!=='object') continue;
     const type=String(mut.type||'').trim();
-    const shiftId=String(mut.shiftId||'').trim();
-    const tripId=String(mut.tripId||'').trim();
+    const shiftId=currentShiftId(String(mut.shiftId||'').trim());
     const sh=shifts.find(x=>x && x.id===shiftId);
     if(!sh) continue;
+    const tripId=currentTripId(sh,String(mut.tripId||'').trim());
     if(!Array.isArray(sh.trips)) sh.trips=[];
 
     if(type==='start-trip'){
@@ -2759,7 +2823,7 @@ if('serviceWorker' in navigator){
       return;
     }
     if(msg.type!=='ACTIVE_TRIP_ACTION') return;
-    const {action,shiftId,tripId}=msg;
+    const {action}=msg, {shiftId,tripId}=window.currentShiftRef(msg.shiftId,msg.tripId);
     if(action==='finish-trip' && shiftId && tripId){
       finishActiveTripNow(shiftId,tripId);
     }else if(action==='start-trip' && shiftId && tripId){
@@ -3552,18 +3616,15 @@ function openDeepLinkFromUrl(){
         if(typeof window.openRosterImportModal==='function') window.openRosterImportModal();
       },40);
     }else if(action==='finishTrip'){
-      const sid=u.searchParams.get('shiftId')||'';
-      const tid=u.searchParams.get('tripId')||'';
+      const {shiftId:sid,tripId:tid}=window.currentShiftRef(u.searchParams.get('shiftId')||'',u.searchParams.get('tripId')||'');
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>finishActiveTripNow(sid,tid),40);
     }else if(action==='startTrip'){
-      const sid=u.searchParams.get('shiftId')||'';
-      const tid=u.searchParams.get('tripId')||'';
+      const {shiftId:sid,tripId:tid}=window.currentShiftRef(u.searchParams.get('shiftId')||'',u.searchParams.get('tripId')||'');
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>startPlannedTripNow(sid,tid),40);
     }else if(action==='editTrip'){
-      const sid=u.searchParams.get('shiftId')||'';
-      const tid=u.searchParams.get('tripId')||'';
+      const {shiftId:sid,tripId:tid}=window.currentShiftRef(u.searchParams.get('shiftId')||'',u.searchParams.get('tripId')||'');
       showAppTab('todayDashboard',{historyMode:'replace'});
       if(sid && tid) setTimeout(()=>openTripModal(sid,tid),40);
     }else if(view==='summary'){
@@ -3573,7 +3634,7 @@ function openDeepLinkFromUrl(){
       }
       showAppTab('summary',{historyMode:'replace'});
     }else if(view==='shift'){
-      const id=u.searchParams.get('id');
+      const id=currentShiftId(u.searchParams.get('id'));
       const sh=id ? shifts.find(x=>x.id===id) : null;
       if(sh){
         openShiftDetails(id,{historyMode:'replace'});
@@ -4213,6 +4274,100 @@ function validateShiftCompliance(sh, allList=shifts, {includeNext=false}={}){
   return warnings;
 }
 
+/* ---------------- חשד לכפילות: אזהרה בלבד. לא מוחק, לא מאחד ולא משנה סכומים ---------------- */
+// קטעי העבודה בפועל. במשמרת פיצול ההפסקה בין החלקים אינה חפיפה.
+function shiftWorkParts(sh){
+  const range=shiftAbsoluteRange(sh);
+  if(!range) return [];
+  const {startAbs,endAbs}=range;
+  const e1=hmToMinutes(sh.splitEnd1), s2=hmToMinutes(sh.splitStart2), e2=hmToMinutes(sh.splitEnd2);
+  if(sh.dayType!=='split' || sh.splitDidNotReturn || e1===null || s2===null || e2===null) return [[startAbs,endAbs]];
+  const span=(from,to)=>((to-from+1440)%1440)||1440;
+  return [[startAbs,startAbs+span(hmToMinutes(sh.start),e1)],[endAbs-span(s2,e2),endAbs]];
+}
+// קבוצות של משמרות עבודה ששעותיהן חופפות, או של רישומי מחלה/חופשה באותו תאריך
+function suspectedDuplicateGroups(){
+  const groups=[], leaves=new Map(), parts=[], groupOf=new Map();
+  shifts.forEach(sh=>{
+    if(!sh || !sh.date) return;
+    if(isLeaveShift(sh)) leaves.set(sh.date,[...(leaves.get(sh.date)||[]),sh]);
+    else shiftWorkParts(sh).forEach(([from,to])=>parts.push({sh,from,to}));
+  });
+  parts.sort((a,b)=>a.from-b.from || a.to-b.to);
+  let longest=null; // הקטע שמסתיים הכי מאוחר עד כה: כל מי שמתחיל לפני סופו חופף לו
+  parts.forEach(p=>{
+    if(longest && p.from<longest.to && p.sh!==longest.sh){
+      const a=groupOf.get(longest.sh)||new Set([longest.sh]), b=groupOf.get(p.sh)||new Set([p.sh]);
+      b.forEach(x=>a.add(x));
+      a.forEach(x=>groupOf.set(x,a));
+    }
+    if(!longest || p.to>longest.to) longest=p;
+  });
+  new Set(groupOf.values()).forEach(g=>groups.push([...g]));
+  leaves.forEach(g=>{ if(g.length>1) groups.push(g); });
+  return groups.sort((a,b)=>String(a[0].date).localeCompare(String(b[0].date)));
+}
+const suspectedDuplicates=()=>new Set(suspectedDuplicateGroups().flat());
+
+// כמה ברוטו יירד אם רק אחת מהקבוצה נכונה. null כשהתשובה תלויה באיזו מהן נכונה, או כשחלק מהקבוצה מחוץ לרשימה.
+function duplicateExcess(group,list){
+  const same=sh=>JSON.stringify([sh.date,sh.dayType||'auto',shiftWorkParts(sh),Math.round(calcShift(sh).pay*100)]);
+  if(!group.every(sh=>list.includes(sh) && same(sh)===same(group[0]))) return null;
+  const extra=new Set(group.slice(1));
+  const diff=dashboardTotalsForList(list).gross-dashboardTotalsForList(list.filter(sh=>!extra.has(sh))).gross;
+  return Number.isFinite(diff) && diff>=0.5 ? diff : null;
+}
+// min=2 לרשימה חלקית (בחירה, חיפוש): כשרק אחת מהקבוצה ברשימה, הסכום שלה אינו כפול
+const duplicateGroupsIn=(list,min=1)=>{ const inList=new Set(list); return suspectedDuplicateGroups().filter(g=>g.filter(sh=>inList.has(sh)).length>=min); };
+const hasSuspectedDuplicates=(list,min)=>duplicateGroupsIn(list,min).length>0;
+
+const PAY_CHECK_HTML='<span class="pill pill-warning pay-check">⚠ לבדיקה</span>';
+const payCheckHtml=(list,min)=>hasSuspectedDuplicates(list,min)?PAY_CHECK_HTML:'';
+function setPayCheck(key,list){
+  const on=hasSuspectedDuplicates(list);
+  document.querySelectorAll(`[data-pay-check="${key}"]`).forEach(el=>el.classList.toggle('hidden',!on));
+}
+function duplicateWarningLines(list,min){
+  return duplicateGroupsIn(list,min).map(g=>{
+    const dates=[...new Set(g.map(sh=>sh.date))].sort().map(d=>formatDateHe(d).slice(0,5));
+    const two=g.length===2, leave=isLeaveShift(g[0]), excess=duplicateExcess(g,list);
+    const what=leave ? `${two?'שני':g.length} רישומי מחלה או חופשה` : `${two?'שתי':g.length} משמרות עם שעות חופפות`;
+    const counted=leave ? (two?'ושניהם נספרים':'וכולם נספרים') : (two?'ושתיהן נספרות':'וכולן נספרות');
+    const duplicate=leave ? (two?'אם אחד מהם כפול':'אם רק אחד מהם נכון') : (two?'אם אחת מהן כפולה':'אם רק אחת מהן נכונה');
+    return `ב-${dates.join(' וב-')} יש ${what}, ${counted} בשכר.${excess===null?'':` ${duplicate}, הברוטו גבוה ב-${currency(excess)}.`}`;
+  });
+}
+function renderDuplicateBanner(id,list){
+  const el=$(id);
+  if(!el) return;
+  const lines=duplicateWarningLines(list), shown=lines.slice(0,5);
+  el.classList.toggle('hidden',!lines.length);
+  el.innerHTML=lines.length ? `<strong>⚠ ייתכן שסכום השכר שגוי</strong>${shown.map(x=>`<div class="shift-warning-item">${escapeHtml(x)}</div>`).join('')}${lines.length>shown.length?`<div class="shift-warning-item">ועוד ${lines.length-shown.length} מקרים.</div>`:''}<button type="button" class="secondary" onclick="reviewSuspectedShifts()">בדוק את המשמרות</button>` : '';
+}
+function duplicatePdfNote(list,min){
+  const lines=duplicateWarningLines(list,min);
+  return lines.length ? `<div style="border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:8px;padding:8px;margin-bottom:12px"><b>⚠ ייתכן שסכום השכר שגוי</b>${lines.map(x=>`<div>${escapeHtml(x)}</div>`).join('')}</div>` : '';
+}
+window.reviewSuspectedShifts=()=>{
+  if($('shiftDdSearch')) $('shiftDdSearch').value='';
+  if($('shiftSearchAllMonths')) $('shiftSearchAllMonths').checked=false;
+  $('shiftSpecialFilter').value='suspectDup';
+  showAppTab('shifts');
+  renderShifts();
+};
+// אזהרות לתצוגה. החשד לכפילות מחליף את תג החפיפה, שאומר אותו דבר בלי להזכיר את השכר.
+function shiftDisplayWarnings(sh,suspects=suspectedDuplicates()){
+  const warnings=validateShiftCompliance(sh);
+  if(!suspects.has(sh)) return warnings;
+  const others=suspectedDuplicateGroups().find(g=>g.includes(sh)).filter(x=>x!==sh)
+    .map(x=>`${formatDateHe(x.date)}${isLeaveShift(x)?` · ${leaveTypeLabel(x.dayType)}`:` · ${x.start||''}–${x.end||''}`}`).join(', ');
+  return [{
+    code:'suspect_dup',
+    badge:'⚠ חשד לכפילות · נספרת בשכר',
+    detail:`חשד לכפילות עם ${others}. כל הרישומים נספרים בשכר עד שתמחק או תתקן אחד מהם.`
+  },...warnings.filter(w=>!(w.code==='rest_under_8h' && w.badge.includes('חפיפה')))];
+}
+
 function updateShiftValidationBanner(){
   const banner=$('shiftValidationBanner');
   if(!banner) return;
@@ -4524,6 +4679,7 @@ function shiftMatchesSpecialFilter(sh, filter){
   if(filter==='hasApproval'){
     return normalizedApprovals(sh).length>0;
   }
+  if(filter==='suspectDup') return true; // הרשימה נקבעת פעם אחת ב-getFilteredShifts
   if(filter==='hasWarning'){
     return validateShiftCompliance(sh).length>0;
   }
@@ -4714,8 +4870,14 @@ function getFilteredShifts(){
   const ignoreMonth=!!(searchAllMonths && rawQuery);
   const tokens=rawQuery ? rawQuery.toLowerCase().split(/\s+/).filter(Boolean) : [];
 
+  // כפילות שחוצה חודשים מוצגת במלואה בשני החודשים
+  const suspects=special==='suspectDup'
+    ? new Set(suspectedDuplicateGroups().filter(g=>!month || g.some(sh=>sh.date.startsWith(month))).flat())
+    : null;
+
   return shifts.filter(sh=>{
-    const monthOk=ignoreMonth || !month || sh.date.startsWith(month);
+    if(suspects && !suspects.has(sh)) return false;
+    const monthOk=suspects || ignoreMonth || !month || sh.date.startsWith(month);
     if(!monthOk || !shiftMatchesSpecialFilter(sh,special)) return false;
     if(special==='hasWarning' && selectedViolationFilters.size){
       const codes=shiftViolationCodes(sh);
@@ -4819,7 +4981,7 @@ function exportSelectedShiftsSummary(){
     .slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.start||'').localeCompare(String(b.start||'')));
   if(!list.length){ alert('לא סומנו משמרות.'); return; }
   const t={grossMinutes:0,workedMinutes:0,ot1Min:0,ot2Min:0,nightMin:0,pay:0};
-  const vioCounts={};
+  const vioCounts={}, suspects=suspectedDuplicates();
   let vioShifts=0;
   const rows=list.map(sh=>{
     const c=calcShift(sh);
@@ -4843,7 +5005,7 @@ function exportSelectedShiftsSummary(){
       <td>${fmtMin(c.grossMinutes)}</td>
       <td>${fmtMin(Number(c.ot1Min||0)+Number(c.ot2Min||0))}</td>
       <td>${currency(Number(c.pay||0)-Number(c.travel||0))}</td>
-      <td class="warns">${warns.length?warns.map(w=>`<div>• ${escapeHtml(w.detail)}</div>`).join(''):'—'}</td>
+      <td class="warns">${suspects.has(sh)?'<div>• חשד לכפילות · נספרת בשכר</div>':''}${warns.length?warns.map(w=>`<div>• ${escapeHtml(w.detail)}</div>`).join(''):(suspects.has(sh)?'':'—')}</td>
     </tr>`;
   }).join('');
   const vioSummary=Object.keys(vioCounts).length
@@ -4874,11 +5036,11 @@ function exportSelectedShiftsSummary(){
 </style></head><body>
 <h1>סיכום משמרות נבחרות</h1>
 <div class="sub">${escapeHtml(range)} · ${list.length} משמרות · נוצר ${escapeHtml(formatDateHe(new Date().toISOString().slice(0,10)))}</div>
-<div class="summary">
+${duplicatePdfNote(list,2)}<div class="summary">
   <div class="box">משמרות<b>${list.length}</b></div>
   <div class="box">סה"כ שעות<b>${fmtMin(t.grossMinutes)}</b></div>
   <div class="box">שעות נוספות<b>${fmtMin(t.ot1Min+t.ot2Min)}</b></div>
-  <div class="box">שכר ברוטו (ללא נסיעות)<b>${currency(t.pay)}</b></div>
+  <div class="box">שכר ברוטו (ללא נסיעות)${hasSuspectedDuplicates(list,2)?' · לבדיקה':''}<b>${currency(t.pay)}</b></div>
   <div class="box">משמרות עם חריגה<b>${vioShifts}</b></div>
 </div>
 <table><thead><tr><th>תאריך</th><th>יום</th><th>משמרת</th><th>DD</th><th>שעות</th><th>נוספות</th><th>שכר</th><th>חריגות</th></tr></thead>
@@ -4984,6 +5146,7 @@ function renderShiftsTable(filtered, isSalaryMode){
   const allSelected=filtered.length>0 && filtered.every(sh=>selectedShiftIds.has(sh.id));
   let totalGrossMin=0, totalPay=0;
 
+  const suspects=suspectedDuplicates();
   const rowsHtml=filtered.map(sh=>{
     const c=calcShift(sh);
     totalGrossMin+=Number(c.grossMinutes||0);
@@ -4998,7 +5161,7 @@ function renderShiftsTable(filtered, isSalaryMode){
     const isExpanded=expandedShiftTableRowIds.has(sh.id);
     const reports=normalizedReports(sh);
     const approvals=normalizedApprovals(sh);
-    const complianceWarnings=validateShiftCompliance(sh);
+    const complianceWarnings=shiftDisplayWarnings(sh,suspects);
     const hasDd=!isLeave && (sh.ddType && sh.ddNumber!=='');
     const ddCode=hasDd?displayDdNumber(sh.ddType,sh.ddNumber):'';
     const lineKey=shiftLine(sh);
@@ -5071,6 +5234,7 @@ function renderShiftsTable(filtered, isSalaryMode){
         <div class="st-col-time">${timeHtml}</div>
         <div class="st-col-pay">
           <strong>${currency(c.pay)}</strong>
+          ${suspects.has(sh)?PAY_CHECK_HTML:''}
           ${dots.length?`<div class="st-dots" aria-hidden="true">${dots.join('')}</div>`:''}
         </div>
       </div>
@@ -5106,7 +5270,7 @@ function renderShiftsTable(filtered, isSalaryMode){
     <div class="shift-table-body">${rowsHtml}</div>
     <footer class="shift-table-footer">
       <span>סה״כ מוצגות: ${filtered.length} ${filtered.length===1?'משמרת':'משמרות'} · ${fmtMin(totalGrossMin)} שע׳</span>
-      <strong>${currency(totalPay)}</strong>
+      <strong>${payCheckHtml(filtered,2)}${currency(totalPay)}</strong>
     </footer>
   </section>`;
 }
@@ -5160,6 +5324,7 @@ function renderShifts(){
     return;
   }
 
+  const suspects=suspectedDuplicates();
   $('shiftList').innerHTML=filtered.map(sh=>{
     const c=calcShift(sh);
     const isLeave=!!c.isLeave;
@@ -5171,7 +5336,7 @@ function renderShifts(){
     const isExpanded=expandedShiftCardIds.has(sh.id);
     const reports=normalizedReports(sh);
     const approvals=normalizedApprovals(sh);
-    const complianceWarnings=validateShiftCompliance(sh);
+    const complianceWarnings=shiftDisplayWarnings(sh,suspects);
     const reportTypes=[...new Set(reports.map(r=>String(r?.type||'').trim()).filter(Boolean))];
     const reportBadgeText=reports.length===1
       ? (reportTypes.length ? `דוח · ${reportTypes[0]}` : 'דוח נהג')
@@ -5195,7 +5360,8 @@ function renderShifts(){
     const hasBlueNote=Boolean(String(sh.notes||'').trim());
     if(hasRedTag){
       const redTip=[
-        complianceWarnings.length?'חריגת זמנים':'',
+        suspects.has(sh)?'חשד לכפילות':'',
+        complianceWarnings.some(w=>w.code!=='suspect_dup')?'חריגת זמנים':'',
         (!isSalaryMode && reports.length)?reportBadgeText:'',
         c.type==='sick'?'יום מחלה':''
       ].filter(Boolean).join(' · ');
@@ -5226,6 +5392,7 @@ function renderShifts(){
         >
         <div class="shift-card-title-row">
           <button type="button" class="shift-date-link" onclick="openShiftDetails('${sh.id}')">${sh.date.slice(8,10)}/${sh.date.slice(5,7)} · ${escapeHtml(dayNameHe(sh.date))}</button>
+          ${complianceWarnings.filter(w=>w.code==='suspect_dup').map(w=>`<span class="pill pill-warning pay-check" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
           ${isLeave
             ? `<span class="shift-leave-badge ${c.type}">${escapeHtml(label)} · ${c.leavePayPct}%</span>`
             : `${hasDd?`<span class="shift-dd-badge">${escapeHtml(ddCode)}${lineName?`<small> · ${escapeHtml(lineName)}</small>`:''}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
@@ -5291,7 +5458,7 @@ function renderShifts(){
                  ${sh.nightLineType==='to2'?`<span class="pill">קווי לילה עד 02:00</span>`:''}
                  ${sh.nightLineType==='to3'?`<span class="pill">קווי לילה עד 03:00</span>`:''}
                  ${sh.nightLineType==='over3'?`<span class="pill">קווי לילה מעל 03:00</span>`:''}`}
-            ${complianceWarnings.map(w=>`<span class="pill pill-warning" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
+            ${complianceWarnings.filter(w=>w.code!=='suspect_dup').map(w=>`<span class="pill pill-warning" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}
             ${reports.length?`<span class="pill pill-report" data-feature="docs">${escapeHtml(reportBadgeText)}</span>`:''}
             ${approvals.length?`<span class="pill pill-approval" data-feature="docs">${escapeHtml(approvalBadgeText)}</span>`:''}
           </div>
@@ -5955,7 +6122,7 @@ function openShiftDetails(id,{historyMode='push'}={}){
   const splitSubline=!isLeave && sh.dayType==='split'
     ? `<div class="shift-split-meta" style="margin-top:0">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`
     : '';
-  const complianceWarnings=validateShiftCompliance(sh);
+  const complianceWarnings=shiftDisplayWarnings(sh);
   const nextRest=isLeave?null:nextDayRestInfo(sh);
   const complianceWarningsHtml=complianceWarnings.length
     ? `<div class="shift-warnings-box" role="alert">${complianceWarnings.map(w=>`<div class="shift-warning-item">⚠ ${escapeHtml(w.detail)}</div>`).join('')}</div>`
@@ -6367,6 +6534,9 @@ function renderPayslipComparison(){
   const month=$('payslipMonth').value;
   const app=monthlyPayrollTotals(month);
   const saved=payslips[month]||{};
+  const monthList=month?shifts.filter(s=>s.date.startsWith(month)):shifts;
+  setPayCheck('payslip',monthList);
+  renderDuplicateBanner('payslipDupBanner',monthList);
   let compared=0, mismatches=0, componentMoneyDiff=0, grossDiff=null;
 
   $('payslipCompareBody').innerHTML=payslipFields.map(f=>{
@@ -6658,6 +6828,8 @@ function renderSummary(){
   $('sumNight').textContent=fmtMin(totals.nightMin);
   $('sumWeekend').textContent=fmtMin(totals.weekendMin);
   $('gross').textContent=currency(totals.pay);
+  setPayCheck('summary',filtered);
+  renderDuplicateBanner('sumDupBanner',filtered);
 
   const netDetails=estimateNetDetails(totals.pay);
   $('net').textContent=currency(netDetails.net);
@@ -6806,7 +6978,7 @@ function renderSummary(){
       <div class="pr-sec"><i class="pr-dot pr-dot-blue"></i>שכר בסיס ותוספות</div>
       <div class="payroll-accordion pr-gross">
         <button type="button" class="payroll-toggle open" data-payroll-toggle="grossDetails">
-          <span class="payroll-toggle-main"><span class="payroll-arrow"></span><strong>סה״כ ברוטו</strong></span>
+          <span class="payroll-toggle-main"><span class="payroll-arrow"></span><strong>סה״כ ברוטו</strong>${payCheckHtml(filtered)}</span>
           <span class="payroll-amount" dir="ltr">${currency(totals.pay)}</span>
         </button>
         <div id="grossDetails" class="payroll-details">${grossRows}</div>
@@ -6843,7 +7015,7 @@ function renderSummary(){
 
       <div class="payroll-net pr-hero">
         <div class="pr-hero-main">
-          <span class="pr-hero-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>נטו משוער לתשלום</span>
+          <span class="pr-hero-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>נטו משוער לתשלום ${payCheckHtml(filtered)}</span>
           <strong dir="ltr">${currency(netDetails.net)}</strong>
         </div>
         <span class="pr-hero-pill">הערכה בלבד</span>
@@ -10161,6 +10333,8 @@ function exportMonthlyPdf(){
     return;
   }
 
+  const suspects=suspectedDuplicates();
+  const payCheckText=hasSuspectedDuplicates(filtered)?' · לבדיקה':'';
   const rows=filtered.map(sh=>{
     const c=calcShift(sh);
     const specialText=specialDescription(sh);
@@ -10174,7 +10348,7 @@ function exportMonthlyPdf(){
         <td>${escapeHtml(dayNameHe(sh.date))}</td>
         <td>
           ${shiftTitle}
-          ${(!c.isLeave && sh.ddType && sh.ddNumber!=='')?`<div class="small">${escapeHtml(displayShiftDd(sh))}</div>`:''}${sh.notes?`<div class="small">${escapeHtml(sh.notes)}</div>`:''}
+          ${(!c.isLeave && sh.ddType && sh.ddNumber!=='')?`<div class="small">${escapeHtml(displayShiftDd(sh))}</div>`:''}${sh.notes?`<div class="small">${escapeHtml(sh.notes)}</div>`:''}${suspects.has(sh)?'<div class="small">⚠ חשד לכפילות · נספרת בשכר</div>':''}
         </td>
         <td>${fmtMin(c.grossMinutes)}</td>
         <td>${fmtMin(c.regMin)}</td>
@@ -10253,7 +10427,7 @@ function exportMonthlyPdf(){
 <body>
   <h1>דוח שעות ושכר</h1>
   <div class="sub">${escapeHtml(monthTitle)} · ${filtered.length} משמרות</div>
-
+  ${duplicatePdfNote(filtered)}
   <div class="summary">
     <div class="box">סה"כ שעות<b>${fmtMin(totals.grossMinutes)}</b></div>
     <div class="box">שעות רגילות<b>${fmtMin(totals.regMin)}</b></div>
@@ -10288,14 +10462,14 @@ function exportMonthlyPdf(){
     <div class="box">תוספות מיוחדות<b>${currency(totals.specialPay)}</b></div>
     <div class="box">תוספת לילה<b>${currency(totals.nightExtra)}</b></div>
     <div class="box">תוספות ידניות<b>${currency(totals.bonus)}</b></div>
-    <div class="box">ברוטו מחושב<b>${currency(totals.pay)}</b></div>
+    <div class="box">ברוטו מחושב${payCheckText}<b>${currency(totals.pay)}</b></div>
     <div class="box">מס הכנסה<b>${currency(net.tax)}</b></div>
     <div class="box">ביטוח לאומי<b>${currency(net.nationalInsurance)}</b></div>
     <div class="box">ביטוח בריאות<b>${currency(net.healthInsurance)}</b></div>
     <div class="box">פנסיה עובד<b>${currency(net.pension)}</b></div>
     <div class="box">קרן השתלמות (${net.studyFundPct}%)<b>${currency(net.studyFund)}</b></div>
     <div class="box">ניכוי ועד<b>${currency(net.unionDeduction)}</b></div>
-    <div class="box net">נטו משוער<b>${currency(net.net)}</b></div>
+    <div class="box net">נטו משוער${payCheckText}<b>${currency(net.net)}</b></div>
   </div>
 
   <div class="note">
@@ -10464,6 +10638,7 @@ function renderDashboardAnalytics(){
   const curNet=estimateNetDetails(cur.gross).net, prevNet=estimateNetDetails(prev.gross).net;
   $('analyticsPeriodLabel').textContent=isCurrentMonth ? `עד יום ${dayLimit}` : monthLabelHe(currentYm);
   $('compareGross').textContent=currency(cur.gross);
+  setPayCheck('compare',[...currentList,...prevList]);
   $('compareHours').textContent=fmtMin(cur.minutes);
   $('compareShifts').textContent=String(cur.count);
   $('compareNet').textContent=currency(curNet);
@@ -10476,6 +10651,7 @@ function renderDashboardAnalytics(){
     ? `ההשוואה היא לאותה נקודה בחודש: ${monthLabelHe(currentYm)} עד יום ${dayLimit} מול ${monthLabelHe(prevYm)} עד יום ${Math.min(dayLimit,prevDays)}. סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות.`
     : `השוואת חודש מלא: ${monthLabelHe(currentYm)} מול ${monthLabelHe(prevYm)} (סך החודש הקודם: ${currency(prevFull.gross)} · ${fmtMin(prevFull.minutes)} שעות).`;
   const rows=historyMonths(currentYm,6).map(ym=>({ym,...analyticsTotalsForMonth(ym)}));
+  setPayCheck('history',shifts.filter(sh=>rows.some(r=>sh.date.startsWith(r.ym))));
   renderMiniBarChart('grossHistoryChart',rows,'gross',v=>currency(v),currentYm,compactBarCurrency);
   renderMiniBarChart('netHistoryChart',rows,'net',v=>currency(v),currentYm,compactBarCurrency);
   renderMiniBarChart('hoursHistoryChart',rows,'hours',v=>compactBarHours(v),currentYm,compactBarHours);
@@ -10555,9 +10731,9 @@ function calculateShiftValue(){
     <div class="shift-value-grid">
       <div class="shift-value-box"><span>ברוטו שנוסף לחודש</span><strong>${currency(grossDelta)}</strong></div>
       <div class="shift-value-box"><span>נטו שנשאר מהמשמרת</span><strong>${currency(netDelta)}</strong></div>
-      <div class="shift-value-box"><span>ברוטו חודשי לפני</span><strong>${currency(beforeGross)}</strong></div>
+      <div class="shift-value-box"><span>ברוטו חודשי לפני ${payCheckHtml(beforeList)}</span><strong>${currency(beforeGross)}</strong></div>
       <div class="shift-value-box"><span>ברוטו חודשי אחרי</span><strong>${currency(afterGross)}</strong></div>
-      <div class="shift-value-box"><span>נטו חודשי לפני</span><strong>${currency(before.net)}</strong></div>
+      <div class="shift-value-box"><span>נטו חודשי לפני ${payCheckHtml(beforeList)}</span><strong>${currency(before.net)}</strong></div>
       <div class="shift-value-box"><span>נטו חודשי אחרי</span><strong>${currency(after.net)}</strong></div>
     </div>
     <div class="shift-value-deductions">
@@ -10824,7 +11000,7 @@ function renderTodayDashboard(){
     const extraTodayNote=isOvernightLive
       ? ` · ממשיכה מ־${formatDateHe(sh.date)}${todays.length?' (המשמרת של היום תוצג בסיום)':''}`
       : (todays.length>1?` · קיימות ${todays.length} משמרות היום${liveActive?' · מוצגת הפעילה עכשיו':''}`:'');
-    const todayWarnings=validateShiftCompliance(sh);
+    const todayWarnings=shiftDisplayWarnings(sh);
     const todayWarningsHtml=todayWarnings.length
       ? `<div class="today-warnings-row">${todayWarnings.map(w=>`<span class="today-warning-chip" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}</div>`
       : '';
@@ -10904,6 +11080,8 @@ function renderTodayDashboard(){
   const forecastTotals=dashboardTotalsForList(monthShifts);
   const forecastNet=estimateNetDetails(forecastTotals.gross).net;
   $('dashboardMonthLabel').textContent=monthLabelHe(selectedYm);
+  setPayCheck('accrued',accrued);
+  setPayCheck('forecast',monthShifts);
   $('dashboardAccruedGross').textContent=currency(accruedTotals.gross);
   $('dashboardAccruedMeta').textContent=`${accruedTotals.count} משמרות · ${fmtMin(accruedTotals.minutes)} שעות`;
   $('dashboardForecastGross').textContent=currency(forecastTotals.gross);
@@ -10913,7 +11091,7 @@ function renderTodayDashboard(){
   $('dashboardForecastNet').textContent=currency(forecastNet);
   $('dashboardForecastHours').textContent=fmtMin(forecastTotals.minutes);
   $('dashboardForecastShiftCount').textContent=`${forecastTotals.count} משמרות`;
-  renderNetGoalWidget(accruedTotals.gross, forecastTotals.gross);
+  renderNetGoalWidget(accruedTotals.gross, forecastTotals.gross, payCheckHtml(monthShifts));
   renderLeaveBalanceUi();
   if(typeof renderDdProfitabilityStats==='function') renderDdProfitabilityStats();
   renderDashboardAnalytics();
