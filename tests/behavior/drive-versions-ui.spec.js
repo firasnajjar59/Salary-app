@@ -305,4 +305,85 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
     await expect(fab).toBeVisible();
     expect(page.errors).toEqual([]);
   });
+
+  test('סגירה בזמן "בודק…" או טעינה משאירה את שני החלונות סגורים', async ({ boot }) => {
+    const { page, drive } = await start(boot, [cloud(days('2026-10-01', 2))], { shifts: here() });
+    await openDriveSettings(page);
+
+    // 1. סגירה בזמן "בודק…" (compare)
+    let releaseCompare;
+    const compareGate = new Promise(r => { releaseCompare = r; });
+    await page.click('#cloudVersionsBtn');
+    await expect(page.locator('#driveVersionsBody button[data-dv-action="compare"]')).toBeVisible();
+
+    drive.on = async (kind, route) => {
+      if (route.request().url().includes('alt=media')) await compareGate;
+      return false;
+    };
+    await page.click('#driveVersionsBody button[data-dv-action="compare"]');
+    await expect(page.locator('#driveVersionsBody')).toContainText('בודק…');
+
+    await page.click('#closeDriveVersionsBtn');
+    await expect(page.locator('#driveVersionsModal')).toHaveClass(/hidden/);
+
+    releaseCompare();
+    await page.waitForTimeout(250);
+    await expect(page.locator('#driveVersionsModal')).toHaveClass(/hidden/);
+    await expect(page.locator('#driveCompareModal')).toHaveClass(/hidden/);
+
+    // 2. סגירה בזמן טעינת רשימה (list)
+    let releaseList;
+    const listGate = new Promise(r => { releaseList = r; });
+    drive.on = async (kind) => {
+      if (kind === 'list') await listGate;
+      return false;
+    };
+    await page.click('#cloudVersionsBtn');
+    await expect(page.locator('#driveVersionsBody')).toContainText('טוען את רשימת הגיבויים');
+
+    await page.click('#closeDriveVersionsBtn');
+    await expect(page.locator('#driveVersionsModal')).toHaveClass(/hidden/);
+
+    releaseList();
+    await page.waitForTimeout(250);
+    await expect(page.locator('#driveVersionsModal')).toHaveClass(/hidden/);
+    await expect(page.locator('#driveCompareModal')).toHaveClass(/hidden/);
+    expect(page.errors).toEqual([]);
+  });
+
+  test('פתיחה מחדש אינה מושפעת מתשובה ישנה של בדיקה או טעינה', async ({ boot }) => {
+    const { page, drive } = await start(boot, [cloud(days('2026-10-01', 2))], { shifts: here() });
+    await openDriveSettings(page);
+
+    // פתיחה ראשונה + התחלת compare מעוכב
+    let releaseOldCompare;
+    const oldCompareGate = new Promise(r => { releaseOldCompare = r; });
+    await page.click('#cloudVersionsBtn');
+    await expect(page.locator('#driveVersionsBody button[data-dv-action="compare"]')).toBeVisible();
+
+    drive.on = async (kind, route) => {
+      if (route.request().url().includes('alt=media')) await oldCompareGate;
+      return false;
+    };
+    await page.click('#driveVersionsBody button[data-dv-action="compare"]');
+    await expect(page.locator('#driveVersionsBody')).toContainText('בודק…');
+
+    // סגירה ופתיחה מחדש עם רשימה מעודכנת (גיבוי נוסף)
+    await page.click('#closeDriveVersionsBtn');
+    drive.add(cloud(days('2026-11-15', 5), {}, { sourcePlatform: 'Android (APK)' }), {
+      modifiedTime: at(5),
+      appProperties: { deviceId: MINE, platform: 'Android (APK)', shiftCount: '5', sha256: crypto.createHash('sha256').update(JSON.stringify(cloud(days('2026-11-15', 5), {}, { sourcePlatform: 'Android (APK)' }))).digest('hex') },
+    });
+    await page.click('#cloudVersionsBtn');
+    await expect(page.locator('#driveVersionsBody .dv-card')).toHaveCount(2);
+
+    // משחררים את תשובת ה-compare הישנה — לא אמורה לפתוח השוואה או לשנות את הרשימה
+    releaseOldCompare();
+    await page.waitForTimeout(250);
+    await expect(page.locator('#driveCompareModal')).toHaveClass(/hidden/);
+    await expect(page.locator('#driveVersionsModal')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#driveVersionsBody .dv-card')).toHaveCount(2);
+    await expect(page.locator('#driveVersionsBody')).toContainText('אפליקציית אנדרואיד');
+    expect(page.errors).toEqual([]);
+  });
 });
