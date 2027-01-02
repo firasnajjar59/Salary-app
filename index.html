@@ -1469,60 +1469,93 @@
 
 <div id="shiftModal" class="modal hidden" aria-hidden="true">
   <div class="modal-backdrop" id="shiftModalBackdrop"></div>
-  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="shiftModalTitle">
-    <div class="modal-header">
-      <h2 id="shiftModalTitle" style="margin:0">הוספת משמרת</h2>
-      <button type="button" class="modal-close" id="closeShiftModal" aria-label="סגור">×</button>
-    </div>
-    <div class="modal-body">
-      
-      <div class="grid">
-        <div><label id="dateLabel">תאריך</label><input id="date" type="date"></div>
-        <div>
-          <label>סוג יום</label>
-          <select id="dayType">
-            <option value="auto">אוטומטי לפי תאריך</option>
-            <option value="regular">יום רגיל</option>
-            <option value="split">פיצול</option>
-            <option value="friday">שישי</option>
-            <option value="saturday">שבת</option>
-            <option value="holiday">חג</option>
-            <option value="sick">יום מחלה</option>
-            <option value="vacation">יום חופש</option>
-          </select>
+  <div class="modal-sheet sm-sheet" role="dialog" aria-modal="true" aria-labelledby="shiftModalTitle">
+    <div class="modal-header sm-header">
+      <div class="sm-handle" aria-hidden="true"></div>
+      <div class="sm-header-row">
+        <div class="sm-head-start">
+          <span class="sm-head-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+          </span>
+          <div class="sm-head-titles">
+            <h2 id="shiftModalTitle" style="margin:0">הוספת משמרת</h2>
+            <span class="sm-head-sub">הזן פרטי משמרת או בחר DD</span>
+          </div>
         </div>
-        <div id="shiftStartWrap"><label id="startLabel">שעת התחלה</label><input id="start" type="time"></div>
-        <div id="shiftEndWrap"><label id="endLabel">שעת סיום</label><input id="end" type="time"></div>
+        <button type="button" class="modal-close sm-close" id="closeShiftModal" aria-label="סגור">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="modal-body sm-body">
+      <div class="sm-card sm-grid-2">
+        <div class="sm-field">
+          <label id="dateLabel" for="date">תאריך</label>
+          <input id="date" type="date" dir="ltr">
+        </div>
+        <div class="sm-field">
+          <label for="dayType">סוג יום</label>
+          <div class="sm-select-wrap">
+            <select id="dayType">
+              <option value="auto">אוטומטי לפי תאריך</option>
+              <option value="regular">יום רגיל</option>
+              <option value="split">פיצול</option>
+              <option value="friday">שישי</option>
+              <option value="saturday">שבת</option>
+              <option value="holiday">חג</option>
+              <option value="sick">יום מחלה</option>
+              <option value="vacation">יום חופש</option>
+            </select>
+            <svg class="sm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div id="shiftStartWrap" class="sm-field">
+          <label id="startLabel" for="start">שעת התחלה</label>
+          <input id="start" type="time" dir="ltr">
+        </div>
+        <div id="shiftEndWrap" class="sm-field">
+          <label id="endLabel" for="end">שעת סיום</label>
+          <input id="end" type="time" dir="ltr">
+        </div>
       </div>
 
-      <div id="leaveShiftFields" class="leave-shift-box hidden" aria-hidden="true">
-        <div id="leaveShiftTitle" class="split-shift-title">פרטי יום מחלה / חופש</div>
-        <div class="grid">
-          <div id="leaveDaysCountWrap">
-            <label>מספר ימים ברצף</label>
-            <input id="leaveDaysCount" type="number" min="1" max="30" step="1" value="1">
+      <div id="leaveShiftFields" class="leave-shift-box sm-leave-card hidden" aria-hidden="true">
+        <div id="leaveShiftTitle" class="split-shift-title sm-section-title">פרטי יום מחלה / חופש</div>
+        <div class="sm-grid-2">
+          <div id="leaveDaysCountWrap" class="sm-field">
+            <label for="leaveDaysCount">מספר ימים ברצף</label>
+            <input id="leaveDaysCount" type="number" min="1" max="30" step="1" value="1" dir="ltr">
           </div>
-          <div id="leavePayPctWrap">
-            <label id="leavePayPctLabel">אחוז תשלום %</label>
-            <input id="leavePayPct" type="number" min="0" max="200" step="1" value="100" placeholder="לפי חוק">
+          <div id="leavePayPctWrap" class="sm-field">
+            <label id="leavePayPctLabel" for="leavePayPct">אחוז תשלום %</label>
+            <input id="leavePayPct" type="number" min="0" max="200" step="1" value="100" placeholder="לפי חוק" dir="ltr">
           </div>
         </div>
-        <div class="leave-pct-presets" aria-label="אחוזי תשלום מהירים">
+        <div class="leave-pct-presets sm-chips-row" aria-label="אחוזי תשלום מהירים">
           <button type="button" class="leave-pct-chip" data-leave-pct="0">0%</button>
           <button type="button" class="leave-pct-chip" data-leave-pct="50">50%</button>
           <button type="button" class="leave-pct-chip" data-leave-pct="100">100%</button>
           <button type="button" class="leave-pct-chip hidden" id="leaveAutoLawBtn" data-leave-pct="auto">לפי חוק (0/50/50/100)</button>
         </div>
-        <div id="leavePreviewBox" class="leave-preview-box"></div>
+        <div id="leavePreviewBox" class="leave-preview-box sm-leave-preview"></div>
       </div>
 
-      <div id="splitShiftFields" class="split-shift-box hidden">
-        <div class="split-shift-title">חלק שני של משמרת הפיצול</div>
-        <div class="grid">
-          <div><label>כניסה 2</label><input id="splitStart2" type="time"></div>
-          <div><label>יציאה 2</label><input id="splitEnd2" type="time"></div>
+      <div id="splitShiftFields" class="split-shift-box sm-split-card hidden">
+        <div class="sm-split-head">
+          <div class="split-shift-title sm-section-title">חלק שני של משמרת הפיצול</div>
         </div>
-        <label class="pixel-check-row" style="margin-top:10px">
+        <div class="sm-grid-2">
+          <div class="sm-field">
+            <label for="splitStart2">כניסה 2</label>
+            <input id="splitStart2" type="time" dir="ltr">
+          </div>
+          <div class="sm-field">
+            <label for="splitEnd2">יציאה 2</label>
+            <input id="splitEnd2" type="time" dir="ltr">
+          </div>
+        </div>
+        <label class="pixel-check-row sm-check-row">
           <input id="splitDidNotReturn" type="checkbox">
           <span class="pixel-check-box" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
@@ -1530,60 +1563,85 @@
           <span>בפועל לא חזרתי לחלק השני</span>
         </label>
         <div id="splitGapInfo" class="split-gap-info"></div>
-        <div class="note" style="margin-top:8px">לא חייבים להזין עכשיו את שעות הפיצול. אם המשמרת נוצרה מ־DD מעל 12 שעות, עד לעדכון השעות בפועל החישוב יהיה זמני לפי שעות ה־DD. ביום המשמרת אפשר לעדכן יציאה 1, כניסה 2 ויציאה 2. אם בפועל לא חזרת לחלק השני, אפשר לסמן זאת בעריכה.</div>
+        <div class="note sm-split-note">לא חייבים להזין עכשיו את שעות הפיצול. אם המשמרת נוצרה מ־DD מעל 12 שעות, עד לעדכון השעות בפועל החישוב יהיה זמני לפי שעות ה־DD. ביום המשמרת אפשר לעדכן יציאה 1, כניסה 2 ויציאה 2. אם בפועל לא חזרת לחלק השני, אפשר לסמן זאת בעריכה.</div>
       </div>
 
-      <div style="height:10px"></div>
-      <div class="grid">
-        <div id="shiftLineWrap">
-          <label>קו</label>
-          <select id="shiftLine">
-            <option value="red">אדום</option>
-          </select>
+      <div class="sm-card sm-stack">
+        <div class="sm-grid-2 sm-dd-grid">
+          <div id="shiftLineWrap" class="sm-field">
+            <label for="shiftLine">קו</label>
+            <div class="sm-select-wrap">
+              <select id="shiftLine">
+                <option value="red">אדום</option>
+              </select>
+              <svg class="sm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+          </div>
+          <div id="shiftDdWrap" class="sm-field">
+            <label for="ddPreset">DD / DDR</label>
+            <div class="sm-select-wrap">
+              <select id="ddPreset">
+                <option value="">בחר DD</option>
+              </select>
+              <svg class="sm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <div id="ddPeriodHint" class="dd-period-hint hidden" aria-live="polite"></div>
+          </div>
         </div>
-        <div id="shiftDdWrap">
-          <label>DD / DDR</label>
-          <select id="ddPreset">
-            <option value="">בחר DD</option>
-          </select>
-          <div id="ddPeriodHint" class="dd-period-hint hidden" aria-live="polite"></div>
-          <div class="note" style="margin-top:5px">DD שאורכו מעל 12 שעות מזוהה אוטומטית כפיצול. ב־DD קצר יותר אפשר עדיין לבחור פיצול ידנית.</div>
-        </div>
-        <div>
-          <label>הערות</label>
+        <div class="note sm-dd-pill-note">DD שאורכו מעל 12 שעות מזוהה אוטומטית כפיצול. ב־DD קצר יותר אפשר עדיין לבחור פיצול ידנית.</div>
+
+        <div class="sm-field">
+          <label for="notes">הערות</label>
           <textarea id="notes" rows="2" placeholder="הערות למשמרת"></textarea>
           <input id="breakMin" type="hidden" value="0">
         </div>
-        <div><label>תוספת ידנית ₪</label><input id="bonus" type="number" step="0.01" value="0"></div>
-      </div>
 
-      <div id="shiftSpecialExtrasWrap">
-        <div style="height:10px"></div>
-        <h3>תוספות מיוחדות למשמרת</h3>
-        <div class="grid">
-          <div>
-            <label>סיבוב נוסף</label>
-            <select id="extraLoopType">
-              <option value="none">ללא</option>
-              <option value="half">חצי סיבוב</option>
-              <option value="full">סיבוב</option>
-            </select>
-          </div>
-          <div>
-            <label>קווי לילה</label>
-            <select id="nightLineType">
-              <option value="none">ללא</option>
-              <option value="to2">עד 02:00</option>
-              <option value="to3">עד 03:00</option>
-              <option value="over3">מעל 03:00</option>
-            </select>
+        <div class="sm-field">
+          <label for="bonus">תוספת ידנית ₪</label>
+          <div class="sm-input-unit">
+            <input id="bonus" type="number" step="0.01" value="0" dir="ltr">
+            <span class="sm-unit" aria-hidden="true">₪</span>
           </div>
         </div>
       </div>
+
+      <div id="shiftSpecialExtrasWrap" class="sm-card sm-stack">
+        <div class="sm-extras-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <h3>תוספות מיוחדות למשמרת</h3>
+        </div>
+        <div class="sm-grid-2">
+          <div class="sm-field">
+            <label for="extraLoopType">סיבוב נוסף</label>
+            <div class="sm-select-wrap">
+              <select id="extraLoopType">
+                <option value="none">ללא</option>
+                <option value="half">חצי סיבוב</option>
+                <option value="full">סיבוב</option>
+              </select>
+              <svg class="sm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+          </div>
+          <div class="sm-field">
+            <label for="nightLineType">קווי לילה</label>
+            <div class="sm-select-wrap">
+              <select id="nightLineType">
+                <option value="none">ללא</option>
+                <option value="to2">עד 02:00</option>
+                <option value="to3">עד 03:00</option>
+                <option value="over3">מעל 03:00</option>
+              </select>
+              <svg class="sm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div id="shiftValidationBanner" class="shift-validation-banner hidden" aria-live="polite"></div>
-      <div style="height:12px"></div>
-      <button class="primary" id="addShift">הוסף משמרת</button>
-    
+    </div>
+
+    <div class="sm-footer">
+      <button class="primary sm-submit-btn" id="addShift">הוסף משמרת</button>
     </div>
   </div>
 </div>
