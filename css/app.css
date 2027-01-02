@@ -6968,6 +6968,25 @@ html[data-theme=dark] .disp-new-badge{color:#86efac}
   margin-bottom:6px;
 }
 html[data-theme=dark] .disp-existing-badge{color:#fde68a}
+.disp-shift-card.needs-choice{
+  border-color:rgba(245,158,11,.75);
+}
+.disp-change-list{
+  font-size:12.5px;
+  line-height:1.55;
+  color:var(--text);
+  margin-bottom:8px;
+  overflow-wrap:anywhere;
+}
+.disp-change-list ul{
+  margin:0;
+  padding-inline-start:18px;
+}
+.disp-warn-line{
+  margin-top:5px;
+  color:#991b1b;
+}
+html[data-theme=dark] .disp-warn-line{color:#fecaca}
 .disp-action-select{
   width:100%;
   min-height:36px;
