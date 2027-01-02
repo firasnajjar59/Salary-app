@@ -5774,17 +5774,52 @@ function liveQuickAction(kind,shiftId,tripId=''){
   else if(kind==='finish') finishActiveTripNow(shiftId,tripId);
   else if(kind==='report') openReportModal(shiftId);
   else if(kind==='approval') openApprovalModal(shiftId);
+  else if(kind==='edit') editShift(shiftId);
 }
 function refreshLiveQuickActions(){
   const wrap=$('liveQuickFabWrap'),menu=$('liveQuickMenu'); if(!wrap||!menu)return;
   const sh=currentLiveShift();
   if(!sh){wrap.classList.add('hidden');closeLiveQuickMenu();return;}
   wrap.classList.remove('hidden');
+  const trips=normalizedTrips(sh);
   const active=activeTripForShift(sh), nextPlanned=nextUnstartedPlannedTrip(sh);
+  const activeIdx=active ? trips.findIndex(t=>t.id===active.id) : -1;
+  const tripOnclick=(!active && nextPlanned)
+    ? `startPlannedTripNow('${sh.id}','${nextPlanned.id}');closeLiveQuickMenu()`
+    : `liveQuickAction('trip','${sh.id}')`;
+  const tripLabel=(!active && nextPlanned)?`התחל סיבוב ${escapeHtml(nextPlanned.plannedStart)}`:'התחל / הוסף סיבוב';
   menu.innerHTML=`
-    <button type="button" onclick="${active?`liveQuickAction('finish','${sh.id}','${active.id}')`:nextPlanned?`startPlannedTripNow('${sh.id}','${nextPlanned.id}');closeLiveQuickMenu()`:`liveQuickAction('trip','${sh.id}')`}">${materialIcon('trip')}<span>${active?'סיים סיבוב':nextPlanned?`התחל ${nextPlanned.plannedStart}`:'התחל סיבוב'}</span></button>
-    <button type="button" onclick="liveQuickAction('report','${sh.id}')">${materialIcon('report')}<span>דוח</span></button>
-    <button type="button" onclick="liveQuickAction('approval','${sh.id}')">${materialIcon('approval')}<span>אישור / שינוי</span></button>`;
+    <div class="lqm-card">
+      <div class="lqm-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <span>פעולות מהירות ותוספות</span>
+      </div>
+      <div class="lqm-grid">
+        <button type="button" class="lqm-tile lqm-t-pri" onclick="${tripOnclick}">
+          <span class="lqm-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3M8.5 14.5h.01M15.5 14.5h.01"/></svg></span>
+          <span class="lqm-lbl">${tripLabel}</span>
+        </button>
+        <button type="button" class="lqm-tile lqm-t-warn" onclick="liveQuickAction('report','${sh.id}')">
+          <span class="lqm-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg></span>
+          <span class="lqm-lbl">דוח נהג</span>
+        </button>
+        <button type="button" class="lqm-tile lqm-t-suc" onclick="liveQuickAction('approval','${sh.id}')">
+          <span class="lqm-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <span class="lqm-lbl">אישור / שינוי</span>
+        </button>
+        <button type="button" class="lqm-tile lqm-t-sec" onclick="liveQuickAction('edit','${sh.id}')">
+          <span class="lqm-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+          <span class="lqm-lbl">תוספות ובונוס</span>
+        </button>
+      </div>
+      ${active?`<div class="lqm-active-strip">
+        <div class="lqm-active-info">
+          <span class="lqm-pulse-dot" aria-hidden="true"></span>
+          <span>סיבוב ${activeIdx>=0?activeIdx+1:''} פעיל · <b dir="ltr">${escapeHtml(active.startTime||'—')}</b></span>
+        </div>
+        <button type="button" class="lqm-stop-btn" onclick="liveQuickAction('finish','${sh.id}','${active.id}')">סיים סיבוב</button>
+      </div>`:''}
+    </div>`;
 }
 function toggleLiveQuickMenu(){
   refreshLiveQuickActions();
