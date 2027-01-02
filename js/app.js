@@ -5912,40 +5912,62 @@ function liveShiftPanelHtml(sh){
 
   const active=activeTripForShift(sh);
   const m=shiftOperationalMetrics(sh,{live:true});
-  const statusText=live.state==='split_break'?'בהפסקת פיצול':'במשמרת';
+  const isSplitBreak=live.state==='split_break';
+  const statusText=isSplitBreak?'בהפסקת פיצול':'במשמרת';
   const tripCd=liveNextTripCountdownInfo(sh,active);
   const extInfo=liveShiftExtensionInfo(sh);
   const intelPills=[];
   if(tripCd){
-    intelPills.push(`<div class="live-intel-pill next-trip${tripCd.overdue?' overdue':''}"><span>${escapeHtml(tripCd.left)}</span><span style="opacity:.85">${escapeHtml(tripCd.right)}</span></div>`);
+    intelPills.push(`<div class="live-intel-pill next-trip${tripCd.overdue?' overdue':''}"><span>${escapeHtml(tripCd.left)}</span><span class="td-intel-sub">${escapeHtml(tripCd.right)}</span></div>`);
   }
   if(extInfo){
-    intelPills.push(`<div class="live-intel-pill ${extInfo.cls}"><span>${escapeHtml(extInfo.left)}</span><span style="opacity:.85">${escapeHtml(extInfo.right)}</span></div>`);
+    intelPills.push(`<div class="live-intel-pill ${extInfo.cls}"><span>${escapeHtml(extInfo.left)}</span><span class="td-intel-sub">${escapeHtml(extInfo.right)}</span></div>`);
   }
 
-  return `<div class="live-shift-panel">
-    <div class="live-shift-head"><strong><span class="live-dot"></span>סטטוס משמרת חי</strong><span class="filter-count">${escapeHtml(localTimeHm())}</span></div>
-    <div class="today-status" style="margin-bottom:9px">${statusText}</div>
-    <div class="live-shift-grid">
-      <div class="live-stat"><span>זמן במשמרת עד עכשיו</span><strong>${fmtMin(m.baseWork)}</strong></div>
-      <div class="live-stat"><span>סיבובים</span><strong>${normalizedTrips(sh).length}</strong></div>
-      <div class="live-stat"><span>נהיגה מתועדת</span><strong>${fmtMin(m.driving)}</strong></div>
-      <div class="live-stat"><span>הפסקות</span><strong>${m.breaksKnown?fmtMin(m.breakMinutes):'לא ידוע'}</strong></div>
-    </div>
-    ${intelPills.length?`<div class="live-intel-stack">${intelPills.join('')}</div>`:''}
-    ${active?`<div class="active-trip-card">
-      <div class="active-trip-title">● סיבוב פעיל · ${escapeHtml(active.startPoint||'')}</div>
-      <div class="active-trip-meta">התחיל ${escapeHtml(active.startTime||'—')} · זמן שחלף ${fmtMin(tripElapsedMinutes(sh,active))}${active.rb?` · ${escapeHtml(active.rb)}`:''}${active.trainNumber?` · רכבת ${escapeHtml(active.trainNumber)}`:''}</div>
-      <div class="active-trip-actions">
-        <button type="button" class="primary" onclick="finishActiveTripNow('${sh.id}','${active.id}')">⏹ סיום סיבוב עכשיו</button>
-        <button type="button" class="secondary" onclick="openTripModal('${sh.id}','${active.id}')">✏️ עריכה</button>
+  const nextPlan=nextUnstartedPlannedTrip(sh);
+  return `<section class="live-shift-panel td-live-card" aria-label="סטטוס משמרת חי">
+    <div class="live-shift-head td-live-head">
+      <div class="td-live-head-start">
+        <span class="td-live-dot${isSplitBreak?' is-split':''}" aria-hidden="true"></span>
+        <div class="td-live-title-wrap">
+          <strong>סטטוס משמרת חי</strong>
+          <span class="td-live-status-pill ${isSplitBreak?'is-split':'is-ok'}">${statusText}</span>
+        </div>
       </div>
-    </div>`:`<div class="active-trip-card">
+      <span class="filter-count td-clock-pill" dir="ltr">${escapeHtml(localTimeHm())}</span>
+    </div>
+    <div class="live-shift-grid td-stats-grid">
+      <div class="live-stat td-stat-tile">
+        <span class="td-stat-lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>זמן במשמרת עד עכשיו</span></span>
+        <strong dir="ltr">${fmtMin(m.baseWork)}</strong>
+      </div>
+      <div class="live-stat td-stat-tile">
+        <span class="td-stat-lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 17l-2 4M16 17l2 4M9 14h.01M15 14h.01"/></svg><span>סיבובים</span></span>
+        <strong dir="ltr">${normalizedTrips(sh).length}</strong>
+      </div>
+      <div class="live-stat td-stat-tile">
+        <span class="td-stat-lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5"/></svg><span>נהיגה מתועדת</span></span>
+        <strong dir="ltr">${fmtMin(m.driving)}</strong>
+      </div>
+      <div class="live-stat td-stat-tile">
+        <span class="td-stat-lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg><span>הפסקות</span></span>
+        <strong ${m.breaksKnown?'dir="ltr"':''} class="${m.breaksKnown?'':'is-muted'}">${m.breaksKnown?fmtMin(m.breakMinutes):'לא ידוע'}</strong>
+      </div>
+    </div>
+    ${intelPills.length?`<div class="live-intel-stack td-intel-stack">${intelPills.join('')}</div>`:''}
+    ${active?`<div class="active-trip-card td-trip-action-card is-running">
+      <div class="active-trip-title td-running-title"><span class="td-live-dot td-dot-sm" aria-hidden="true"></span><span>סיבוב פעיל · ${escapeHtml(active.startPoint||'')}</span></div>
+      <div class="active-trip-meta">התחיל <span dir="ltr">${escapeHtml(active.startTime||'—')}</span> · זמן שחלף <span dir="ltr">${fmtMin(tripElapsedMinutes(sh,active))}</span>${active.rb?` · ${escapeHtml(active.rb)}`:''}${active.trainNumber?` · רכבת ${escapeHtml(active.trainNumber)}`:''}</div>
+      <div class="active-trip-actions td-running-actions">
+        <button type="button" class="primary td-stop-trip-btn" onclick="finishActiveTripNow('${sh.id}','${active.id}')"><svg class="td-ic-fill" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>סיים סיבוב עכשיו</span></button>
+        <button type="button" class="secondary td-edit-trip-btn" onclick="openTripModal('${sh.id}','${active.id}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>עריכה</span></button>
+      </div>
+    </div>`:`<div class="active-trip-card td-trip-action-card is-idle">
       <div class="active-trip-title">אין סיבוב פעיל כרגע</div>
-      <div class="active-trip-meta">${live.state==='split_break'?'אתה כרגע בהפסקת פיצול.':'אפשר להתחיל את החצי סיבוב הבא בלחיצה אחת.'}</div>
-      ${nextUnstartedPlannedTrip(sh)?`<button type="button" class="primary" style="width:100%" onclick="startPlannedTripNow('${sh.id}','${nextUnstartedPlannedTrip(sh).id}')">▶ התחל סיבוב מתוכנן ${escapeHtml(nextUnstartedPlannedTrip(sh).plannedStart)}</button>`:`<button type="button" class="primary" style="width:100%" onclick="openTripModal('${sh.id}')">▶ התחל סיבוב</button>`}
+      <div class="active-trip-meta">${isSplitBreak?'אתה כרגע בהפסקת פיצול. אפשר להתחיל את החצי סיבוב הבא בלחיצה אחת.':'אפשר להתחיל את החצי סיבוב הבא בלחיצה אחת.'}</div>
+      ${nextPlan?`<button type="button" class="primary td-start-trip-btn" onclick="startPlannedTripNow('${sh.id}','${nextPlan.id}')"><svg class="td-ic-fill" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>התחל סיבוב מתוכנן ${escapeHtml(nextPlan.plannedStart)}</span></button>`:`<button type="button" class="primary td-start-trip-btn" onclick="openTripModal('${sh.id}')"><svg class="td-ic-fill" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>התחל סיבוב</span></button>`}
     </div>`}
-  </div>`;
+  </section>`;
 }
 
 function liveShiftQuickBarHtml(sh, isLeave=false){
@@ -11108,40 +11130,58 @@ function renderTodayDashboard(){
   const liveActive=currentLiveShift();
   const todays=shifts.filter(sh=>sh.date===todayIso).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   if(!liveActive && !todays.length){
-    $('todayShiftContent').innerHTML=`<div class="today-chip" style="position:relative;z-index:1"><span>משמרת היום</span><strong>לא הוזנה משמרת</strong></div><div class="today-status">אפשר ללחוץ על ＋ ולהוסיף משמרת להיום.</div>`;
+    $('todayShiftContent').innerHTML=`<section class="td-empty-card" aria-label="לא הוזנה משמרת להיום">
+      <div class="td-empty-start">
+        <span class="td-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg></span>
+        <div class="td-empty-copy">
+          <h3>לא הוזנה משמרת להיום</h3>
+          <p class="today-status">הוסף משמרת או יום חופש / מחלה</p>
+        </div>
+      </div>
+      <button type="button" class="primary td-empty-add-btn" onclick="openShiftModal()">הוסף</button>
+    </section>`;
   }else{
     const sh=liveActive||todays[0], c=calcShift(sh);
     const isLeave=!!c.isLeave;
     const isOvernightLive=!!liveActive && sh.date!==todayIso;
-    const dd=isLeave ? leaveTypeLabel(sh.dayType) : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shiftLine(sh)));
+    const shLineKey=shiftLine(sh);
+    const dd=isLeave ? leaveTypeLabel(sh.dayType) : ((sh.ddType && sh.ddNumber!=='')?displayShiftDd(sh):lineLabel(shLineKey));
     const todayReports=normalizedReports(sh).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
     const extraTodayNote=isOvernightLive
       ? ` · ממשיכה מ־${formatDateHe(sh.date)}${todays.length?' (המשמרת של היום תוצג בסיום)':''}`
       : (todays.length>1?` · קיימות ${todays.length} משמרות היום${liveActive?' · מוצגת הפעילה עכשיו':''}`:'');
     const todayWarnings=shiftDisplayWarnings(sh);
     const todayWarningsHtml=todayWarnings.length
-      ? `<div class="today-warnings-row">${todayWarnings.map(w=>`<span class="today-warning-chip" title="${escapeHtml(w.detail)}">${escapeHtml(w.badge)}</span>`).join('')}</div>`
+      ? `<div class="today-warnings-row">${todayWarnings.map(w=>`<span class="today-warning-chip" title="${escapeHtml(w.detail)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg><span>${escapeHtml(w.badge)}</span></span>`).join('')}</div>`
       : '';
+    const msIcon=isLeave
+      ? `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg>`
+      : `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`;
     $('todayShiftContent').innerHTML=`
       ${isLeave?'':liveShiftPanelHtml(sh)}
-      <div class="today-shift-open" onclick="openShiftDetails('${sh.id}')">
-        <div class="today-shift-open-head">
-          <span class="today-shift-open-title">${isLeave?escapeHtml(leaveTypeLabel(sh.dayType)):(isOvernightLive?'המשמרת הפעילה (מאתמול)':'המשמרת שלי')}</span>
-          <span class="today-open-hint">לחץ לפרטים ›</span>
+      <section class="today-shift-open td-myshift-card${isLeave?' is-leave':''}" onclick="openShiftDetails('${sh.id}')" role="button" tabindex="0">
+        <div class="today-shift-open-head td-ms-head">
+          <div class="td-ms-head-start">
+            <span class="td-ms-ic${isLeave?' is-leave':''}" aria-hidden="true">${msIcon}</span>
+            <span class="today-shift-open-title">${isLeave?escapeHtml(leaveTypeLabel(sh.dayType)):(isOvernightLive?'המשמרת הפעילה (מאתמול)':'המשמרת שלי')}</span>
+          </div>
+          <span class="today-open-hint td-ms-cta"><span>לחץ לפרטים</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span>
         </div>
-        <div class="today-shift-grid">
-          <div class="today-chip"><span>${isLeave?'סוג יום':'DD / משמרת'}</span><strong>${escapeHtml(dd)}</strong></div>
-          <div class="today-chip"><span>${isLeave?'אחוז תשלום':'שעות'}</span><strong>${isLeave
+        <div class="today-shift-grid td-ms-grid">
+          <div class="today-chip td-ms-tile"><span>${isLeave?'סוג יום':'DD / משמרת'}</span><strong class="td-ms-dd">${isLeave?'':`<i class="td-line-dot is-${escapeHtml(shLineKey)}" aria-hidden="true"></i>`}<span>${escapeHtml(dd)}</span></strong></div>
+          <div class="today-chip td-ms-tile"><span>${isLeave?'אחוז תשלום':'שעות'}</span><strong dir="ltr">${isLeave
             ? `${c.leavePayPct}%`
-            : `<span dir="ltr" style="unicode-bidi:isolate">${sh.dayType==='split'
+            : `<span style="unicode-bidi:isolate">${sh.dayType==='split'
               ? `${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` / ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:''}`
               : `${escapeHtml(sh.start)}–${escapeHtml(sh.end)}`}</span>`}</strong></div>
-          <div class="today-chip"><span>${isLeave?'שעות לתשלום':(c.isSplit?'עבודה / לתשלום':'משך')}</span><strong>${c.isSplit?`${fmtMin(c.workedMinutes)} / ${fmtMin(c.grossMinutes)}`:fmtMin(c.grossMinutes)}</strong></div>
-          <div class="today-chip"><span>${isLeave?'תשלום ליום':'שכר צפוי'}</span><strong>${currency(c.pay)}</strong></div>
+          <div class="today-chip td-ms-tile"><span>${isLeave?'שעות לתשלום':(c.isSplit?'עבודה / לתשלום':'משך')}</span><strong dir="ltr">${c.isSplit?`${fmtMin(c.workedMinutes)} / ${fmtMin(c.grossMinutes)}`:fmtMin(c.grossMinutes)}</strong></div>
+          <div class="today-chip td-ms-tile td-ms-pay-tile"><span>${isLeave?'תשלום ליום':'שכר צפוי'}</span><strong dir="ltr">${currency(c.pay)}</strong></div>
         </div>
-        <div class="today-status">${escapeHtml(shiftStatusText(sh))}${escapeHtml(extraTodayNote)}</div>
-        ${todayWarningsHtml}
-      </div>
+        <div class="td-ms-foot">
+          <div class="today-status">${escapeHtml(shiftStatusText(sh))}${escapeHtml(extraTodayNote)}</div>
+          ${todayWarningsHtml}
+        </div>
+      </section>
 
       ${liveShiftQuickBarHtml(sh,isLeave)}
 
