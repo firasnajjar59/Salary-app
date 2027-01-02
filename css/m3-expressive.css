@@ -7098,6 +7098,196 @@ html[data-theme="dark"] #todayDashboard .td-empty-add-btn{
 }
 html[data-theme="dark"] #todayDashboard .td-empty-add-btn{color:#002A78 !important}
 
+/* =====================================================================
+   30. STITCH LIVE QUICK ACTIONS POPUP (#liveQuickMenu)
+   ===================================================================== */
+#liveQuickMenu{
+  --lqm-bg:#FFFFFF;
+  --lqm-tile-dark:#212B3D;
+  --lqm-text:#191B23;
+  --lqm-border:#E5ECF8;
+  --lqm-pri:#2563EB;
+  --lqm-pri-c:#DBE1FF;
+  --lqm-on-pri-c:#00174B;
+  --lqm-sec:#495C95;
+  --lqm-sec-c:#E3EBFA;
+  --lqm-on-sec-c:#182D63;
+  --lqm-suc:#006E2D;
+  --lqm-suc-c:#DCFCE7;
+  --lqm-on-suc-c:#002109;
+  --lqm-warn:#904D00;
+  --lqm-warn-c:#FEF3C7;
+  --lqm-on-warn-c:#2F1500;
+  --lqm-ic-bg:#FFFFFF;
+  width:min(336px, calc(100vw - 24px)) !important;
+  max-width:calc(100vw - 24px) !important;
+  padding:0 !important;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+html[data-theme="dark"] #liveQuickMenu{
+  --lqm-bg:#171E2B;
+  --lqm-text:#E1E2ED;
+  --lqm-border:#283347;
+  --lqm-pri:#B4C5FF;
+  --lqm-pri-c:#2563EB;
+  --lqm-on-pri-c:#EEEFFF;
+  --lqm-sec:#B4C5FF;
+  --lqm-sec-c:#33467E;
+  --lqm-on-sec-c:#DBE1FF;
+  --lqm-suc:#62DF7D;
+  --lqm-suc-c:#005320;
+  --lqm-on-suc-c:#7FFC97;
+  --lqm-warn:#FFB77D;
+  --lqm-warn-c:#6E3900;
+  --lqm-on-warn-c:#FFDCC3;
+  --lqm-ic-bg:#212B3D;
+}
+#liveQuickMenu svg{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex-shrink:0;
+}
+#liveQuickMenu .lqm-card{
+  border-radius:24px !important;
+  background:var(--lqm-bg) !important;
+  border:1px solid var(--lqm-border) !important;
+  padding:14px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+  box-shadow:0 12px 32px rgba(15,20,30,.16) !important;
+}
+html[data-theme="dark"] #liveQuickMenu .lqm-card{
+  box-shadow:0 14px 36px rgba(0,0,0,.45) !important;
+}
+#liveQuickMenu .lqm-head{
+  display:flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  font-size:15.5px !important;
+  font-weight:700 !important;
+  color:var(--lqm-text) !important;
+}
+#liveQuickMenu .lqm-head svg{
+  width:17px;
+  height:17px;
+  color:var(--lqm-pri);
+}
+#liveQuickMenu .lqm-grid{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:8px !important;
+}
+#liveQuickMenu .lqm-tile,
+html[data-theme="dark"] #liveQuickMenu .lqm-tile{
+  border-radius:16px !important;
+  border:0 !important;
+  padding:12px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  justify-content:flex-start !important;
+  gap:8px !important;
+  text-align:right !important;
+  width:100% !important;
+  min-height:84px !important;
+  box-shadow:none !important;
+}
+#liveQuickMenu .lqm-t-pri{background:var(--lqm-pri-c) !important;color:var(--lqm-on-pri-c) !important}
+#liveQuickMenu .lqm-t-warn{background:var(--lqm-warn-c) !important;color:var(--lqm-on-warn-c) !important}
+#liveQuickMenu .lqm-t-suc{background:var(--lqm-suc-c) !important;color:var(--lqm-on-suc-c) !important}
+#liveQuickMenu .lqm-t-sec{background:var(--lqm-sec-c) !important;color:var(--lqm-on-sec-c) !important}
+
+html[data-theme="dark"] #liveQuickMenu .lqm-tile{
+  background:var(--lqm-tile-dark) !important;
+  color:var(--lqm-text) !important;
+}
+#liveQuickMenu .lqm-ic{
+  width:36px;
+  height:36px;
+  border-radius:999px;
+  background:var(--lqm-ic-bg);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+#liveQuickMenu .lqm-ic svg{width:19px;height:19px}
+#liveQuickMenu .lqm-t-pri .lqm-ic{color:var(--lqm-pri)}
+#liveQuickMenu .lqm-t-warn .lqm-ic{color:var(--lqm-warn)}
+#liveQuickMenu .lqm-t-suc .lqm-ic{color:var(--lqm-suc)}
+#liveQuickMenu .lqm-t-sec .lqm-ic{color:var(--lqm-sec)}
+
+html[data-theme="dark"] #liveQuickMenu .lqm-t-pri .lqm-ic{background:var(--lqm-pri-c);color:var(--lqm-on-pri-c)}
+html[data-theme="dark"] #liveQuickMenu .lqm-t-warn .lqm-ic{background:var(--lqm-warn-c);color:var(--lqm-on-warn-c)}
+html[data-theme="dark"] #liveQuickMenu .lqm-t-suc .lqm-ic{background:var(--lqm-suc-c);color:var(--lqm-on-suc-c)}
+html[data-theme="dark"] #liveQuickMenu .lqm-t-sec .lqm-ic{background:var(--lqm-sec-c);color:var(--lqm-on-sec-c)}
+
+#liveQuickMenu .lqm-lbl{
+  font-size:13.5px !important;
+  font-weight:700 !important;
+  line-height:18px !important;
+  color:inherit !important;
+}
+
+/* Active Trip Strip */
+#liveQuickMenu .lqm-active-strip{
+  border-radius:999px !important;
+  background:var(--lqm-suc-c) !important;
+  color:var(--lqm-on-suc-c) !important;
+  padding:6px 12px 6px 6px !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+}
+#liveQuickMenu .lqm-active-info{
+  display:flex !important;
+  align-items:center !important;
+  gap:7px !important;
+  min-width:0 !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  font-variant-numeric:tabular-nums;
+}
+#liveQuickMenu .lqm-active-info > span:last-child{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#liveQuickMenu .lqm-pulse-dot{
+  width:9px;
+  height:9px;
+  border-radius:999px;
+  background:var(--lqm-suc);
+  flex-shrink:0;
+  animation:sdPulseDot 1.4s ease-in-out infinite;
+}
+#liveQuickMenu .lqm-stop-btn,
+html[data-theme="dark"] #liveQuickMenu .lqm-stop-btn{
+  border-radius:999px !important;
+  border:0 !important;
+  background:#FFFFFF !important;
+  color:var(--lqm-on-suc-c) !important;
+  padding:5px 12px !important;
+  min-height:30px !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  white-space:nowrap !important;
+  flex-shrink:0 !important;
+  width:auto !important;
+  box-shadow:none !important;
+}
+html[data-theme="dark"] #liveQuickMenu .lqm-stop-btn{
+  background:#0F141E !important;
+  color:var(--lqm-on-suc-c) !important;
+}
+
 #shiftModal .hidden,
 html[data-theme="dark"] #shiftModal .hidden{
   display:none !important;
