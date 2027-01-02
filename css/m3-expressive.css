@@ -7288,6 +7288,622 @@ html[data-theme="dark"] #liveQuickMenu .lqm-stop-btn{
   color:var(--lqm-on-suc-c) !important;
 }
 
+/* =====================================================================
+   31. STITCH DRIVE VERSIONS & RESTORE COMPARISON (#driveVersionsModal, #driveCompareModal)
+   ===================================================================== */
+#cloudVersionsBtn,
+html[data-theme="dark"] #cloudVersionsBtn{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  min-height:40px !important;
+  border-radius:999px !important;
+  background:#DBE1FF !important;
+  color:#00174B !important;
+  border:0 !important;
+  font-weight:700 !important;
+  box-shadow:none !important;
+}
+html[data-theme="dark"] #cloudVersionsBtn{
+  background:#2563EB !important;
+  color:#EEEFFF !important;
+}
+#cloudVersionsBtn svg{
+  width:16px;
+  height:16px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex-shrink:0;
+}
+#cloudVersionsBtn.hidden,
+html[data-theme="dark"] #cloudVersionsBtn.hidden{
+  display:none !important;
+}
+
+#driveVersionsModal,
+#driveCompareModal{
+  --dv-sheet:#FFFFFF;
+  --dv-low:#EEF3FB;
+  --dv-cont:#E5ECF8;
+  --dv-high:#DCE5F5;
+  --dv-text:#191B23;
+  --dv-muted:#434655;
+  --dv-outline:#C3C6D7;
+  --dv-pri:#2563EB;
+  --dv-on-pri:#FFFFFF;
+  --dv-pri-c:#DBE1FF;
+  --dv-on-pri-c:#00174B;
+  --dv-sec-c:#E3EBFA;
+  --dv-on-sec-c:#182D63;
+  --dv-suc:#006E2D;
+  --dv-suc-c:#DCFCE7;
+  --dv-on-suc-c:#002109;
+  --dv-warn:#904D00;
+  --dv-warn-c:#FEF3C7;
+  --dv-on-warn-c:#2F1500;
+  --dv-err:#DC2626;
+  --dv-on-err:#FFFFFF;
+  --dv-err-c:#FFDAD6;
+  --dv-on-err-c:#93000B;
+}
+html[data-theme="dark"] #driveVersionsModal,
+html[data-theme="dark"] #driveCompareModal{
+  --dv-sheet:#171E2B;
+  --dv-low:#212B3D;
+  --dv-cont:#212B3D;
+  --dv-high:#283347;
+  --dv-text:#E1E2ED;
+  --dv-muted:#C3C6D7;
+  --dv-outline:#434655;
+  --dv-pri:#B4C5FF;
+  --dv-on-pri:#002A78;
+  --dv-pri-c:#2563EB;
+  --dv-on-pri-c:#EEEFFF;
+  --dv-sec-c:#33467E;
+  --dv-on-sec-c:#DBE1FF;
+  --dv-suc:#62DF7D;
+  --dv-suc-c:#005320;
+  --dv-on-suc-c:#7FFC97;
+  --dv-warn:#FFB77D;
+  --dv-warn-c:#6E3900;
+  --dv-on-warn-c:#FFDCC3;
+  --dv-err:#FFB4AB;
+  --dv-on-err:#690005;
+  --dv-err-c:#93000B;
+  --dv-on-err-c:#FFDAD6;
+}
+#driveVersionsModal{z-index:1500 !important}
+#driveCompareModal{z-index:1510 !important}
+body:has(#driveVersionsModal:not(.hidden), #driveCompareModal:not(.hidden)) #liveQuickFabWrap{display:none !important}
+
+:is(#driveVersionsModal,#driveCompareModal) svg{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex-shrink:0;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-sheet,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-sheet{
+  background:var(--dv-sheet) !important;
+  color:var(--dv-text) !important;
+  border:1px solid var(--dv-cont) !important;
+  border-radius:28px 28px 0 0 !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  display:flex !important;
+  flex-direction:column !important;
+  max-height:92dvh !important;
+  box-shadow:none !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-sheet::before{
+  display:none !important;
+  content:none !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-header,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-header{
+  position:sticky !important;
+  top:0 !important;
+  z-index:10 !important;
+  background:var(--dv-sheet) !important;
+  padding:10px 16px 12px !important;
+  margin:0 !important;
+  border-bottom:1px solid var(--dv-cont) !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-handle{
+  width:40px;
+  height:4px;
+  border-radius:999px;
+  background:var(--dv-outline);
+  margin:0 auto;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-row{
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  width:100% !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-start{
+  display:flex !important;
+  align-items:flex-start !important;
+  gap:10px !important;
+  min-width:0 !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-ic{
+  width:40px;
+  height:40px;
+  border-radius:16px;
+  background:var(--dv-pri-c);
+  color:var(--dv-on-pri-c);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-ic svg{width:20px;height:20px}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-copy{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:3px !important;
+  min-width:0 !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-copy h2{
+  font-size:18px !important;
+  font-weight:700 !important;
+  line-height:24px !important;
+  color:var(--dv-text) !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-head-sub{
+  margin:0 !important;
+  font-size:12px !important;
+  line-height:17px !important;
+  color:var(--dv-muted) !important;
+  font-variant-numeric:tabular-nums;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-close,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-close{
+  width:48px !important;
+  height:48px !important;
+  min-width:48px !important;
+  min-height:48px !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:999px !important;
+  background:var(--dv-cont) !important;
+  color:var(--dv-muted) !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  box-shadow:none !important;
+  flex-shrink:0 !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-close svg{width:20px;height:20px}
+:is(#driveVersionsModal,#driveCompareModal) .dv-body{
+  flex:1 1 auto !important;
+  overflow-y:auto !important;
+  padding:16px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+}
+
+/* Loading & Spin */
+@keyframes dvSpin{to{transform:rotate(360deg)}}
+@keyframes dvPulse{0%,100%{opacity:1}50%{opacity:.45}}
+:is(#driveVersionsModal,#driveCompareModal) .dv-spin{
+  width:18px;
+  height:18px;
+  animation:dvSpin 0.9s linear infinite;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-loading-card{
+  border-radius:16px;
+  background:var(--dv-low);
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-loading-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13.5px;
+  font-weight:700;
+  color:var(--dv-text);
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-loading-row svg{color:var(--dv-pri)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-skel{
+  height:52px;
+  border-radius:12px;
+  background:var(--dv-high);
+  animation:dvPulse 1.4s ease-in-out infinite;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-skel-sm{height:38px}
+
+/* Banners & Empty */
+:is(#driveVersionsModal,#driveCompareModal) .dv-banner{
+  border-radius:16px;
+  padding:12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  font-size:13px;
+  font-weight:600;
+  line-height:18px;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-banner-msg{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  flex:1 1 180px;
+  min-width:0;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-banner-msg svg{width:19px;height:19px;margin-top:1px}
+:is(#driveVersionsModal,#driveCompareModal) .dv-banner-warn{background:var(--dv-warn-c);color:var(--dv-on-warn-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-banner-err{background:var(--dv-err-c);color:var(--dv-on-err-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-banner-suc{background:var(--dv-suc-c);color:var(--dv-on-suc-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-empty-card{
+  border-radius:16px;
+  background:var(--dv-low);
+  padding:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-empty-start{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13.5px;
+  color:var(--dv-text);
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-empty-start svg{width:20px;height:20px;color:var(--dv-muted)}
+
+/* Version Cards List */
+#driveVersionsModal .dv-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+#driveVersionsModal .dv-card{
+  border-radius:16px;
+  background:var(--dv-low);
+  border:1px solid transparent;
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+#driveVersionsModal .dv-card.is-verifying{border-color:var(--dv-pri)}
+#driveVersionsModal .dv-card.dv-card-err{
+  background:var(--dv-err-c);
+  color:var(--dv-on-err-c);
+  border-color:var(--dv-err);
+}
+#driveVersionsModal .dv-card-top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+#driveVersionsModal .dv-card-copy{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:0;
+}
+#driveVersionsModal .dv-card-copy h3{
+  margin:0 !important;
+  font-size:15.5px !important;
+  font-weight:700 !important;
+  line-height:21px !important;
+  color:var(--dv-text) !important;
+  font-variant-numeric:tabular-nums;
+}
+#driveVersionsModal .dv-card-err h3{color:var(--dv-on-err-c) !important}
+#driveVersionsModal .dv-card-meta{
+  margin:0 !important;
+  font-size:12px !important;
+  line-height:16px !important;
+  color:var(--dv-muted) !important;
+  font-variant-numeric:tabular-nums;
+}
+#driveVersionsModal .dv-card-err .dv-card-meta,
+#driveVersionsModal .dv-card-err .dv-card-err-msg{
+  color:var(--dv-on-err-c) !important;
+  margin:0 !important;
+  font-size:12px !important;
+  line-height:17px !important;
+}
+#driveVersionsModal .dv-card-err .dv-card-err-msg{font-weight:700 !important}
+#driveVersionsModal .dv-card-err-row{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+}
+#driveVersionsModal .dv-card-err-row svg{width:20px;height:20px;margin-top:2px}
+
+/* Chips */
+:is(#driveVersionsModal,#driveCompareModal) .dv-chips{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:4px 9px;
+  border-radius:999px;
+  font-size:11.5px;
+  font-weight:600;
+  line-height:14px;
+  font-variant-numeric:tabular-nums;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip svg{width:14px;height:14px}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip-suc{background:var(--dv-suc-c);color:var(--dv-on-suc-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip-pri{background:var(--dv-pri-c);color:var(--dv-on-pri-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip-sec{background:var(--dv-sec-c);color:var(--dv-on-sec-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip-warn{background:var(--dv-warn-c);color:var(--dv-on-warn-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip-err{background:var(--dv-err-c);color:var(--dv-on-err-c)}
+:is(#driveVersionsModal,#driveCompareModal) .dv-chip-muted{background:var(--dv-high);color:var(--dv-muted)}
+
+/* Pill Action Buttons (48px min touch target) */
+:is(#driveVersionsModal,#driveCompareModal) .dv-restore-btn,
+:is(#driveVersionsModal,#driveCompareModal) .dv-pill-btn,
+:is(#driveVersionsModal,#driveCompareModal) .dv-load-more,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-restore-btn,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-pill-btn,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-load-more{
+  min-height:48px !important;
+  border-radius:999px !important;
+  border:0 !important;
+  padding:8px 14px !important;
+  font-size:13px !important;
+  font-weight:700 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  flex-shrink:0 !important;
+  width:auto !important;
+  box-shadow:none !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-restore-btn svg,
+:is(#driveVersionsModal,#driveCompareModal) .dv-pill-btn svg{width:16px;height:16px}
+:is(#driveVersionsModal,#driveCompareModal) .dv-btn-pri-c,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-btn-pri-c{
+  background:var(--dv-pri-c) !important;
+  color:var(--dv-on-pri-c) !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-btn-pri,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-btn-pri{
+  background:var(--dv-pri) !important;
+  color:var(--dv-on-pri) !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-btn-warn,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-btn-warn{
+  background:var(--dv-warn-c) !important;
+  color:var(--dv-on-warn-c) !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) .dv-btn-surf,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal) .dv-btn-surf{
+  background:var(--dv-sheet) !important;
+  color:var(--dv-text) !important;
+}
+#driveVersionsModal .dv-load-more,
+html[data-theme="dark"] #driveVersionsModal .dv-load-more{
+  width:100% !important;
+  background:var(--dv-cont) !important;
+  color:var(--dv-text) !important;
+}
+:is(#driveVersionsModal,#driveCompareModal) button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Compare Table Card */
+#driveCompareModal .dv-table-card{
+  border-radius:20px;
+  background:var(--dv-low);
+  padding:12px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+#driveCompareModal .dv-t-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);
+  align-items:center;
+  gap:6px;
+  padding:8px 0;
+  border-bottom:1px solid color-mix(in srgb,var(--dv-outline) 35%,transparent);
+}
+#driveCompareModal .dv-t-row.dv-t-head{
+  padding-top:2px;
+  border-bottom-color:var(--dv-outline);
+  font-size:11.5px;
+  font-weight:700;
+  color:var(--dv-muted);
+}
+#driveCompareModal .dv-t-row.dv-t-last{border-bottom:0}
+#driveCompareModal .dv-t-lbl{font-size:13px;font-weight:700;color:var(--dv-text)}
+#driveCompareModal .dv-t-center{text-align:center}
+#driveCompareModal .dv-t-end{display:flex;justify-content:flex-end;text-align:left}
+#driveCompareModal .dv-t-pri{color:var(--dv-pri)}
+#driveCompareModal .dv-t-muted{color:var(--dv-muted);font-variant-numeric:tabular-nums}
+#driveCompareModal .dv-t-sm{font-size:12px;line-height:16px}
+#driveCompareModal .dv-val-pill{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 9px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+#driveCompareModal .dv-val-box{
+  display:inline-flex;
+  padding:3px 7px;
+  border-radius:10px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+#driveCompareModal .dv-val-pri{background:var(--dv-pri-c);color:var(--dv-on-pri-c)}
+#driveCompareModal .dv-val-warn{background:var(--dv-warn-c);color:var(--dv-on-warn-c)}
+#driveCompareModal .dv-val-plain{font-size:13px;font-weight:700;color:var(--dv-muted);font-variant-numeric:tabular-nums}
+#driveCompareModal .dv-val-muted{font-size:12px;color:var(--dv-muted)}
+#driveCompareModal .dv-table-note{
+  margin:6px 0 0 !important;
+  font-size:11.5px !important;
+  line-height:16px !important;
+  color:var(--dv-muted) !important;
+}
+
+/* Destructive Changes & Summary & Damaged Box */
+#driveCompareModal .dv-danger-card{
+  border-radius:16px;
+  background:var(--dv-err-c);
+  color:var(--dv-on-err-c);
+  padding:12px;
+}
+#driveCompareModal .dv-danger-row{display:flex;align-items:flex-start;gap:8px}
+#driveCompareModal .dv-danger-row svg{width:20px;height:20px;margin-top:1px}
+#driveCompareModal .dv-danger-copy{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;text-align:right}
+#driveCompareModal .dv-danger-copy h3{margin:0 !important;font-size:14.5px !important;font-weight:700 !important;color:inherit !important}
+#driveCompareModal .dv-shift-lines{margin:0 !important;padding:0 !important;list-style:none !important;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:17px;font-variant-numeric:tabular-nums;text-align:right}
+#driveCompareModal .dv-link-btn{
+  align-self:flex-start;
+  background:transparent !important;
+  border:0 !important;
+  padding:2px 0 !important;
+  min-height:32px !important;
+  color:inherit !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  text-decoration:underline !important;
+  box-shadow:none !important;
+  width:auto !important;
+}
+#driveCompareModal .dv-summary-card{
+  border-radius:16px;
+  background:var(--dv-low);
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+#driveCompareModal .dv-sum-item{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  font-weight:700;
+  color:var(--dv-text);
+  font-variant-numeric:tabular-nums;
+}
+#driveCompareModal .dv-sum-item svg{width:17px;height:17px}
+#driveCompareModal .dv-sum-suc svg{color:var(--dv-suc)}
+#driveCompareModal .dv-sum-warn svg{color:var(--dv-warn)}
+#driveCompareModal .dv-sum-muted{color:var(--dv-muted);font-weight:500}
+#driveCompareModal .dv-sum-block{display:flex;flex-direction:column;gap:3px}
+#driveCompareModal .dv-sum-sub{
+  margin:0 !important;
+  padding-inline-start:25px;
+  font-size:12px !important;
+  color:var(--dv-muted) !important;
+  font-variant-numeric:tabular-nums;
+}
+#driveCompareModal .dv-damaged-box{
+  border-radius:16px;
+  background:var(--dv-low);
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+#driveCompareModal .dv-damaged-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  font-size:13px;
+}
+#driveCompareModal .dv-damaged-box p{margin:0;font-size:12px;color:var(--dv-muted)}
+#driveCompareModal .dv-safety-box{
+  border-radius:16px;
+  background:var(--dv-cont);
+  padding:10px 12px;
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  color:var(--dv-muted);
+}
+#driveCompareModal .dv-safety-box svg{width:16px;height:16px;margin-top:2px}
+#driveCompareModal .dv-safety-box p{margin:0 !important;font-size:12px !important;line-height:17px !important;color:inherit !important}
+
+/* Sticky Footer */
+#driveCompareModal .dv-footer{
+  position:sticky !important;
+  bottom:0 !important;
+  z-index:10 !important;
+  background:var(--dv-sheet) !important;
+  border-top:1px solid var(--dv-cont) !important;
+  padding:12px 16px 18px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
+}
+#driveCompareModal .dv-foot-btn,
+html[data-theme="dark"] #driveCompareModal .dv-foot-btn{
+  width:100% !important;
+  min-height:48px !important;
+  border-radius:999px !important;
+  border:0 !important;
+  padding:10px 16px !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:7px !important;
+  box-shadow:none !important;
+  margin:0 !important;
+}
+#driveCompareModal .dv-foot-btn svg{width:17px;height:17px}
+#driveCompareModal .dv-foot-err,
+html[data-theme="dark"] #driveCompareModal .dv-foot-err{background:var(--dv-err) !important;color:var(--dv-on-err) !important}
+#driveCompareModal .dv-foot-pri,
+html[data-theme="dark"] #driveCompareModal .dv-foot-pri{background:var(--dv-pri) !important;color:var(--dv-on-pri) !important}
+#driveCompareModal .dv-foot-pri-c,
+html[data-theme="dark"] #driveCompareModal .dv-foot-pri-c{background:var(--dv-pri-c) !important;color:var(--dv-on-pri-c) !important}
+#driveCompareModal .dv-foot-surf,
+html[data-theme="dark"] #driveCompareModal .dv-foot-surf{background:var(--dv-cont) !important;color:var(--dv-text) !important}
+#driveCompareModal .dv-dl-blocked{margin:0;text-align:center;font-size:11.5px;color:var(--dv-muted)}
+
+:is(#driveVersionsModal,#driveCompareModal).hidden,
+html[data-theme="dark"] :is(#driveVersionsModal,#driveCompareModal).hidden{
+  display:none !important;
+}
+@media (prefers-reduced-motion: reduce){
+  :is(#driveVersionsModal,#driveCompareModal) .dv-spin,
+  :is(#driveVersionsModal,#driveCompareModal) .dv-skel{
+    animation:none !important;
+  }
+}
+
 #shiftModal .hidden,
 html[data-theme="dark"] #shiftModal .hidden{
   display:none !important;

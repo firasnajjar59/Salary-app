@@ -1528,12 +1528,12 @@ window.currentShiftRef=(shiftId,tripId='')=>{
 window.mergedShiftIds=()=>[...mergedIds.keys()].filter(id=>!shifts.some(sh=>sh?.id===id));
 
 // full מכילה את כל המידע של poor. הזהות היא של הראשונה, אלא אם רק השנייה כבר יוצאה ליומן.
-function mergeDuplicate(first,second,full){
+function mergeDuplicate(first,second,full,links=mergedIds){
   const poor=full===first?second:first;
   const exported=sh=>sh.icsExportedSeq!==undefined && sh.icsExportedSeq!==null;
   const keep=!first.id || (second.id && exported(second) && !exported(first)) ? second : first;
   const drop=keep===first?second:first;
-  const link=(from,to)=>{ if(from && to && from!==to) mergedIds.set(from,to); };
+  const link=(from,to)=>{ if(from && to && from!==to) links.set(from,to); };
   link(drop.id,keep.id);
   if(Array.isArray(poor.trips) && Array.isArray(full.trips)) poor.trips.forEach((t,i)=>link(t?.id,full.trips[i]?.id));
   if(keep===full) return full;
@@ -1545,17 +1545,17 @@ function mergeDuplicate(first,second,full){
 }
 
 // מוחק רק רשומה שכל המידע שלה נמצא ברשומה שנשארת. כששתיהן מכילות מידע שונה, שתיהן נשארות.
-function dedupeShifts(list){
+function dedupeShifts(list,links=mergedIds){
   const kept=[], bySignature=new Map();
   (Array.isArray(list)?list:[]).forEach(sh=>{
     const sig=shiftSignature(sh);
     const same=(bySignature.get(sig)||[]).filter(i=>kept[i]);
     bySignature.set(sig,same);
     const fuller=same.find(i=>hasAllInfoOf(kept[i],sh,DEDUPE_IGNORED));
-    if(fuller!==undefined){ kept[fuller]=mergeDuplicate(kept[fuller],sh,kept[fuller]); return; }
+    if(fuller!==undefined){ kept[fuller]=mergeDuplicate(kept[fuller],sh,kept[fuller],links); return; }
     const poorer=same.filter(i=>hasAllInfoOf(sh,kept[i],DEDUPE_IGNORED));
     if(!poorer.length){ same.push(kept.push(sh)-1); return; }
-    const merged=poorer.reduceRight((full,i)=>mergeDuplicate(kept[i],full,full),sh);
+    const merged=poorer.reduceRight((full,i)=>mergeDuplicate(kept[i],full,full,links),sh);
     poorer.forEach(i=>{ kept[i]=null; });
     kept[poorer[0]]=merged;
   });
@@ -1704,7 +1704,7 @@ function startEmptyAfterDamagedShifts(){
   const driveOn=getDriveBackupMeta().connected;
   if(!confirm('להתחיל עם רשימת משמרות ריקה?\nעותק של הנתונים הפגומים יישמר במכשיר.'+(driveOn?'\n\nהגיבוי האוטומטי ל-Google Drive יכובה, כדי שלא ידרוס את הגיבוי הקיים.':''))) return;
   assertUnlocked();
-  replaceDamagedShifts({...(driveOn?driveMetaChange({autoBackup:false}):{}),[KEY_SHIFTS]:'[]'});
+  replaceDamagedShifts({...forgetCloudBackupChange(driveOn?{autoBackup:false}:{}),[KEY_SHIFTS]:'[]'});
   location.reload();
 }
 
@@ -9703,6 +9703,14 @@ function backupBlockedReason(){
   return shiftsStorageBroken || !readStoredShifts().ok ? 'נתוני המשמרות במכשיר פגומים.' : '';
 }
 
+// גיבוי שחסר בו מידע שיש במכשיר, או שאי אפשר יהיה לשחזר ממנו, לא מחליף גיבוי קיים בלי אישור.
+function isBackupIncomplete(payload){
+  const unreadable=[KEY_SETTINGS,KEY_PAYSLIPS,KEY_DD_TABLES,PERSONAL_EVENTS_KEY,CALENDAR_PREFS_KEY,APP_THEME_KEY,APP_FONT_KEY,APP_GOAL_KEY,APP_LEAVE_BAL_KEY,APP_REPORT_TPL_KEY]
+    .some(k=>{ try{ JSON.parse(localStorage.getItem(k)||'0'); return false; }catch(_){ return true; } });
+  if(unreadable || !validateBackupPayload(payload)) return true;
+  try{ assertBackupRecords(payload); return false; }catch(_){ return true; }
+}
+
 function buildBackupPayload(){
   let shiftsData=[], settingsData={}, payslipsData={}, ddTablesData={};
   let personalEventsData=[], calendarPrefsData={}, themeData={}, fontsData={};
@@ -9777,6 +9785,14 @@ function getDriveBackupMeta(){
 
 function driveMetaChange(patch){ return {[KEY_DRIVE_BACKUP]:JSON.stringify({...getDriveBackupMeta(),...patch})}; }
 
+// הנתונים במכשיר הוחלפו או נמחקו, ולכן אינם המשך של הגיבוי שבענן: הגיבוי הבא לא ידרוס אותו בלי אישור.
+function forgetCloudBackupChange(patch={}){
+  return localStorage.getItem(KEY_DRIVE_BACKUP)===null ? {} : driveMetaChange({lastSyncedCloudModifiedAt:'',lastUploadExportedAt:'',...patch});
+}
+function forgetCloudBackup(){
+  Object.entries(forgetCloudBackupChange()).forEach(([k,v])=>localStorage.setItem(k,v));
+}
+
 function saveDriveBackupMeta(patch){
   const current=getDriveBackupMeta();
   const next={...current,...patch};
@@ -9793,8 +9809,31 @@ function formatBackupDate(value){
   catch(e){return d.toLocaleString('he-IL');}
 }
 
+// paused: למה הגיבוי האוטומטי לא החליף את הגיבוי שבענן. נשמר עד גיבוי שהצליח או שחזור מהענן.
+function drivePausedInfo(risk,remoteInfo){
+  return {reason:risk.unreadable?'unreadable':risk.incomplete?'incomplete':'other',shifts:Number(remoteInfo.shiftCount)||0,at:String(remoteInfo.modifiedTime||'')};
+}
+function drivePausedText({reason,shifts,at}){
+  const when=at ? ` מ־${formatBackupDate(at)}` : '';
+  const count=shifts===1 ? 'משמרת אחת' : `${shifts} משמרות`;
+  const why=reason==='unreadable' ? `לא ניתן לקרוא את הגיבוי שבענן${when}.`
+    : reason==='incomplete' ? `חלק מהנתונים במכשיר פגומים, ולכן הם לא מחליפים את הגיבוי שבענן (${count}${when}).`
+    : `בענן יש גיבוי עם ${count}${when}, שאינו ממשיך את הנתונים במכשיר הזה.`;
+  return `${why} הוא לא נדרס. עד שתבחר, שינויים חדשים לא מגובים.`;
+}
+function renderDrivePausedBanner(){
+  const {connected,autoBackup,paused}=getDriveBackupMeta();
+  const show=!!connected && autoBackup!==false && !!paused && typeof paused==='object';
+  const html=show ? `<strong>⚠ הגיבוי האוטומטי מושהה</strong><div class="shift-warning-item">${escapeHtml(drivePausedText(paused))}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${paused.reason==='unreadable'?'':'<button type="button" class="secondary" onclick="document.getElementById(\'cloudRestoreBtn\').click()">שחזר מהענן</button>'}<button type="button" class="secondary" onclick="document.getElementById('cloudBackupBtn').click()">גבה עכשיו</button></div>` : '';
+  document.querySelectorAll('[data-drive-paused]').forEach(el=>{
+    el.classList.toggle('hidden',!show);
+    el.innerHTML=html;
+  });
+}
+
 function renderCloudBackupStatus(extra=''){
   setRecoveryStatus(extra);
+  renderDrivePausedBanner();
   const meta=getDriveBackupMeta();
   const connected=!!meta.connected;
   const autoOn=meta.autoBackup!==false;
@@ -9802,6 +9841,7 @@ function renderCloudBackupStatus(extra=''){
   const connBtn=$('connectDriveBtn');
   if(connBtn) connBtn.textContent=connected ? 'החלף חשבון / חבר מחדש' : 'חבר Google Drive';
   $('disconnectDriveBtn')?.classList.toggle('hidden',!connected);
+  $('cloudVersionsBtn')?.classList.toggle('hidden',!connected);
   $('driveAutoBackupWrap')?.classList.toggle('hidden',!connected);
   if($('driveAutoBackupToggle')) $('driveAutoBackupToggle').checked=autoOn;
 
@@ -9828,12 +9868,14 @@ function initDriveTokenClient(){
         const message=response?.error ? `שגיאת הרשאה: ${response.error}` : 'לא התקבלה הרשאה מ-Google.';
         renderCloudBackupStatus(message);
         drivePendingAction=null;
+        settleDriveAccess();
         return;
       }
       driveAccessToken=response.access_token;
       driveTokenExpiresAt=Date.now()+(Number(response.expires_in||3600)*1000);
       const action=drivePendingAction;
       drivePendingAction=null;
+      settleDriveAccess();
       const prevMeta=getDriveBackupMeta();
       saveDriveBackupMeta({connected:true,autoBackup:prevMeta.autoBackup===false?false:true});
       try{
@@ -9850,10 +9892,24 @@ function initDriveTokenClient(){
     error_callback:error=>{
       console.error('Google OAuth error',error);
       drivePendingAction=null;
+      settleDriveAccess();
       renderCloudBackupStatus('לא ניתן לפתוח את הרשאת Google כרגע');
     }
   });
   return true;
+}
+
+let driveAccessWaiters=[];
+function settleDriveAccess(){ driveAccessWaiters.splice(0).forEach(resolve=>resolve(driveTokenValid())); }
+// חייבת להיקרא ישירות מלחיצה של המשתמש, בלי await לפניה: בדפדפן נפתח חלון של Google.
+function ensureDriveAccess(){
+  if(driveTokenValid()) return Promise.resolve(true);
+  return new Promise(resolve=>{
+    driveAccessWaiters.push(resolve);
+    const pending=requestDriveAccess('versions',true);
+    if(pending?.then) pending.then(settleDriveAccess,settleDriveAccess);
+    else if(drivePendingAction!=='versions') settleDriveAccess(); // שירות Google לא נטען
+  });
 }
 
 async function requestNativeDriveAccess(action,interactive=true){
@@ -9941,6 +9997,7 @@ async function disconnectGoogleDrive(){
   saveDriveBackupMeta({
     connected:false,
     autoBackup:false,
+    paused:null,
     lastBackupAt:meta.lastBackupAt||''
   });
   renderCloudBackupStatus('נותק — לא יתבצעו גיבויים מהתקנה זו');
@@ -9948,35 +10005,55 @@ async function disconnectGoogleDrive(){
 }
 
 async function driveFetch(url,options={}){
-  if(!driveTokenValid()) throw new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב על הפעולה כדי להתחבר מחדש.');
+  if(!driveTokenValid()) throw Object.assign(new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב על הפעולה כדי להתחבר מחדש.'),{status:401});
   const headers=new Headers(options.headers||{});
   headers.set('Authorization',`Bearer ${driveAccessToken}`);
   const response=await fetch(url,{...options,headers});
   if(response.status===401){
     driveAccessToken=''; driveTokenExpiresAt=0;
     window.SalaryNativeBridge?.googleDriveClearToken?.(false);
-    throw new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב כדי להתחבר מחדש.');
+    throw Object.assign(new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב כדי להתחבר מחדש.'),{status:401});
   }
   if(!response.ok){
     let detail='';
     try{detail=(await response.json())?.error?.message||'';}catch(e){}
-    throw new Error(detail ? `Google Drive: ${detail}` : `Google Drive החזיר שגיאה ${response.status}.`);
+    throw Object.assign(new Error(detail ? `Google Drive: ${detail}` : `Google Drive החזיר שגיאה ${response.status}.`),{status:response.status});
   }
   return response;
 }
 
-async function findDriveBackup(){
+// כל גיבוי הוא קובץ נפרד באותו שם, מהחדש לישן. גרסאות ישנות של האפליקציה קוראות תמיד את החדש ביותר.
+async function listDriveBackups(pageToken=''){
   const params=new URLSearchParams({
     spaces:'appDataFolder',
     q:`name='${DRIVE_BACKUP_FILE.replaceAll("'","\\'")}' and trashed=false`,
-    fields:'files(id,name,modifiedTime,size)',
+    fields:'nextPageToken,files(id,name,modifiedTime,size,sha256Checksum,appProperties)',
     orderBy:'modifiedTime desc',
-    pageSize:'10'
+    pageSize:'100',
+    ...(pageToken?{pageToken}:{})
   });
   const r=await driveFetch(`https://www.googleapis.com/drive/v3/files?${params}`);
   const data=await r.json();
-  return Array.isArray(data.files) && data.files.length ? data.files[0] : null;
+  return {files:Array.isArray(data.files) ? data.files : [],next:data.nextPageToken||''};
 }
+async function listAllDriveBackups(){
+  const files=[];
+  let next='';
+  do{
+    const page=await listDriveBackups(next);
+    files.push(...page.files);
+    next=page.next;
+  }while(next);
+  return files;
+}
+
+async function findDriveBackup(){
+  const {files}=await listDriveBackups();
+  return files.find(f=>!isEmptyDriveFile(f)) || files[0] || null;
+}
+
+// קובץ שנוצר, והאפליקציה נסגרה לפני שהועלה אליו תוכן
+function isEmptyDriveFile(file){ return String(file?.size)==='0'; }
 
 async function inspectDriveBackupFile(file){
   if(!file || !file.id) return null;
@@ -9996,9 +10073,9 @@ async function inspectDriveBackupFile(file){
       shiftCount:Number.isFinite(shiftCount)?shiftCount:0
     };
   }catch(error){
+    if(!(error instanceof SyntaxError)) throw error; // הורדה שנכשלה אינה גיבוי ריק או פגום
     return {
       file,
-      error,
       payload:null,
       modifiedTime:file.modifiedTime||'',
       exportedAt:file.modifiedTime||'',
@@ -10009,33 +10086,24 @@ async function inspectDriveBackupFile(file){
   }
 }
 
-function evaluateDriveOverwriteRisk(remoteInfo,localShiftCount){
-  if(!remoteInfo) return {conflict:false};
-  const localDeviceId=getDriveDeviceId();
+// האם הגיבוי שבענן הוא זה שהמכשיר הזה העלה או שחזר לאחרונה, ולכן הנתונים כאן הם ההמשך שלו.
+// מספר המשמרות, הגודל והשעון של המכשיר אינם ראיה: מחיקה מכוונת מגובה כרגיל.
+function isKnownCloudBackup(remoteInfo){
   const meta=getDriveBackupMeta();
-  const lastKnownMs=Math.max(
-    Date.parse(meta.lastSyncedCloudModifiedAt||'')||0,
-    Date.parse(meta.lastBackupAt||'')||0,
-    Date.parse(meta.lastCloudRestoreAt||'')||0
-  );
-  const remoteMs=Date.parse(remoteInfo.modifiedTime||remoteInfo.exportedAt||'')||0;
-  const isOtherSource=remoteInfo.sourceDeviceId
-    ? (remoteInfo.sourceDeviceId!==localDeviceId)
-    : (remoteMs>lastKnownMs+60000);
-  const isRemoteNewer=remoteMs>lastKnownMs+30000;
-  const hasMoreShifts=remoteInfo.shiftCount>localShiftCount;
-  const wouldWipeWithEmpty=localShiftCount===0 && remoteInfo.shiftCount>0;
+  const remoteMs=Date.parse(remoteInfo.modifiedTime)||0;
+  const fromHere=remoteInfo.sourceDeviceId===getDriveDeviceId();
+  if(remoteMs && remoteMs===Date.parse(meta.lastSyncedCloudModifiedAt)) return true;
+  // העלאה שהצליחה, אבל התשובה לא הגיעה
+  if(fromHere && meta.lastUploadExportedAt && remoteInfo.payload?.exportedAt===meta.lastUploadExportedAt) return true;
+  // חיבור מגרסה ישנה, שעוד לא שמרה את זמן הגיבוי שבענן
+  return meta.lastSyncedCloudModifiedAt===undefined && (fromHere || !remoteInfo.sourceDeviceId)
+    && remoteMs<=(Date.parse(meta.lastBackupAt)||0)+30000;
+}
 
-  if(wouldWipeWithEmpty){
-    return {conflict:true,kind:'empty_local',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
-  }
-  if(isOtherSource && (isRemoteNewer || hasMoreShifts)){
-    return {conflict:true,kind:'other_source',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
-  }
-  if(isRemoteNewer && hasMoreShifts){
-    return {conflict:true,kind:'remote_newer',isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
-  }
-  return {conflict:false,isOtherSource,isRemoteNewer,hasMoreShifts,remoteInfo};
+function evaluateDriveOverwriteRisk(remoteInfo,payload,incomplete=isBackupIncomplete(payload)){
+  const unreadable=!validateBackupPayload(remoteInfo.payload);
+  const emptyLocal=!payload.data.shifts?.length && remoteInfo.shiftCount>0;
+  return {conflict:unreadable || incomplete || emptyLocal || !isKnownCloudBackup(remoteInfo),unreadable,incomplete};
 }
 
 async function handleDriveConnected(){
@@ -10043,10 +10111,11 @@ async function handleDriveConnected(){
   const localPayload=buildBackupPayload();
   const localCount=Array.isArray(localPayload?.data?.shifts)?localPayload.data.shifts.length:0;
   const existingFile=await findDriveBackup();
-  if(!existingFile){
+  if(!existingFile || isEmptyDriveFile(existingFile)){
     if(localCount>0){
       await backupToDrive(false);
     }else{
+      saveDriveBackupMeta({paused:null});
       renderCloudBackupStatus('חובר בהצלחה (אין עדיין גיבוי בענן)');
     }
     return;
@@ -10063,6 +10132,7 @@ async function handleDriveConnected(){
       applyBackupPayload(remoteInfo.payload,{
         connected:true,
         autoBackup:true,
+        paused:null,
         lastCloudRestoreAt:new Date().toISOString(),
         lastSyncedCloudModifiedAt:remoteInfo.modifiedTime||new Date().toISOString()
       });
@@ -10071,28 +10141,127 @@ async function handleDriveConnected(){
       return;
     }
   }
+  // גם בחיבור לחשבון אחר: מה שנאמר על הגיבוי בחשבון הקודם כבר לא נכון
+  const risk=evaluateDriveOverwriteRisk(remoteInfo,localPayload);
+  saveDriveBackupMeta({paused:risk.conflict?drivePausedInfo(risk,remoteInfo):null});
   renderCloudBackupStatus(`מחובר! בענן יש גיבוי מ־${src} (${rCount} משמרות, ${when}). בחר «גבה עכשיו» או «שחזר מהענן».`);
 }
 
-async function createDriveBackupFile(){
-  const r=await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,modifiedTime',{
+const DRIVE_BACKUPS_KEPT=10; // הגיבויים האחרונים
+const DRIVE_DEVICES_KEPT=10; // ובנוסף האחרון מכל מכשיר. התקנה מחדש יוצרת מזהה חדש, ולכן יש תקרה
+const DRIVE_REPLACED_KEPT_MS=90*24*60*60*1000; // גיבוי שהמשתמש אישר לגבות מעליו למרות האזהרה
+// כבוי עד שיהיה מסך לשחזור גרסאות קודמות: אין למחוק גרסה שהמשתמש עוד לא יכול לראות.
+let driveCleanupEnabled=false;
+
+// השם, התוכן והפרטים נשלחים בבקשה אחת: סגירה באמצע לא משאירה קובץ ריק ולא נוגעת בגיבוי קודם.
+async function createDriveBackup(payload,text,{incomplete,replaces}){
+  const metadata={name:DRIVE_BACKUP_FILE,parents:['appDataFolder'],mimeType:'application/json',appProperties:{
+    deviceId:payload.sourceDeviceId,platform:payload.sourcePlatform,shiftCount:String(payload.shiftCount),exportedAt:payload.exportedAt,
+    sha256:await sha256Hex(text),...(incomplete?{incomplete:'1'}:{}),...(replaces?{replaces}:{})
+  }};
+  const boundary='salary-'+Math.random().toString(36).slice(2);
+  const part=json=>`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${json}\r\n`;
+  const r=await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime',{
     method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:DRIVE_BACKUP_FILE,parents:['appDataFolder'],mimeType:'application/json'})
+    headers:{'Content-Type':`multipart/related; boundary=${boundary}`},
+    body:`${part(JSON.stringify(metadata))}${part(text)}--${boundary}--`
   });
   return r.json();
 }
 
-async function uploadDriveBackup(fileId,payload){
-  const r=await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,modifiedTime`,{
-    method:'PATCH',
-    headers:{'Content-Type':'application/json;charset=utf-8'},
-    body:JSON.stringify(payload)
-  });
-  return r.json();
+async function sha256Hex(text){
+  try{
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+    return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(_){ return ''; }
 }
 
-async function backupToDrive(silent=false){
+async function downloadDriveFile(id){
+  return (await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).text();
+}
+async function deleteDriveFile(id){
+  await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`,{method:'DELETE'});
+}
+
+// גיבוי נחשב שמור רק אחרי שנקרא בחזרה ונמצא זהה למה שנשלח
+async function verifyDriveBackup(file,text){
+  if(await downloadDriveFile(file.id)===text) return;
+  await deleteDriveFile(file.id).catch(()=>{}); // רק הקובץ שנוצר עכשיו, ושידוע שאינו מה שנשלח
+  throw new Error('הקובץ שנשמר בענן לא זהה לנתונים שנשלחו. הגיבויים הקודמים לא שונו. נסה שוב.');
+}
+
+// מי יצר את הגיבוי, או null כשהתקינות או המקור אינם ודאיים. קובץ כזה אינו נמחק ואינו נספר.
+// גרסה ישנה של האפליקציה יכולה להחליף תוכן בלי לעדכן את הפרטים, ולכן סומכים עליהם רק כשהחתימה תואמת.
+async function identifyDriveBackup(file){
+  const info=file.appProperties||{};
+  if(info.incomplete) return null;
+  if(info.deviceId && info.sha256 && info.sha256===file.sha256Checksum) return info.deviceId;
+  if(isEmptyDriveFile(file)) return null;
+  const {payload}=await inspectDriveBackupFile(file);
+  if(!validateBackupPayload(payload)) return null;
+  try{ assertBackupRecords(payload); }catch(_){ return null; }
+  return typeof payload.sourceDeviceId==='string' && payload.sourceDeviceId ? payload.sourceDeviceId : null;
+}
+
+// הגיבוי שאושר לגבות מעליו, וגם זה שמצביע עליו: מזהה → עד מתי נשמר. הגיל נמדד רק לפי השעון של Drive
+function heldDriveBackups(files,now){
+  const held=new Map();
+  files.forEach(f=>{
+    if(!f.appProperties?.replaces) return;
+    const made=Date.parse(f.modifiedTime);
+    if(now-made>DRIVE_REPLACED_KEPT_MS) return;
+    [f.id,f.appProperties.replaces].forEach(id=>held.set(id,Math.max(held.get(id)||0,made+DRIVE_REPLACED_KEPT_MS)));
+  });
+  return held;
+}
+
+// רץ רק אחרי שגיבוי חדש ומלא אומת (saved), ומוחק רק גיבויים שתקינותם ומקורם ודאיים.
+async function pruneDriveBackups(files,saved){
+  if(files.length<=DRIVE_BACKUPS_KEPT) return;
+  const known=[];
+  for(const file of files){
+    const deviceId=await identifyDriveBackup(file);
+    if(deviceId) known.push({file,deviceId});
+  }
+  if(!known.some(k=>k.file.id===saved.id)) return; // גם כשהמשתמש אישר גיבוי חסר: הקודמים נשארים
+  const held=heldDriveBackups(files,Date.parse(files.find(f=>f.id===saved.id).modifiedTime));
+  const devices=new Set(known.slice(0,DRIVE_BACKUPS_KEPT).map(k=>k.deviceId));
+  const extra=known.slice(DRIVE_BACKUPS_KEPT).filter(k=>{
+    const lastOfDevice=!devices.has(k.deviceId) && devices.size<DRIVE_DEVICES_KEPT;
+    if(lastOfDevice) devices.add(k.deviceId);
+    return !lastOfDevice && !held.has(k.file.id);
+  });
+  for(const {file} of extra) await deleteDriveFile(file.id);
+}
+
+// הגיבוי כבר שמור ומאומת. כשל מכאן והלאה אינו כישלון של הגיבוי.
+async function afterDriveBackupSaved(saved){
+  const files=await listAllDriveBackups();
+  if(!files.some(f=>f.id===saved.id)) return; // הרשימה עוד לא התעדכנה
+  const newest=files[0];
+  if(newest.id!==saved.id){ // מכשיר אחר גיבה באותו זמן. שני הגיבויים נשמרו
+    const remoteInfo=await inspectDriveBackupFile(newest);
+    saveDriveBackupMeta({paused:drivePausedInfo({unreadable:!validateBackupPayload(remoteInfo.payload)},remoteInfo)});
+    return;
+  }
+  if(driveCleanupEnabled) await pruneDriveBackups(files,saved);
+}
+
+// גיבוי אחד בכל רגע. כישלון אוטומטי מוצג בסטטוס; כישלון ידני גם נזרק, כדי שהמשתמש יקבל הודעה.
+let driveBackupQueue=Promise.resolve();
+function backupToDrive(silent=false){
+  const run=driveBackupQueue.then(()=>runDriveBackup(silent)).catch(e=>{
+    console.error('Google Drive backup failed',e);
+    const message='הגיבוי לא הושלם. '+driveErrorText(e,'הגיבוי ל-Google Drive נכשל.');
+    renderCloudBackupStatus(message);
+    if(silent) return null;
+    throw new Error(message);
+  });
+  driveBackupQueue=run.catch(()=>{});
+  return run;
+}
+
+async function runDriveBackup(silent){
   const meta=getDriveBackupMeta();
   if(silent && (!meta.connected || meta.autoBackup===false)) return null;
   const blocked=backupBlockedReason();
@@ -10104,61 +10273,91 @@ async function backupToDrive(silent=false){
   }
   if(!silent) renderCloudBackupStatus('בודק גיבוי קיים בענן...');
   const localCount=Array.isArray(payload?.data?.shifts)?payload.data.shifts.length:0;
-  let file=await findDriveBackup();
+  const file=await findDriveBackup();
+  let known={}, replaces='';
+  const incomplete=isBackupIncomplete(payload);
 
-  if(file){
+  if(file && !isEmptyDriveFile(file)){
     const remoteInfo=await inspectDriveBackupFile(file);
-    const risk=evaluateDriveOverwriteRisk(remoteInfo,localCount);
+    const risk=evaluateDriveOverwriteRisk(remoteInfo,payload,incomplete);
     if(risk.conflict){
       const when=formatBackupDate(remoteInfo?.modifiedTime);
       const src=remoteInfo?.sourcePlatform||'התקנה אחרת';
-      const rCount=remoteInfo?.shiftCount||0;
+      const rCount=risk.unreadable ? 'לא ניתן לקרוא' : (remoteInfo?.shiftCount||0);
+      const damaged=risk.incomplete ? 'חלק מהנתונים במכשיר פגומים, והגיבוי מכאן לא יהיה מלא.' : '';
       if(silent){
-        renderCloudBackupStatus(`⚠️ גיבוי אוטומטי הושהה כדי לא לדרוס גיבוי מ־${src} (${rCount} משמרות, ${when}). לחץ «שחזר מהענן» או «נתק Google Drive».`);
+        saveDriveBackupMeta({paused:drivePausedInfo(risk,remoteInfo)});
+        renderCloudBackupStatus(`⚠️ גיבוי אוטומטי הושהה כדי לא לדרוס גיבוי מ־${src} (${risk.unreadable?rCount:rCount+' משמרות'}, ${when}). ${damaged?damaged+' ':''}לחץ «שחזר מהענן», «גבה עכשיו» או «נתק Google Drive».`);
         return null;
       }
       const msg=
         `⚠️ שים לב — הגנה מדריסת גיבוי!\n\n`
         +`בענן קיים גיבוי מ־${src}\n`
         +`תאריך: ${when}\n`
-        +`משמרות בענן: ${rCount} · משמרות כאן: ${localCount}\n\n`
-        +`האם אתה בטוח שברצונך לדרוס את הגיבוי שבענן בנתונים מכאן?\n`
+        +`משמרות בענן: ${rCount} · משמרות כאן: ${localCount}\n`
+        +(damaged?`${damaged}\n`:'')
+        +`\nהאם אתה בטוח שברצונך לדרוס את הגיבוי שבענן בנתונים מכאן?\n`
         +`(כדי לקבל את הנתונים מהענן — לחץ «ביטול» ואז «שחזר מהענן».)`;
+      assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
       if(!confirm(msg)){
         renderCloudBackupStatus('הגיבוי בוטל — הגיבוי בענן נשמר ללא שינוי');
         return null;
+      }
+      replaces=file.id;
+    }else{
+      known={lastSyncedCloudModifiedAt:file.modifiedTime};
+      // שום דבר לא השתנה: עוד עותק זהה רק היה דוחק החוצה גרסאות קודמות
+      if(JSON.stringify(remoteInfo.payload.data)===JSON.stringify(payload.data)){
+        saveDriveBackupMeta({...known,lastBackupAt:new Date().toISOString(),paused:null});
+        renderCloudBackupStatus('הגיבוי הושלם (אין שינויים מאז הגיבוי הקודם)');
+        return file;
       }
     }
   }
 
   if(!silent) renderCloudBackupStatus('מגבה...');
-  if(!file) file=await createDriveBackupFile();
-  const uploaded=await uploadDriveBackup(file.id,payload);
+  // ל-Drive אין כתיבה מותנית. בדיקה חוזרת צמוד להעלאה מצמצמת את החלון שבו מכשיר אחר כתב בינתיים.
+  const latest=await findDriveBackup();
+  if(latest?.id!==file?.id || latest?.modifiedTime!==file?.modifiedTime) throw new Error('הגיבוי בענן השתנה בינתיים ממקום אחר, ולא נדרס. נסה שוב.');
+  // נרשם לפני ההעלאה: אם התשובה לא תגיע, הגיבוי הבא יזהה שהקובץ בענן הוא שלנו
+  try{ saveDriveBackupMeta({...known,lastUploadExportedAt:payload.exportedAt}); }catch(_){}
+  const text=JSON.stringify(payload);
+  const uploaded=await createDriveBackup(payload,text,{incomplete,replaces:replaces||meta.pendingReplaces||''});
+  await verifyDriveBackup(uploaded,text);
   const nowIso=new Date().toISOString();
+  const wasReset=getDriveBackupMeta().lastUploadExportedAt===''; // הנתונים במכשיר נמחקו או הוחלפו בזמן ההעלאה
   saveDriveBackupMeta({
     connected:true,
     autoBackup:meta.autoBackup===false?false:true,
     lastBackupAt:nowIso,
-    lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso
+    paused:null,
+    pendingReplaces:'',
+    ...(wasReset?{}:{lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso})
   });
+  await afterDriveBackupSaved(uploaded).catch(e=>console.error('Drive backup cleanup failed',e));
   renderCloudBackupStatus('הגיבוי הושלם');
   return uploaded;
+}
+
+// fetch נכשל עם TypeError כשאין רשת
+function driveErrorText(e,fallback){
+  return e instanceof TypeError ? 'אין חיבור ל-Google Drive. בדוק את החיבור לאינטרנט ונסה שוב.' : e?.message||fallback;
 }
 
 // כל הערכים מחושבים לפני שנוגעים באחסון, ואז נכתבים יחד.
 function applyBackupPayload(payload,driveMeta){
   assertUnlocked(); // ייתכן שננעלה בזמן שחלון האישור היה פתוח
   assertBackupRecords(payload);
-  const changes={...backupToStorage(payload.data),...(driveMeta?driveMetaChange(driveMeta):{})};
+  const changes={...backupToStorage(payload.data),...(driveMeta?driveMetaChange(driveMeta):forgetCloudBackupChange())};
   if(shiftsStorageBroken) replaceDamagedShifts(changes);
   else writeAllOrNothing(changes);
 }
 
 // שדה שאינו בגיבוי (או שאינו מהסוג הנכון) אינו משתנה במכשיר.
-function backupToStorage(data){
+function backupToStorage(data,links){
   const isObject=v=>!!v && typeof v==='object' && !Array.isArray(v);
   const changes={
-    [KEY_SHIFTS]:JSON.stringify(dedupeShifts(data.shifts)),
+    [KEY_SHIFTS]:JSON.stringify(dedupeShifts(data.shifts,links)),
     [KEY_SETTINGS]:JSON.stringify(data.settings),
     [KEY_PAYSLIPS]:JSON.stringify(data.payslips)
   };
@@ -10182,8 +10381,7 @@ async function restoreFromDrive(){
     return await runDriveRestore();
   }catch(e){
     if(e?.recovery) throw e;
-    // fetch נכשל עם TypeError כשאין רשת
-    throw recoveryError((e instanceof TypeError ? 'אין חיבור ל-Google Drive. בדוק את החיבור לאינטרנט ונסה שוב.' : e?.message||'השחזור מ-Google Drive נכשל.')+' '+RECOVERY_UNCHANGED);
+    throw recoveryError(driveErrorText(e,'השחזור מ-Google Drive נכשל.')+' '+RECOVERY_UNCHANGED);
   }
 }
 
@@ -10197,8 +10395,6 @@ async function runDriveRestore(){
   }
   const remoteInfo=await inspectDriveBackupFile(file);
   const payload=remoteInfo?.payload;
-  // הורדה שנכשלה אינה קובץ פגום
-  if(remoteInfo?.error && !(remoteInfo.error instanceof SyntaxError)) throw remoteInfo.error;
   if(!validateBackupPayload(payload)) throw new Error('קובץ הגיבוי בענן אינו תקין או אינו שייך לאפליקציה הזו.');
   assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
   assertBackupRecords(payload);
@@ -10212,12 +10408,235 @@ async function runDriveRestore(){
   }
   applyBackupPayload(payload,{
     connected:true,
+    paused:null,
     lastCloudRestoreAt:new Date().toISOString(),
     lastSyncedCloudModifiedAt:remoteInfo?.modifiedTime||new Date().toISOString()
   });
   alert('השחזור מהענן הושלם בהצלחה. האפליקציה תיטען מחדש.');
   location.reload();
 }
+
+/* ---------------- גרסאות קודמות: לוגיקה בלבד (T-17) ---------------- */
+// הממשק קורא רק ל-window.driveVersions. החוזה: docs/DRIVE-VERSIONS-CONTRACT.md.
+// אין כאן HTML. המחרוזות שמוחזרות מהגיבוי אינן מהימנות, ועל הממשק לברוח אותן.
+let driveComparison=null; // ההשוואה שהמשתמש רואה; רק אותה אפשר לשחזר
+
+const versionsError=(code,message,extra={})=>({ok:false,code,message,...extra});
+function versionsProblem(e){
+  if(e?.recovery) return versionsError('failed',e.message);
+  if(e instanceof TypeError) return versionsError('offline',driveErrorText(e));
+  const code=e?.status===401 ? 'auth' : e?.status===404 ? 'not_found' : 'failed';
+  return versionsError(code,code==='not_found' ? 'הגיבוי כבר לא נמצא ב-Google Drive.' : driveErrorText(e,'הפעולה מול Google Drive נכשלה.'));
+}
+const LOCKED_MESSAGE='האפליקציה נעולה. יש לאמת זהות ולנסות שוב. '+RECOVERY_UNCHANGED;
+
+// '' או התשובה שמונעת את הפעולה. הקריאה ל-ensureDriveAccess חייבת להישאר לפני כל await.
+async function versionsBlocked(){
+  if(!getDriveBackupMeta().connected) return versionsError('not_connected','Google Drive אינו מחובר.');
+  if(readRestoreJournal()) return versionsError('failed','שחזור קודם עדיין לא הסתיים. טען מחדש את האפליקציה ונסה שוב.');
+  if(!await ensureDriveAccess()) return versionsError('auth','צריך להתחבר מחדש ל-Google Drive.');
+  return requireUnlocked() ? '' : versionsError('locked',LOCKED_MESSAGE);
+}
+
+// פרטים מהרשימה בלבד, בלי להוריד קבצים. כשהחתימה לא תואמת (למשל גרסה ישנה כתבה מעליו) הפרטים לא ידועים.
+function versionItem(file,latestId,held){
+  const info=file.appProperties||{};
+  const trusted=!!info.sha256 && info.sha256===file.sha256Checksum;
+  const count=Number(info.shiftCount);
+  return {
+    id:String(file.id),
+    modifiedAt:String(file.modifiedTime||''),
+    isLatest:file.id===latestId,
+    readable:!isEmptyDriveFile(file),
+    shiftCount:trusted && Number.isInteger(count) && count>=0 ? count : null,
+    platform:trusted && info.platform ? String(info.platform).slice(0,60) : null,
+    device:trusted && info.deviceId ? (info.deviceId===getDriveDeviceId() ? 'this' : 'other') : null,
+    partial:!!info.incomplete,
+    keptUntil:held.has(file.id) ? new Date(held.get(file.id)).toISOString() : null
+  };
+}
+
+async function listVersions(){
+  try{
+    const blocked=await versionsBlocked();
+    if(blocked) return blocked;
+    const files=[];
+    let next='', partialError='';
+    do{
+      try{
+        const page=await listDriveBackups(next);
+        files.push(...page.files);
+        next=page.next;
+      }catch(e){
+        if(!files.length) throw e;
+        partialError=versionsProblem(e).message; // מה שכבר נטען נשאר
+        break;
+      }
+    }while(next);
+    assertUnlocked();
+    const latest=files.find(f=>!isEmptyDriveFile(f));
+    const held=heldDriveBackups(files,Date.parse(latest?.modifiedTime)||Date.now());
+    return {ok:true,items:files.map(f=>versionItem(f,latest?.id,held)),partialError};
+  }catch(e){ return versionsProblem(e); }
+}
+
+const FIELD_LABELS={start:'שעות',end:'שעות',splitEnd1:'שעות',splitStart2:'שעות',splitEnd2:'שעות',splitDidNotReturn:'שעות',
+  breakMin:'הפסקה',notes:'הערה',dayType:'סוג היום',leavePayPct:'סוג היום',trips:'סיבובים',reports:'דיווחים',approvals:'אישורים',
+  plannedEvents:'שיוך DD',ddPlanSnapshot:'שיוך DD',line:'שיוך DD',ddType:'שיוך DD',ddNumber:'שיוך DD',
+  bonus:'בונוס',extraLoopType:'תוספות',nightLineType:'תוספות'};
+const FIELD_DEFAULTS={dayType:'auto',extraLoopType:'none',nightLineType:'none'};
+function changedShiftFields(a,b){
+  const value=(sh,k)=>({[k]:sh[k]===FIELD_DEFAULTS[k] ? undefined : sh[k]});
+  const differs=k=>!hasAllInfoOf(value(a,k),value(b,k)) || !hasAllInfoOf(value(b,k),value(a,k));
+  const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!TECHNICAL_FIELDS.shift.includes(k) && differs(k));
+  return [...new Set(keys.map(k=>FIELD_LABELS[k]||'פרטים נוספים'))];
+}
+
+function versionShift(sh){
+  const count=list=>Array.isArray(list) ? list.length : 0;
+  const leave=isLeaveShift(sh);
+  const range=(from,to)=>from||to ? `${from||''}–${to||''}` : '';
+  const split=sh.dayType==='split';
+  const hours=leave ? '' : [range(sh.start,split ? sh.splitEnd1||sh.end : sh.end),split ? range(sh.splitStart2,sh.splitEnd2) : ''].filter(Boolean).join(' / ');
+  return {date:String(sh.date||''),hours:String(hours),leaveLabel:leave ? leaveTypeLabel(sh.dayType) : '',
+    trips:count(sh.trips),reports:count(sh.reports),approvals:count(sh.approvals),hasNote:!!sh.notes};
+}
+
+// התאמה: קודם לפי מזהה, אחר כך תוכן זהה, ולבסוף אותו תאריך ואותן שעות.
+function diffShiftLists(now,after){
+  const left=new Set(now), pairs=new Map();
+  const byId=new Map(now.filter(sh=>sh?.id).map(sh=>[sh.id,sh]));
+  const byDate=new Map();
+  now.forEach(sh=>{ if(!byDate.has(sh?.date)) byDate.set(sh?.date,[]); byDate.get(sh?.date).push(sh); });
+  const match=find=>after.forEach(b=>{
+    if(pairs.has(b)) return;
+    const a=find(b);
+    if(a && left.delete(a)) pairs.set(b,a);
+  });
+  match(b=>b.id ? byId.get(b.id) : null);
+  match(b=>(byDate.get(b.date)||[]).find(a=>left.has(a) && !changedShiftFields(a,b).length));
+  match(b=>(byDate.get(b.date)||[]).find(a=>left.has(a) && a.start===b.start && a.end===b.end));
+  const newestFirst=(a,b)=>String(b.date).localeCompare(String(a.date));
+  const changed=[], added=[];
+  let same=0;
+  after.forEach(b=>{
+    const a=pairs.get(b);
+    if(!a){ added.push(versionShift(b)); return; }
+    const fields=changedShiftFields(a,b);
+    if(fields.length) changed.push({date:String(b.date),now:versionShift(a),after:versionShift(b),fields});
+    else same++;
+  });
+  return {onlyHere:[...left].map(versionShift).sort(newestFirst),changed:changed.sort(newestFirst),added:added.sort(newestFirst),same};
+}
+
+function buildComparison(payload,item){
+  const changes=backupToStorage(payload.data,new Map()); // בדיוק מה שהשחזור יכתוב
+  const parse=raw=>{ try{ return raw===null || raw===undefined ? undefined : JSON.parse(raw); }catch(_){ return null; } };
+  const stable=v=>JSON.stringify(v,(k,x)=>x && typeof x==='object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(key=>[key,x[key]])) : x);
+  const same=(a,b)=>stable(a)===stable(b) || (a!==null && isBlankValue(a) && isBlankValue(b));
+  const stored=k=>parse(localStorage.getItem(k));
+  const differing=(a,b)=>[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])].filter(k=>!same(a?.[k],b?.[k])).length;
+
+  const damaged=shiftsStorageBroken || !readStoredShifts().ok;
+  const nowShifts=damaged ? [] : readStoredShifts().list;
+  const afterShifts=JSON.parse(changes[KEY_SHIFTS]);
+  const range=list=>{
+    const dates=list.map(sh=>sh?.date).filter(Boolean).sort();
+    return dates.length ? {from:dates[0],to:dates[dates.length-1]} : null;
+  };
+  const group=(key,size)=>{
+    if(changes[key]===undefined) return {inBackup:false,now:size(stored(key)),after:size(stored(key)),changed:0};
+    const a=stored(key), b=parse(changes[key]);
+    return {inBackup:true,now:size(a),after:size(b),changed:differing(a,b)};
+  };
+  const length=v=>v && typeof v==='object' ? Object.keys(v).length : 0;
+
+  const shiftsDiff=damaged ? null : diffShiftLists(nowShifts,afterShifts);
+  const payslips=group(KEY_PAYSLIPS,length);
+  const personalEvents=group(PERSONAL_EVENTS_KEY,length);
+  const settingsChanged=differing(stored(KEY_SETTINGS),parse(changes[KEY_SETTINGS]));
+  const ddTables=changes[KEY_DD_TABLES]===undefined ? 'not_in_backup'
+    : stable(normalizeDdTables(stored(KEY_DD_TABLES)||{}))===stable(parse(changes[KEY_DD_TABLES])) ? 'same' : 'different';
+  const preferenceKeys=[APP_THEME_KEY,APP_FONT_KEY,APP_GOAL_KEY,APP_LEAVE_BAL_KEY,APP_REPORT_TPL_KEY,CALENDAR_PREFS_KEY];
+  let preferencesChanged=preferenceKeys.filter(k=>changes[k]!==undefined && !same(stored(k),parse(changes[k]))).length;
+  if(changes[APP_MODE_KEY]!==undefined && changes[APP_MODE_KEY]!==getAppMode()) preferencesChanged++;
+  const preferencesMissing=[...preferenceKeys,APP_MODE_KEY].filter(k=>changes[k]===undefined).length;
+
+  const identical=!damaged && !shiftsDiff.onlyHere.length && !shiftsDiff.changed.length && !shiftsDiff.added.length
+    && !payslips.changed && !personalEvents.changed && !settingsChanged && ddTables!=='different' && !preferencesChanged;
+  return {
+    comparison:{
+      item,
+      identical,
+      warnings:{emptyBackup:!afterShifts.length && (damaged || !!nowShifts.length),partialBackup:item.partial,localDamaged:damaged},
+      shiftCount:{now:damaged ? null : nowShifts.length,after:afterShifts.length},
+      dateRange:{now:damaged ? null : range(nowShifts),after:range(afterShifts)},
+      shifts:shiftsDiff,
+      payslips,
+      personalEvents,
+      settingsChanged,
+      ddTables,
+      preferences:{changed:preferencesChanged,notInBackup:preferencesMissing},
+      downloadBlocked:backupBlockedReason()
+    },
+    seen:Object.fromEntries(Object.keys(changes).map(k=>[k,localStorage.getItem(k)]))
+  };
+}
+
+async function compareVersion(id){
+  driveComparison=null;
+  try{
+    const blocked=await versionsBlocked();
+    if(blocked) return blocked;
+    const files=await listAllDriveBackups();
+    const file=files.find(f=>f.id===id);
+    if(!file) return versionsError('not_found','הגיבוי כבר לא נמצא ב-Google Drive.');
+    const latest=files.find(f=>!isEmptyDriveFile(f));
+    const payload=isEmptyDriveFile(file) ? null : (await inspectDriveBackupFile(file)).payload;
+    assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
+    if(!validateBackupPayload(payload)) return versionsError('unreadable','לא ניתן לקרוא את הגיבוי הזה, ולכן אי אפשר לשחזר אותו.');
+    try{ assertBackupRecords(payload); }
+    catch(e){ return versionsError('bad_record',e.message); }
+    const item=versionItem(file,latest?.id,heldDriveBackups(files,Date.parse(latest?.modifiedTime)||Date.now()));
+    // פרטים שלא היו ברשימה ידועים עכשיו מתוך הקובץ עצמו
+    item.shiftCount=payload.data.shifts.length;
+    item.platform=item.platform||(payload.sourcePlatform ? String(payload.sourcePlatform).slice(0,60) : null);
+    item.device=item.device||(payload.sourceDeviceId ? (payload.sourceDeviceId===getDriveDeviceId() ? 'this' : 'other') : null);
+    const built=buildComparison(payload,item);
+    const token=`${id}:${Date.now()}:${Math.random().toString(36).slice(2,8)}`;
+    driveComparison={token,payload,item,latest,seen:built.seen};
+    return {ok:true,token,comparison:built.comparison};
+  }catch(e){ return versionsProblem(e); }
+}
+
+// משחזר בדיוק את מה שהוצג. אחרי הצלחה מוצגת הודעה והאפליקציה נטענת מחדש.
+async function restoreVersion(token){
+  try{
+    if(!requireUnlocked()) return versionsError('locked',LOCKED_MESSAGE);
+    const current=driveComparison;
+    if(!current || current.token!==token) return versionsError('stale','צריך לפתוח את ההשוואה מחדש. '+RECOVERY_UNCHANGED);
+    if(Object.entries(current.seen).some(([k,v])=>localStorage.getItem(k)!==v)){
+      const built=buildComparison(current.payload,current.item);
+      current.seen=built.seen;
+      return versionsError('changed','הנתונים במכשיר השתנו, וההשוואה עודכנה. '+RECOVERY_UNCHANGED,{token,comparison:built.comparison});
+    }
+    const {latest,item,payload}=current;
+    // המשתמש בחר לחזור לגרסה קודמת: הגיבוי הבא נשמר כקובץ חדש, ומה שהיה החדש ביותר מוגן 90 יום
+    applyBackupPayload(payload,{
+      connected:true,
+      paused:null,
+      lastCloudRestoreAt:new Date().toISOString(),
+      lastSyncedCloudModifiedAt:latest?.modifiedTime||item.modifiedAt,
+      pendingReplaces:latest && latest.id!==item.id ? latest.id : ''
+    });
+    driveComparison=null;
+    alert('השחזור הושלם בהצלחה. האפליקציה תיטען מחדש.');
+    location.reload();
+    return {ok:true};
+  }catch(e){ return versionsProblem(e); }
+}
+
+window.driveVersions=Object.freeze({list:listVersions,compare:compareVersion,restore:restoreVersion,downloadCurrent:downloadBackupJson});
 
 function maybeRunDailyCloudBackup(){
   const meta=getDriveBackupMeta();
@@ -10230,7 +10649,10 @@ function maybeRunDailyCloudBackup(){
 function setupGoogleDriveBackup(){
   renderCloudBackupStatus();
   if($('connectDriveBtn')) $('connectDriveBtn').onclick=()=>requestDriveAccess('connect',true);
-  if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=()=>requestDriveAccess('backup',true);
+  if($('cloudBackupBtn')) $('cloudBackupBtn').onclick=async()=>{
+    try{ await requestDriveAccess('backup',true); }
+    catch(e){ alert(e.message); }
+  };
   if($('cloudRestoreBtn')) $('cloudRestoreBtn').onclick=async()=>{
     try{ await requestDriveAccess('restore',true); }
     catch(e){ renderCloudBackupStatus(e.message); alert(e.message); }
@@ -10427,6 +10849,7 @@ function resetSalaryRatesOnly(){
 
 function resetShiftsOnly(){
   if(!confirmUnlocked('למחוק את כל המשמרות השמורות (כולל סיבובים, דוחות נהג ואישורים)?\n\nההגדרות ותעריפי השכר שלך יישמרו. מומלץ ליצור גיבוי לפני המחיקה.')) return;
+  try{ forgetCloudBackup(); }catch(_){}
   shifts=[];
   try{ localStorage.setItem(KEY_SHIFTS,'[]'); }catch(_){}
   try{ localStorage.removeItem(PRE_TRIP_NOTIF_SENT_KEY); }catch(_){}
@@ -10440,6 +10863,7 @@ function resetShiftsOnly(){
 
 function resetAllAppData(){
   if(!confirmUnlocked('לאפס את האפליקציה לחלוטין (הגדרות, תעריפי שכר, משמרות, תלושים, אירועים וטבלאות)?\n\nלאחר האיפוס ייפתח מחדש מסך ההגדרה הראשונית.')) return;
+  try{ forgetCloudBackup(); }catch(_){}
   [
     RESTORE_JOURNAL_KEY, KEY_SHIFTS, KEY_SETTINGS, KEY_PAYSLIPS,
     PERSONAL_EVENTS_KEY, CALENDAR_PREFS_KEY, APP_THEME_KEY, APP_ANIM_KEY, APP_FONT_KEY,
@@ -11792,7 +12216,7 @@ function parseRouteFromHash(rawHash){
   return null;
 }
 
-const APP_MODAL_IDS=['pdfPreviewModal','dispatcherImportModal','shareTargetModal','rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
+const APP_MODAL_IDS=['driveCompareModal','driveVersionsModal','pdfPreviewModal','dispatcherImportModal','shareTargetModal','rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
 let _pdfPreviewState=null;
 function stripAutoPrintScript(html){
   const noScript=String(html||'').replace(/<script>[\s\S]*?window\.print\(\)[\s\S]*?<\/script>/gi,'');
@@ -12243,6 +12667,8 @@ function hasAnyOpenAppModal(){
 function closeTopOpenAppModal(){
   if(globalMonthPickerOpen){ setGlobalMonthPickerOpen(false); return true; }
   const closers=[
+    ['driveCompareModal',()=>window.closeDriveCompareModal?.()],
+    ['driveVersionsModal',()=>window.closeDriveVersionsModal?.()],
     ['pdfPreviewModal',()=>closePdfReportPreview()],
     ['dispatcherImportModal',()=>window.DispatcherImport?.closeModal?.()],
     ['shareTargetModal',()=>closeShareDestinationPicker()],
@@ -13067,5 +13493,581 @@ function isRunningNativeApp(){
     }
   },150);
 })();
+
+/* =====================================================================
+   גרסאות קודמות של גיבוי Google Drive — ממשק בלבד (T-17)
+   קורא אך ורק ל-window.driveVersions לפי docs/DRIVE-VERSIONS-CONTRACT.md
+   ===================================================================== */
+(function initDriveVersionsUi(){
+  const PAGE_SIZE=10;
+  const IC_RESTORE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+  const IC_SPIN='<svg class="dv-spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+  const IC_WARN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>';
+  const IC_INFO='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>';
+  const IC_OK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>';
+  const IC_PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
+  const IC_CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const IC_DL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+  const IC_HIST='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
+  const state={
+    items:[],
+    visibleCount:PAGE_SIZE,
+    partialError:'',
+    listLoading:false,
+    listError:null,       // {code, message, retryKind, retryId}
+    verifyingId:'',
+    compareToken:'',
+    comparison:null,
+    compareBanner:null,   // {tone, code, message, retryKind}
+    showAllOnlyHere:false,
+    restoring:false,
+    reqSeq:0
+  };
+
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function fmtDateTimeHe(iso){
+    const ms=Date.parse(String(iso||''));
+    if(!Number.isFinite(ms)) return 'תאריך לא ידוע';
+    const d=new Date(ms);
+    const now=new Date();
+    const hm=`${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const sameDay=d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+    if(sameDay) return `היום, ${hm}`;
+    return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}, ${hm}`;
+  }
+  function fmtDateOnlyHe(iso){
+    const ms=Date.parse(String(iso||''));
+    if(!Number.isFinite(ms)) return '';
+    const d=new Date(ms);
+    return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}`;
+  }
+  function fmtIsoYmd(ymd, withYear=true){
+    const m=String(ymd||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(!m) return String(ymd||'');
+    return withYear ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}/${m[2]}`;
+  }
+  function fmtRange(r){
+    if(!r || (!r.from && !r.to)) return '—';
+    const y1=String(r.from||'').slice(0,4), y2=String(r.to||'').slice(0,4);
+    const showYr=!!(y1 && y2 && y1!==y2);
+    return `${fmtIsoYmd(r.from,showYr)} עד ${fmtIsoYmd(r.to,showYr)}`;
+  }
+  function fmtPlatformHe(raw){
+    if(!raw) return 'מקור לא ידוע';
+    const s=String(raw).trim();
+    if(!s) return 'מקור לא ידוע';
+    const low=s.toLowerCase();
+    if(low==='אפליקציית אנדרואיד' || low==='android (apk)' || low==='android apk' || low==='android native' || low==='android app') return 'אפליקציית אנדרואיד';
+    if(low==='דפדפן / pwa (אנדרואיד)' || low==='android (pwa)' || low==='android pwa') return 'דפדפן אנדרואיד (PWA)';
+    if(low==='אייפון (pwa)' || low==='iphone safari' || low==='iphone (pwa)' || low==='ios (pwa)' || low==='ios safari') return 'אייפון (PWA)';
+    if(low==='chrome desktop' || low==='desktop' || low==='desktop browser') return 'דפדפן מחשב (PWA)';
+    if(low==='דפדפן / pwa' || low==='web' || low==='pwa') return 'דפדפן (PWA)';
+    return s;
+  }
+  function fmtShiftMeta(item){
+    const cnt=item.shiftCount===null || item.shiftCount===undefined
+      ? 'מספר המשמרות לא ידוע'
+      : (item.shiftCount===1 ? 'משמרת אחת' : `${item.shiftCount} משמרות`);
+    const plat=fmtPlatformHe(item.platform);
+    return `${cnt} · ${plat}`;
+  }
+  function fmtShiftLine(s){
+    const parts=[fmtIsoYmd(s.date,true)];
+    if(s.leaveLabel) parts.push(s.leaveLabel);
+    else if(s.hours) parts.push(s.hours);
+    if(s.trips>0) parts.push(s.trips===1 ? 'סיבוב אחד' : `${s.trips} סיבובים`);
+    if(s.reports>0) parts.push(s.reports===1 ? 'דוח נהג' : `${s.reports} דוחות נהג`);
+    if(s.approvals>0) parts.push(s.approvals===1 ? 'אישור' : `${s.approvals} אישורים`);
+    if(s.hasNote) parts.push('הערה');
+    return parts.filter(Boolean).join(' · ');
+  }
+  function setModalVisible(id, open){
+    const el=$(id);
+    if(!el) return;
+    if(open && typeof closeLiveQuickMenu==='function') closeLiveQuickMenu();
+    el.classList.toggle('hidden', !open);
+    el.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+
+  function closeVersionsModal(){
+    if(state.restoring) return;
+    state.reqSeq++;
+    state.listLoading=false;
+    state.verifyingId='';
+    setModalVisible('driveVersionsModal', false);
+  }
+  function closeCompareModal(){
+    if(state.restoring) return;
+    state.compareToken='';
+    state.comparison=null;
+    state.compareBanner=null;
+    state.showAllOnlyHere=false;
+    setModalVisible('driveCompareModal', false);
+  }
+  function closeAllDriveModals(){
+    state.restoring=false;
+    closeCompareModal();
+    closeVersionsModal();
+  }
+  window.closeDriveVersionsModal=closeVersionsModal;
+  window.closeDriveCompareModal=closeCompareModal;
+
+  function renderErrorBanner(err){
+    if(!err) return '';
+    const isWarn=err.code==='offline' || err.code==='auth' || err.code==='not_found' || err.code==='stale' || err.code==='changed';
+    const cls=isWarn ? 'dv-banner dv-banner-warn' : 'dv-banner dv-banner-err';
+    let btnHtml='';
+    if(err.code==='auth'){
+      btnHtml=`<button type="button" class="dv-pill-btn dv-btn-pri" data-dv-action="retry-auth">התחבר מחדש</button>`;
+    }else if(err.code==='offline'){
+      btnHtml=`<button type="button" class="dv-pill-btn dv-btn-surf" data-dv-action="retry">נסה שוב</button>`;
+    }else if(err.code==='not_found' || err.code==='stale'){
+      btnHtml=`<button type="button" class="dv-pill-btn dv-btn-surf" data-dv-action="refresh-list">רענן רשימה</button>`;
+    }
+    return `<div role="alert" class="${cls}">
+      <div class="dv-banner-msg">${IC_WARN}<span>${escapeHtml(err.message||'אירעה שגיאה.')}</span></div>
+      ${btnHtml}
+    </div>`;
+  }
+
+  function renderVersionsList(){
+    const host=$('driveVersionsBody');
+    if(!host) return;
+    const closeBtn=$('closeDriveVersionsBtn');
+    if(closeBtn) closeBtn.disabled=state.restoring;
+
+    if(state.listLoading){
+      host.innerHTML=`
+        <div class="dv-loading-card">
+          <div class="dv-loading-row">${IC_SPIN}<span>טוען את רשימת הגיבויים…</span></div>
+          <div class="dv-skel" aria-hidden="true"></div>
+          <div class="dv-skel dv-skel-sm" aria-hidden="true"></div>
+        </div>`;
+      return;
+    }
+
+    const parts=[];
+    if(state.listError) parts.push(renderErrorBanner(state.listError));
+    if(state.partialError){
+      parts.push(`<div role="alert" class="dv-banner dv-banner-warn"><div class="dv-banner-msg">${IC_WARN}<span>חלק מהרשימה לא נטען: ${escapeHtml(state.partialError)}</span></div></div>`);
+    }
+
+    if(!state.items.length && !state.listError){
+      parts.push(`<div class="dv-empty-card">
+        <div class="dv-empty-start">${IC_HIST}<span>עדיין אין גיבויים ב-Google Drive</span></div>
+        <button type="button" class="dv-pill-btn dv-btn-pri" data-dv-action="backup-now">גבה עכשיו</button>
+      </div>`);
+    }else if(state.items.length){
+      const slice=state.items.slice(0, state.visibleCount);
+      const anyVerifying=!!state.verifyingId;
+      parts.push(`<div class="dv-list">${slice.map(item=>{
+        const isVerifying=state.verifyingId===item.id;
+        const dateStr=fmtDateTimeHe(item.modifiedAt);
+        const metaStr=fmtShiftMeta(item);
+        if(!item.readable){
+          return `<article class="dv-card dv-card-err" data-dv-card-id="${escapeHtml(item.id)}">
+            <div class="dv-card-err-row">
+              ${IC_WARN}
+              <div class="dv-card-copy">
+                <h3>${escapeHtml(dateStr)}</h3>
+                <p class="dv-card-meta">${escapeHtml(metaStr)}</p>
+                <p class="dv-card-err-msg">לא ניתן לקרוא את הגיבוי הזה, ולכן אי אפשר לשחזר אותו</p>
+              </div>
+            </div>
+          </article>`;
+        }
+        const chips=[];
+        if(item.isLatest) chips.push(`<span class="dv-chip dv-chip-pri">הגיבוי האחרון</span>`);
+        if(item.device==='this') chips.push(`<span class="dv-chip dv-chip-muted">המכשיר הזה</span>`);
+        else if(item.device==='other') chips.push(`<span class="dv-chip dv-chip-sec">מכשיר אחר</span>`);
+        if(item.keptUntil){
+          const until=fmtDateOnlyHe(item.keptUntil);
+          if(until) chips.push(`<span class="dv-chip dv-chip-pri">נשמר לפחות עד ${escapeHtml(until)}</span>`);
+        }
+        if(item.partial){
+          chips.push(`<span class="dv-chip dv-chip-warn">${IC_WARN}<span>נשמר כשחלק מהנתונים היו פגומים</span></span>`);
+        }
+        const btnCls=item.partial ? 'dv-restore-btn dv-btn-warn' : 'dv-restore-btn dv-btn-pri-c';
+        return `<article class="dv-card${isVerifying?' is-verifying':''}" data-dv-card-id="${escapeHtml(item.id)}">
+          <div class="dv-card-top">
+            <div class="dv-card-copy">
+              <h3>${escapeHtml(dateStr)}</h3>
+              <p class="dv-card-meta">${escapeHtml(metaStr)}</p>
+            </div>
+            <button type="button" class="${btnCls}" data-dv-action="compare" data-dv-id="${escapeHtml(item.id)}" ${anyVerifying?'disabled':''}>
+              ${isVerifying ? `${IC_SPIN}<span>בודק…</span>` : `${IC_RESTORE}<span>שחזר</span>`}
+            </button>
+          </div>
+          ${chips.length ? `<div class="dv-chips">${chips.join('')}</div>` : ''}
+        </article>`;
+      }).join('')}</div>`);
+
+      if(state.items.length > state.visibleCount){
+        parts.push(`<button type="button" class="dv-load-more" data-dv-action="load-more" ${anyVerifying?'disabled':''}>הצג עוד</button>`);
+      }
+    }
+
+    host.innerHTML=parts.join('');
+  }
+
+  function renderCompareModal(){
+    const subEl=$('driveCompareSub');
+    const bodyEl=$('driveCompareBody');
+    const footEl=$('driveCompareFooter');
+    const closeBtn=$('closeDriveCompareBtn');
+    if(!bodyEl || !footEl || !state.comparison) return;
+
+    const c=state.comparison;
+    const item=c.item||{};
+    if(closeBtn) closeBtn.disabled=state.restoring;
+
+    const subParts=[`גיבוי מ-${fmtDateTimeHe(item.modifiedAt)}`];
+    if(item.platform) subParts.push(fmtPlatformHe(item.platform));
+    if(item.device==='this') subParts.push('המכשיר הזה');
+    else if(item.device==='other') subParts.push('מכשיר אחר');
+    if(subEl) subEl.textContent=subParts.join(' · ');
+
+    const blocks=[];
+    if(state.compareBanner){
+      blocks.push(renderErrorBanner(state.compareBanner));
+    }
+
+    if(c.warnings?.emptyBackup){
+      blocks.push(`<div role="alert" class="dv-banner dv-banner-err"><div class="dv-banner-msg">${IC_WARN}<span>הגיבוי ריק, וכל המשמרות במכשיר יימחקו</span></div></div>`);
+    }
+    if(c.warnings?.partialBackup){
+      blocks.push(`<div role="alert" class="dv-banner dv-banner-warn"><div class="dv-banner-msg">${IC_WARN}<span>הגיבוי נשמר כשחלק מהנתונים היו פגומים</span></div></div>`);
+    }
+    if(c.warnings?.localDamaged){
+      blocks.push(`<div class="dv-damaged-box">
+        <div class="dv-damaged-head">
+          <strong>נתוני המכשיר: לא ניתן לקריאה</strong>
+          ${c.downloadBlocked ? `<span class="dv-chip dv-chip-err">הורדת גיבוי מושבתת</span>` : ''}
+        </div>
+        <p>עותק מהנתונים הפגומים יישמר לפני השחזור.</p>
+      </div>`);
+    }
+    if(c.identical){
+      blocks.push(`<div class="dv-banner dv-banner-suc"><div class="dv-banner-msg">${IC_OK}<span>אין הבדלים בין הגיבוי לנתונים במכשיר</span></div></div>`);
+    }
+
+    // 3-column comparison table (row 5 titled "הגדרות" per requirement)
+    const nowShiftsTxt=c.shiftCount?.now===null ? 'לא ניתן לקריאה' : String(c.shiftCount?.now ?? 0);
+    const afterShiftsTxt=String(c.shiftCount?.after ?? 0);
+    const shiftsDiffCls=c.shiftCount?.now!==c.shiftCount?.after ? 'dv-val-pill dv-val-pri' : 'dv-val-plain';
+
+    const nowRangeTxt=c.dateRange?.now===null ? 'לא ניתן לקריאה' : fmtRange(c.dateRange?.now);
+    const afterRangeTxt=fmtRange(c.dateRange?.after);
+    const rangeDiff=nowRangeTxt!==afterRangeTxt;
+
+    const fmtGroupAfter=(g)=>{
+      if(!g?.inBackup) return `<span class="dv-val-muted">לא בגיבוי, לא ישתנו</span>`;
+      const cls=g.changed ? 'dv-val-pill dv-val-pri' : 'dv-val-plain';
+      return `<span class="${cls}" dir="ltr">${escapeHtml(String(g.after ?? 0))}</span>`;
+    };
+
+    const settingsAfter=c.settingsChanged>0
+      ? `<span class="dv-val-pill dv-val-warn">${c.settingsChanged===1 ? 'ערך אחד שונה' : `${c.settingsChanged} ערכים שונים`}</span>`
+      : `<span class="dv-val-muted">ללא שינוי</span>`;
+
+    const ddAfter=c.ddTables==='different'
+      ? `<span class="dv-val-pill dv-val-warn">שונות</span>`
+      : (c.ddTables==='not_in_backup'
+        ? `<span class="dv-val-muted">לא בגיבוי, לא ישתנו</span>`
+        : `<span class="dv-val-muted">ללא שינוי</span>`);
+
+    const prefsAfter=c.preferences?.changed>0
+      ? `<span class="dv-val-pill dv-val-pri">${c.preferences.changed===1 ? 'שינוי אחד' : `${c.preferences.changed} שינויים`}</span>`
+      : (c.preferences?.notInBackup>0 && c.preferences?.changed===0
+        ? `<span class="dv-val-muted">ללא שינוי</span>`
+        : `<span class="dv-val-muted">ללא שינוי</span>`);
+
+    blocks.push(`<div class="dv-table-card">
+      <div class="dv-t-row dv-t-head">
+        <span>רכיב</span>
+        <span class="dv-t-center">עכשיו במכשיר</span>
+        <span class="dv-t-end dv-t-pri">אחרי השחזור</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">משמרות</span>
+        <span class="dv-t-center dv-t-muted" ${c.shiftCount?.now!==null?'dir="ltr"':''}>${escapeHtml(nowShiftsTxt)}</span>
+        <span class="dv-t-end"><span class="${shiftsDiffCls}" dir="ltr">${escapeHtml(afterShiftsTxt)}</span></span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">טווח תאריכים</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">${escapeHtml(nowRangeTxt)}</span>
+        <span class="dv-t-end"><span class="${rangeDiff?'dv-val-box dv-val-pri':'dv-val-muted'} dv-t-sm">${escapeHtml(afterRangeTxt)}</span></span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">תלושים</span>
+        <span class="dv-t-center dv-t-muted" dir="ltr">${escapeHtml(String(c.payslips?.now ?? 0))}</span>
+        <span class="dv-t-end">${fmtGroupAfter(c.payslips)}</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">אירועים אישיים</span>
+        <span class="dv-t-center dv-t-muted" dir="ltr">${escapeHtml(String(c.personalEvents?.now ?? 0))}</span>
+        <span class="dv-t-end">${fmtGroupAfter(c.personalEvents)}</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">הגדרות</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">קיימות</span>
+        <span class="dv-t-end">${settingsAfter}</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">טבלאות DD</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">מעודכנות</span>
+        <span class="dv-t-end">${ddAfter}</span>
+      </div>
+      <div class="dv-t-row dv-t-last">
+        <span class="dv-t-lbl">העדפות</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">נוכחיות</span>
+        <span class="dv-t-end">${prefsAfter}</span>
+      </div>
+      <p class="dv-table-note">העדפות כוללות ערכת נושא, גופנים, יעד נטו, יתרות, תבניות דוח ומצב אפליקציה.</p>
+    </div>`);
+
+    // Destructive changes: shifts.onlyHere
+    const onlyHere=c.shifts?.onlyHere||[];
+    if(onlyHere.length){
+      const shown=state.showAllOnlyHere ? onlyHere : onlyHere.slice(0,3);
+      const heading=onlyHere.length===1
+        ? 'משמרת אחת קיימת רק במכשיר ותימחק'
+        : `${onlyHere.length} משמרות קיימות רק במכשיר ויימחקו`;
+      blocks.push(`<div role="alert" class="dv-danger-card">
+        <div class="dv-danger-row">
+          ${IC_WARN}
+          <div class="dv-danger-copy">
+            <h3>${escapeHtml(heading)}</h3>
+            <ul class="dv-shift-lines">${shown.map(s=>`<li>${escapeHtml(fmtShiftLine(s))}</li>`).join('')}</ul>
+            ${onlyHere.length>3 ? `<button type="button" class="dv-link-btn" data-dv-action="toggle-only-here">${state.showAllOnlyHere ? 'הצג פחות' : `הצג את כולן (${onlyHere.length})`}</button>` : ''}
+          </div>
+        </div>
+      </div>`);
+    }
+
+    // Restore summary: added, changed, same
+    if(c.shifts){
+      const summaryRows=[];
+      if(c.shifts.added.length){
+        const txt=c.shifts.added.length===1 ? 'משמרת אחת תתווסף' : `${c.shifts.added.length} משמרות יתווספו`;
+        summaryRows.push(`<div class="dv-sum-item dv-sum-suc">${IC_PLUS}<span>${escapeHtml(txt)}</span></div>`);
+      }
+      if(c.shifts.changed.length){
+        const txt=c.shifts.changed.length===1 ? 'משמרת אחת תוחזר לגרסה שבגיבוי' : `${c.shifts.changed.length} משמרות יוחזרו לגרסה שבגיבוי`;
+        const details=c.shifts.changed.slice(0,5).map(ch=>{
+          const nowLbl=ch.now?.leaveLabel || ch.now?.hours || '—';
+          const afterLbl=ch.after?.leaveLabel || ch.after?.hours || '—';
+          const flds=Array.isArray(ch.fields) && ch.fields.length ? ` (${ch.fields.join(', ')})` : '';
+          return `<p class="dv-sum-sub">${escapeHtml(fmtIsoYmd(ch.date,true))} · <span dir="ltr">${escapeHtml(nowLbl)} → ${escapeHtml(afterLbl)}</span>${escapeHtml(flds)}</p>`;
+        }).join('');
+        summaryRows.push(`<div class="dv-sum-block"><div class="dv-sum-item dv-sum-warn">${IC_RESTORE}<span>${escapeHtml(txt)}</span></div>${details}</div>`);
+      }
+      if(c.shifts.same>0){
+        const txt=c.shifts.same===1 ? 'משמרת אחת זהה' : `${c.shifts.same} משמרות זהות`;
+        summaryRows.push(`<div class="dv-sum-item dv-sum-muted">${IC_CHECK}<span>${escapeHtml(txt)}</span></div>`);
+      }
+      if(summaryRows.length){
+        blocks.push(`<div class="dv-summary-card">${summaryRows.join('')}</div>`);
+      }
+    }
+
+    // Safety info box
+    blocks.push(`<div class="dv-safety-box">${IC_INFO}<p>השחזור מחליף את הנתונים במכשיר. אם משהו נכשל באמצע, הנתונים הקיימים חוזרים.</p></div>`);
+
+    bodyEl.innerHTML=blocks.join('');
+
+    // Sticky Footer Actions
+    const destructive=!!(c.warnings?.emptyBackup || onlyHere.length>0);
+    const footParts=[];
+    if(!c.identical){
+      const restoreBtnCls=destructive ? 'dv-foot-btn dv-foot-err' : 'dv-foot-btn dv-foot-pri';
+      footParts.push(`<button type="button" class="${restoreBtnCls}" data-dv-action="confirm-restore" ${state.restoring?'disabled':''}>
+        ${state.restoring ? `${IC_SPIN}<span>משחזר…</span>` : `${IC_RESTORE}<span>שחזר את הגיבוי הזה</span>`}
+      </button>`);
+    }
+    const dlBlocked=!!c.downloadBlocked;
+    if(!c.identical){
+      footParts.push(`<button type="button" class="dv-foot-btn dv-foot-pri-c" data-dv-action="download-current" ${(state.restoring||dlBlocked)?'disabled':''} ${dlBlocked?`title="${escapeHtml(c.downloadBlocked)}"`:''}>
+        ${IC_DL}<span>הורד קודם גיבוי של הנתונים הנוכחיים</span>
+      </button>`);
+      if(dlBlocked){
+        footParts.push(`<p class="dv-dl-blocked">${escapeHtml(c.downloadBlocked)}</p>`);
+      }
+    }
+    footParts.push(`<button type="button" class="dv-foot-btn dv-foot-surf" data-dv-action="back-to-list" ${state.restoring?'disabled':''}>חזרה לרשימה</button>`);
+    footEl.innerHTML=footParts.join('');
+  }
+
+  // Must be called directly from click handler with NO await before window.driveVersions.list()
+  function runList(){
+    if(!window.driveVersions) return;
+    const seq=++state.reqSeq;
+    state.listLoading=true;
+    state.listError=null;
+    state.partialError='';
+    state.verifyingId='';
+    setModalVisible('driveVersionsModal', true);
+    renderVersionsList();
+    const p=window.driveVersions.list();
+    Promise.resolve(p).then(res=>{
+      if(seq!==state.reqSeq) return;
+      state.listLoading=false;
+      if(!res || !res.ok){
+        const code=res?.code||'failed';
+        if(code==='locked' || code==='not_connected'){
+          closeAllDriveModals();
+          if(res?.message) renderCloudBackupStatus(res.message);
+          return;
+        }
+        state.items=[];
+        state.listError={code, message:res?.message||'טעינת הגיבויים נכשלה.', retryKind:'list'};
+        renderVersionsList();
+        return;
+      }
+      state.items=Array.isArray(res.items) ? res.items : [];
+      state.visibleCount=PAGE_SIZE;
+      state.partialError=String(res.partialError||'');
+      state.listError=null;
+      renderVersionsList();
+    });
+  }
+
+  // Must be called directly from click handler with NO await before window.driveVersions.compare(id)
+  function runCompare(id){
+    if(!window.driveVersions || !id || state.verifyingId || state.restoring) return;
+    const seq=++state.reqSeq;
+    state.verifyingId=id;
+    state.listError=null;
+    renderVersionsList();
+    const p=window.driveVersions.compare(id);
+    Promise.resolve(p).then(res=>{
+      if(seq!==state.reqSeq) return;
+      state.verifyingId='';
+      if(!res || !res.ok){
+        const code=res?.code||'failed';
+        if(code==='locked' || code==='not_connected'){
+          closeAllDriveModals();
+          if(res?.message) renderCloudBackupStatus(res.message);
+          return;
+        }
+        if(code==='unreadable' || code==='bad_record'){
+          state.items=state.items.map(it=>it.id===id ? {...it, readable:false} : it);
+        }
+        state.listError={code, message:res?.message||'בדיקת הגיבוי נכשלה.', retryKind:'compare', retryId:id};
+        renderVersionsList();
+        return;
+      }
+      state.compareToken=res.token||'';
+      state.comparison=res.comparison||null;
+      state.compareBanner=null;
+      state.showAllOnlyHere=false;
+      setModalVisible('driveCompareModal', true);
+      renderVersionsList();
+      renderCompareModal();
+    });
+  }
+
+  function runRestore(){
+    if(!window.driveVersions || !state.compareToken || state.restoring) return;
+    state.restoring=true;
+    state.compareBanner=null;
+    renderCompareModal();
+    const p=window.driveVersions.restore(state.compareToken);
+    Promise.resolve(p).then(res=>{
+      if(res && res.ok){
+        // Logic alerts and reloads page
+        return;
+      }
+      state.restoring=false;
+      const code=res?.code||'failed';
+      if(code==='locked' || code==='not_connected'){
+        closeAllDriveModals();
+        if(res?.message) renderCloudBackupStatus(res.message);
+        return;
+      }
+      if(code==='changed' && res.comparison){
+        state.compareToken=res.token||state.compareToken;
+        state.comparison=res.comparison;
+        state.compareBanner={code:'changed', message:res.message||'הנתונים במכשיר השתנו, וההשוואה עודכנה.'};
+        renderCompareModal();
+        return;
+      }
+      if(code==='stale'){
+        closeCompareModal();
+        state.listError={code:'stale', message:res?.message||'צריך לפתוח את ההשוואה מחדש.', retryKind:'list'};
+        renderVersionsList();
+        return;
+      }
+      state.compareBanner={code, message:res?.message||'השחזור נכשל.', retryKind:'restore'};
+      renderCompareModal();
+    });
+  }
+
+  // Event wiring (delegated — zero inline onclick with data!)
+  $('cloudVersionsBtn')?.addEventListener('click', ()=>{
+    runList();
+  });
+  $('closeDriveVersionsBtn')?.addEventListener('click', closeVersionsModal);
+  $('driveVersionsBackdrop')?.addEventListener('click', closeVersionsModal);
+  $('closeDriveCompareBtn')?.addEventListener('click', closeCompareModal);
+  $('driveCompareBackdrop')?.addEventListener('click', closeCompareModal);
+
+  $('driveVersionsBody')?.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button[data-dv-action]');
+    if(!btn || btn.disabled) return;
+    const act=btn.dataset.dvAction;
+    if(act==='compare'){
+      runCompare(btn.dataset.dvId);
+    }else if(act==='load-more'){
+      state.visibleCount+=PAGE_SIZE;
+      renderVersionsList();
+    }else if(act==='backup-now'){
+      closeVersionsModal();
+      $('cloudBackupBtn')?.click();
+    }else if(act==='refresh-list'){
+      runList();
+    }else if(act==='retry' || act==='retry-auth'){
+      const err=state.listError;
+      if(err?.retryKind==='compare' && err.retryId) runCompare(err.retryId);
+      else runList();
+    }
+  });
+
+  $('driveCompareBody')?.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button[data-dv-action]');
+    if(!btn || btn.disabled) return;
+    const act=btn.dataset.dvAction;
+    if(act==='toggle-only-here'){
+      state.showAllOnlyHere=!state.showAllOnlyHere;
+      renderCompareModal();
+    }else if(act==='retry' || act==='retry-auth'){
+      runRestore();
+    }else if(act==='refresh-list'){
+      closeCompareModal();
+      runList();
+    }
+  });
+
+  $('driveCompareFooter')?.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button[data-dv-action]');
+    if(!btn || btn.disabled) return;
+    const act=btn.dataset.dvAction;
+    if(act==='confirm-restore'){
+      runRestore();
+    }else if(act==='download-current'){
+      window.driveVersions?.downloadCurrent?.();
+    }else if(act==='back-to-list'){
+      closeCompareModal();
+    }
+  });
+
+  document.addEventListener('keydown', (e)=>{
+    if(e.key!=='Escape' || state.restoring) return;
+    if(!$('driveCompareModal')?.classList.contains('hidden')) closeCompareModal();
+    else if(!$('driveVersionsModal')?.classList.contains('hidden')) closeVersionsModal();
+  });
+})();
+
 
 
