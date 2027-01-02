@@ -7909,6 +7909,762 @@ html[data-theme="dark"] #shiftModal .hidden{
   display:none !important;
 }
 
+/* =====================================================================
+   31. STITCH SETTINGS PAGE (#settings — Part 1 & Part 2, 21 Components)
+   ===================================================================== */
+#settings{
+  --st-surface:#F4F7FC;
+  --st-card:#FFFFFF;
+  --st-low:#EEF3FB;
+  --st-cont:#E5ECF8;
+  --st-high:#DCE5F5;
+  --st-text:#191B23;
+  --st-muted:#434655;
+  --st-outline:#737686;
+  --st-outline-v:#C3C6D7;
+  --st-pri:var(--app-accent,#2563EB);
+  --st-on-pri:#FFFFFF;
+  --st-pri-c:var(--app-soft,#DBE1FF);
+  --st-on-pri-c:var(--app-accent-text,#00174B);
+  --st-pri-text:var(--app-accent,#2563EB);
+  --st-sec-c:#E3EBFA;
+  --st-on-sec-c:#182D63;
+  --st-suc:#006E2D;
+  --st-on-suc:#FFFFFF;
+  --st-suc-c:#DCFCE7;
+  --st-on-suc-c:#002109;
+  --st-warn:#904D00;
+  --st-warn-c:#FEF3C7;
+  --st-on-warn-c:#2F1500;
+  --st-err:#DC2626;
+  --st-on-err:#FFFFFF;
+  --st-err-c:#FFDAD6;
+  --st-on-err-c:#93000B;
+  --st-input-bg:#EEF3FB;
+  --st-input-inner:#FFFFFF;
+  padding-bottom:96px !important;
+  overflow-x:hidden;
+}
+html[data-theme="dark"] #settings{
+  --st-surface:#0F141E;
+  --st-card:#171E2B;
+  --st-low:#212B3D;
+  --st-cont:#283347;
+  --st-high:#313E55;
+  --st-text:#E1E2ED;
+  --st-muted:#C3C6D7;
+  --st-outline:#8D90A0;
+  --st-outline-v:#434655;
+  --st-pri:var(--app-accent,#2563EB);
+  --st-on-pri:#FFFFFF;
+  --st-pri-c:color-mix(in srgb,var(--app-accent,#2563EB) 28%,#171E2B);
+  --st-on-pri-c:#EEEFFF;
+  --st-pri-text:color-mix(in srgb,var(--app-accent,#2563EB) 45%,#FFFFFF);
+  --st-sec-c:#33467E;
+  --st-on-sec-c:#DBE1FF;
+  --st-suc:#16A34A;
+  --st-on-suc:#FFFFFF;
+  --st-suc-c:#005320;
+  --st-on-suc-c:#7FFC97;
+  --st-warn:#FFB77D;
+  --st-warn-c:#6E3900;
+  --st-on-warn-c:#FFDCC3;
+  --st-err:#DC2626;
+  --st-on-err:#FFFFFF;
+  --st-err-c:#93000B;
+  --st-on-err-c:#FFDAD6;
+  --st-input-bg:#212B3D;
+  --st-input-inner:#171E2B;
+}
+#settings *,
+#settings *::before,
+#settings *::after{
+  box-sizing:border-box;
+}
+#settings .hidden,
+html[data-theme="dark"] #settings .hidden{
+  display:none !important;
+}
+
+/* Floating Save Button (#floatingSaveSettings) */
+#floatingSaveSettings,
+html[data-theme="dark"] #floatingSaveSettings{
+  position:fixed !important;
+  top:auto !important;
+  bottom:calc(88px + env(safe-area-inset-bottom)) !important;
+  left:max(16px,env(safe-area-inset-left)) !important;
+  right:auto !important;
+  z-index:1250 !important;
+  min-height:48px !important;
+  height:48px !important;
+  padding:0 18px !important;
+  border:0 !important;
+  border-radius:9999px !important;
+  background:var(--st-pri) !important;
+  color:var(--st-on-pri) !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:8px !important;
+  box-shadow:0 8px 24px color-mix(in srgb,var(--st-pri) 38%,rgba(0,0,0,0.28)) !important;
+}
+#floatingSaveSettings .settings-save-icon{
+  width:22px !important;
+  height:22px !important;
+  background:transparent !important;
+  border-radius:0 !important;
+}
+#floatingSaveSettings .settings-save-icon svg{
+  width:19px !important;
+  height:19px !important;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+
+/* Section Group Labels */
+#settings .settings-group-label,
+html[data-theme="dark"] #settings .settings-group-label{
+  font-family:var(--m3-font-display) !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+  line-height:18px !important;
+  letter-spacing:0 !important;
+  color:var(--st-muted) !important;
+  padding:14px 4px 6px !important;
+  margin:0 !important;
+}
+#settings .settings-group-label:first-of-type{
+  padding-top:4px !important;
+}
+
+/* Unified Stitch Accordion Cards */
+#settings .card,
+html[data-theme="dark"] #settings .card{
+  background:var(--st-card) !important;
+  color:var(--st-text) !important;
+  border:0 !important;
+  border-radius:24px !important;
+  box-shadow:none !important;
+  margin:0 0 12px 0 !important;
+}
+#settings .settings-accordion.card,
+html[data-theme="dark"] #settings .settings-accordion.card{
+  padding:0 !important;
+  overflow:hidden !important;
+}
+#settings .settings-accordion > details,
+html[data-theme="dark"] #settings .settings-accordion > details{
+  background:transparent !important;
+  border:0 !important;
+  margin:0 !important;
+}
+#settings .settings-accordion > details > summary,
+html[data-theme="dark"] #settings .settings-accordion > details > summary{
+  list-style:none !important;
+  cursor:pointer !important;
+  min-height:64px !important;
+  padding:14px 16px !important;
+  background:transparent !important;
+  color:var(--st-text) !important;
+  border:0 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:16px !important;
+  font-weight:600 !important;
+  line-height:22px !important;
+}
+#settings .settings-accordion > details > summary::-webkit-details-marker{display:none !important}
+#settings .settings-summary-label{
+  display:flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  min-width:0 !important;
+  flex:1 1 auto !important;
+}
+#settings .settings-summary-label > span:last-child{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#settings .settings-summary-icon,
+html[data-theme="dark"] #settings .settings-summary-icon{
+  width:38px !important;
+  height:38px !important;
+  border-radius:14px !important;
+  background:var(--st-pri-c) !important;
+  color:var(--st-on-pri-c) !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex:0 0 auto !important;
+}
+#settings .settings-summary-icon svg{
+  width:20px !important;
+  height:20px !important;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#settings .settings-accordion > details > summary::after{
+  content:"" !important;
+  width:20px !important;
+  height:20px !important;
+  flex:0 0 auto !important;
+  margin-right:auto !important;
+  background-color:var(--st-muted) !important;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat !important;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat !important;
+  transition:transform 0.2s ease !important;
+}
+#settings .settings-accordion > details[open] > summary::after{
+  transform:rotate(180deg) !important;
+}
+#settings .settings-accordion-body,
+html[data-theme="dark"] #settings .settings-accordion-body{
+  padding:4px 16px 16px !important;
+  border-top:0 !important;
+  color:var(--st-text) !important;
+}
+#settings .settings-accordion-body > h2:first-child{
+  display:none !important;
+}
+
+/* Shared Typography, Inputs, Selects & Buttons inside #settings */
+#settings .note,
+#settings .muted,
+html[data-theme="dark"] #settings .note,
+html[data-theme="dark"] #settings .muted{
+  font-size:12.5px !important;
+  line-height:18px !important;
+  color:var(--st-muted) !important;
+}
+#settings .grid{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:10px !important;
+}
+#settings .grid > *{min-width:0 !important}
+#settings label{
+  font-size:12px !important;
+  font-weight:600 !important;
+  color:var(--st-muted) !important;
+  margin-bottom:4px;
+}
+#settings input[type="text"],
+#settings input[type="number"],
+#settings input[type="time"],
+#settings input[type="date"],
+#settings select,
+html[data-theme="dark"] #settings input[type="text"],
+html[data-theme="dark"] #settings input[type="number"],
+html[data-theme="dark"] #settings input[type="time"],
+html[data-theme="dark"] #settings input[type="date"],
+html[data-theme="dark"] #settings select{
+  width:100% !important;
+  min-width:0 !important;
+  min-height:46px !important;
+  border-radius:12px !important;
+  border:1px solid var(--st-outline-v) !important;
+  background:var(--st-input-bg) !important;
+  color:var(--st-text) !important;
+  padding:8px 12px !important;
+  font-size:14px !important;
+  font-weight:600 !important;
+  font-variant-numeric:tabular-nums !important;
+  box-shadow:none !important;
+}
+#settings input[type="number"],
+#settings input[type="time"],
+#settings input[type="date"]{
+  direction:ltr;
+  text-align:right;
+}
+#settings input:disabled,
+html[data-theme="dark"] #settings input:disabled{
+  background:var(--st-cont) !important;
+  color:var(--st-muted) !important;
+  opacity:0.85 !important;
+}
+#settings input:focus,
+#settings select:focus{
+  outline:none !important;
+  border-color:var(--st-pri) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--st-pri) 18%,transparent) !important;
+}
+#settings select{
+  -webkit-appearance:none !important;
+  appearance:none !important;
+  padding-left:32px !important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737686' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;
+  background-position:left 10px center !important;
+  background-size:16px 16px !important;
+}
+#settings input[type="checkbox"]{
+  accent-color:var(--st-pri) !important;
+  width:20px !important;
+  height:20px !important;
+  min-height:20px !important;
+  flex:0 0 auto !important;
+  cursor:pointer;
+}
+#settings input[type="range"]{
+  accent-color:var(--st-pri) !important;
+  min-height:28px !important;
+}
+#settings button.primary,
+#settings a.primary,
+html[data-theme="dark"] #settings button.primary,
+html[data-theme="dark"] #settings a.primary{
+  min-height:48px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  background:var(--st-pri) !important;
+  color:var(--st-on-pri) !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:13.5px !important;
+  font-weight:700 !important;
+  padding:10px 14px !important;
+  box-shadow:none !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  text-decoration:none !important;
+}
+#settings button.secondary,
+#settings a.secondary,
+html[data-theme="dark"] #settings button.secondary,
+html[data-theme="dark"] #settings a.secondary{
+  min-height:48px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:13.5px !important;
+  font-weight:700 !important;
+  padding:10px 14px !important;
+  box-shadow:none !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  text-decoration:none !important;
+}
+#settings button.danger,
+html[data-theme="dark"] #settings button.danger{
+  min-height:48px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  background:var(--st-err) !important;
+  color:var(--st-on-err) !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:13.5px !important;
+  font-weight:700 !important;
+  padding:10px 14px !important;
+  box-shadow:none !important;
+}
+#settings button:disabled{
+  opacity:0.48 !important;
+  cursor:not-allowed !important;
+}
+
+/* ---- Group 1: Usage Mode (#appModeSettingsCard) ---- */
+#appModeSettingsCard,
+html[data-theme="dark"] #appModeSettingsCard{
+  padding:16px !important;
+}
+#appModeSettingsCard > h2{
+  font-family:var(--m3-font-display) !important;
+  font-size:18px !important;
+  font-weight:700 !important;
+  line-height:24px !important;
+  color:var(--st-text) !important;
+  margin:0 0 4px !important;
+}
+#appModeSettingsCard .app-mode-grid{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:10px !important;
+  margin-top:10px !important;
+}
+#appModeSettingsCard .app-mode-choice,
+html[data-theme="dark"] #appModeSettingsCard .app-mode-choice{
+  min-height:112px !important;
+  border-radius:16px !important;
+  padding:12px !important;
+  border:1.5px solid transparent !important;
+  background:var(--st-low) !important;
+  color:var(--st-text) !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:6px !important;
+  text-align:right !important;
+  min-width:0 !important;
+  position:relative !important;
+}
+#appModeSettingsCard .app-mode-choice-head{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:8px !important;
+  width:100% !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:15px !important;
+  font-weight:700 !important;
+  line-height:20px !important;
+  color:inherit !important;
+}
+#appModeSettingsCard .app-mode-choice-icon,
+html[data-theme="dark"] #appModeSettingsCard .app-mode-choice-icon{
+  width:36px !important;
+  height:36px !important;
+  border-radius:14px !important;
+  background:var(--st-cont) !important;
+  color:var(--st-muted) !important;
+}
+#appModeSettingsCard .app-mode-choice small{
+  font-size:12px !important;
+  line-height:16px !important;
+  font-weight:400 !important;
+  color:var(--st-muted) !important;
+}
+#appModeSettingsCard .app-mode-choice.active,
+html[data-theme="dark"] #appModeSettingsCard .app-mode-choice.active{
+  background:var(--st-pri-c) !important;
+  color:var(--st-on-pri-c) !important;
+  border-color:var(--st-pri) !important;
+}
+#appModeSettingsCard .app-mode-choice.active::after{
+  content:"" !important;
+  position:absolute !important;
+  top:12px !important;
+  left:12px !important;
+  width:20px !important;
+  height:20px !important;
+  border-radius:9999px !important;
+  background-color:var(--st-pri) !important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;
+  background-position:center !important;
+  background-size:13px 13px !important;
+}
+#appModeSettingsCard .app-mode-choice.active .app-mode-choice-icon,
+html[data-theme="dark"] #appModeSettingsCard .app-mode-choice.active .app-mode-choice-icon{
+  background:var(--st-pri) !important;
+  color:var(--st-on-pri) !important;
+}
+#appModeSettingsCard .app-mode-choice.active small{
+  color:var(--st-on-pri-c) !important;
+  opacity:0.9;
+}
+
+/* ---- Group 2: Personalization ---- */
+/* 2. Calendar Preferences */
+#settings .calendar-pref-list{
+  background:var(--st-low) !important;
+  border-radius:16px !important;
+  padding:6px 8px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:2px !important;
+}
+#settings .calendar-pref-row,
+html[data-theme="dark"] #settings .calendar-pref-row{
+  min-height:48px !important;
+  padding:6px 8px !important;
+  margin:0 !important;
+  border:0 !important;
+  border-radius:12px !important;
+  background:transparent !important;
+  color:var(--st-text) !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  font-size:14px !important;
+  font-weight:500 !important;
+}
+#settings .calendar-pref-row span{
+  color:var(--st-text) !important;
+  font-weight:500 !important;
+  gap:10px !important;
+}
+#settings .pref-dot{
+  width:11px !important;
+  height:11px !important;
+  border-radius:9999px !important;
+}
+
+/* 3. Theme, Color, Animation Speed & Haptics */
+#settings .theme-settings-card .settings-accordion-body > label{
+  display:block !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  color:var(--st-text) !important;
+  margin:0 0 6px !important;
+}
+#settings .theme-choice-row,
+html[data-theme="dark"] #settings .theme-choice-row{
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:4px !important;
+  padding:4px !important;
+  border-radius:9999px !important;
+  background:var(--st-low) !important;
+}
+#settings .theme-choice,
+html[data-theme="dark"] #settings .theme-choice{
+  min-height:48px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  background:transparent !important;
+  color:var(--st-muted) !important;
+  font-family:var(--m3-font-display) !important;
+  font-size:13px !important;
+  font-weight:600 !important;
+  padding:8px 6px !important;
+  box-shadow:none !important;
+}
+#settings .theme-choice.selected,
+html[data-theme="dark"] #settings .theme-choice.selected{
+  background:var(--st-pri) !important;
+  color:var(--st-on-pri) !important;
+  border:0 !important;
+}
+#settings .pixel-color-row{
+  background:var(--st-low) !important;
+  border-radius:16px !important;
+  padding:12px !important;
+  margin:6px 0 8px !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+}
+#settings .pixel-color{
+  width:46px !important;
+  height:46px !important;
+  min-height:46px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  position:relative !important;
+  transition:transform 0.15s ease !important;
+}
+#settings .pixel-color.blue{background:#2563EB !important}
+#settings .pixel-color.green{background:#16A34A !important}
+#settings .pixel-color.pink{background:#DB2777 !important}
+#settings .pixel-color.purple{background:#7C3AED !important}
+#settings .pixel-color.orange{background:#EA580C !important}
+#settings .pixel-color.selected{
+  outline:2.5px solid var(--st-pri) !important;
+  outline-offset:3px !important;
+}
+#settings .pixel-color.selected::after{
+  content:"" !important;
+  position:absolute !important;
+  inset:0 !important;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/18px 18px no-repeat !important;
+}
+#settings .theme-settings-card .detail-row,
+html[data-theme="dark"] #settings .theme-settings-card .detail-row{
+  background:var(--st-low) !important;
+  border:0 !important;
+  border-radius:16px !important;
+  padding:12px !important;
+  margin-top:12px !important;
+}
+#settings .anim-speed-row,
+html[data-theme="dark"] #settings .anim-speed-row{
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:4px !important;
+  padding:4px !important;
+  border-radius:9999px !important;
+  background:var(--st-card) !important;
+}
+#settings .anim-speed-choice{
+  min-height:44px !important;
+  font-size:12.5px !important;
+}
+#hapticsStrengthWrap{
+  border-top:1px solid var(--st-cont) !important;
+  padding-top:10px !important;
+  margin-top:10px !important;
+}
+#hapticsStrengthLabel{
+  color:var(--st-pri-text) !important;
+  font-variant-numeric:tabular-nums !important;
+}
+
+/* 4. Font Sizes (#fontSettingsCard) */
+#fontSettingsCard .font-preview-card,
+html[data-theme="dark"] #fontSettingsCard .font-preview-card{
+  background:var(--st-pri-c) !important;
+  color:var(--st-on-pri-c) !important;
+  border:0 !important;
+  border-radius:16px !important;
+  padding:14px !important;
+  margin-bottom:12px !important;
+}
+#fontSettingsCard .font-preview-title,
+#fontSettingsCard .shift-leg-loc,
+#fontSettingsCard .shift-time-big,
+#fontSettingsCard .font-preview-num{
+  color:var(--st-on-pri-c) !important;
+  font-variant-numeric:tabular-nums !important;
+}
+#fontSettingsCard .shift-leg-label,
+#fontSettingsCard .shift-leg-at,
+#fontSettingsCard .font-preview-lbl{
+  color:var(--st-on-pri-c) !important;
+  opacity:0.84;
+}
+#fontSettingsCard .shift-hero-line-badge{
+  background:var(--st-err-c) !important;
+  color:var(--st-on-err-c) !important;
+  border:0 !important;
+  border-radius:9999px !important;
+  padding:3px 10px !important;
+  font-size:11.5px !important;
+  font-weight:700 !important;
+}
+#fontSettingsCard .font-preview-foot{
+  border-top:1px solid color-mix(in srgb,var(--st-on-pri-c) 16%,transparent) !important;
+  padding-top:8px !important;
+  margin-top:8px !important;
+}
+#fontSettingsCard .font-control-list{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:8px !important;
+}
+#fontSettingsCard .font-control-row,
+html[data-theme="dark"] #fontSettingsCard .font-control-row{
+  background:var(--st-low) !important;
+  border:0 !important;
+  border-radius:16px !important;
+  padding:10px 12px !important;
+}
+#fontSettingsCard .font-control-name{
+  font-size:12.5px !important;
+  font-weight:600 !important;
+  color:var(--st-text) !important;
+}
+#fontSettingsCard .font-control-val{
+  direction:ltr !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  color:var(--st-pri-text) !important;
+  font-variant-numeric:tabular-nums !important;
+}
+#fontSettingsCard .font-control-slider{
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+  margin-top:6px !important;
+}
+#fontSettingsCard .font-step-btn,
+html[data-theme="dark"] #fontSettingsCard .font-step-btn{
+  width:44px !important;
+  height:44px !important;
+  min-height:44px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  background:var(--st-cont) !important;
+  color:var(--st-text) !important;
+  font-size:18px !important;
+  font-weight:700 !important;
+  flex:0 0 auto !important;
+}
+#resetFontSizesBtn{width:100% !important}
+
+/* 5. About */
+#aboutVersionLabel{
+  display:inline-block;
+  padding:2px 10px;
+  border-radius:9999px;
+  background:var(--st-low);
+  color:var(--st-text);
+  font-variant-numeric:tabular-nums;
+  margin-right:4px;
+}
+#manualUpdateCheckBtn{width:100% !important}
+#manualUpdateStatus{text-align:center !important}
+
+/* 6. Home Layout & Analytics Charts Layout */
+#homeLayoutList,
+#analyticsChartLayoutList{
+  background:var(--st-low) !important;
+  border-radius:16px !important;
+  padding:6px 8px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:4px !important;
+}
+#settings .home-layout-row,
+#settings .analytics-chart-row,
+html[data-theme="dark"] #settings .home-layout-row,
+html[data-theme="dark"] #settings .analytics-chart-row{
+  min-height:48px !important;
+  padding:6px 8px !important;
+  border:0 !important;
+  border-radius:12px !important;
+  background:transparent !important;
+  color:var(--st-text) !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+}
+#settings .home-layout-main,
+#settings .analytics-chart-main{
+  display:flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  margin:0 !important;
+  font-size:14px !important;
+  font-weight:600 !important;
+  color:var(--st-text) !important;
+  flex:1 1 auto !important;
+  min-width:0 !important;
+}
+#settings .home-layout-actions,
+#settings .analytics-chart-actions{
+  display:flex !important;
+  gap:6px !important;
+  flex:0 0 auto !important;
+}
+#settings .home-layout-move,
+#settings .analytics-chart-move,
+html[data-theme="dark"] #settings .home-layout-move,
+html[data-theme="dark"] #settings .analytics-chart-move{
+  width:38px !important;
+  height:38px !important;
+  min-height:38px !important;
+  border-radius:9999px !important;
+  border:0 !important;
+  background:var(--st-cont) !important;
+  color:var(--st-text) !important;
+  font-weight:700 !important;
+  padding:0 !important;
+}
+#saveHomeLayout,
+#saveAnalyticsCharts{width:100% !important}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;
