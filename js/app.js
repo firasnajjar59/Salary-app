@@ -9752,8 +9752,31 @@ function formatBackupDate(value){
   catch(e){return d.toLocaleString('he-IL');}
 }
 
+// paused: למה הגיבוי האוטומטי לא החליף את הגיבוי שבענן. נשמר עד גיבוי שהצליח או שחזור מהענן.
+function drivePausedInfo(risk,remoteInfo){
+  return {reason:risk.unreadable?'unreadable':risk.incomplete?'incomplete':'other',shifts:Number(remoteInfo.shiftCount)||0,at:String(remoteInfo.modifiedTime||'')};
+}
+function drivePausedText({reason,shifts,at}){
+  const when=at ? ` מ־${formatBackupDate(at)}` : '';
+  const count=shifts===1 ? 'משמרת אחת' : `${shifts} משמרות`;
+  const why=reason==='unreadable' ? `לא ניתן לקרוא את הגיבוי שבענן${when}.`
+    : reason==='incomplete' ? `חלק מהנתונים במכשיר פגומים, ולכן הם לא מחליפים את הגיבוי שבענן (${count}${when}).`
+    : `בענן יש גיבוי עם ${count}${when}, שאינו ממשיך את הנתונים במכשיר הזה.`;
+  return `${why} הוא לא נדרס. עד שתבחר, שינויים חדשים לא מגובים.`;
+}
+function renderDrivePausedBanner(){
+  const {connected,autoBackup,paused}=getDriveBackupMeta();
+  const show=!!connected && autoBackup!==false && !!paused && typeof paused==='object';
+  const html=show ? `<strong>⚠ הגיבוי האוטומטי מושהה</strong><div class="shift-warning-item">${escapeHtml(drivePausedText(paused))}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${paused.reason==='unreadable'?'':'<button type="button" class="secondary" onclick="document.getElementById(\'cloudRestoreBtn\').click()">שחזר מהענן</button>'}<button type="button" class="secondary" onclick="document.getElementById('cloudBackupBtn').click()">גבה עכשיו</button></div>` : '';
+  document.querySelectorAll('[data-drive-paused]').forEach(el=>{
+    el.classList.toggle('hidden',!show);
+    el.innerHTML=html;
+  });
+}
+
 function renderCloudBackupStatus(extra=''){
   setRecoveryStatus(extra);
+  renderDrivePausedBanner();
   const meta=getDriveBackupMeta();
   const connected=!!meta.connected;
   const autoOn=meta.autoBackup!==false;
@@ -9900,6 +9923,7 @@ async function disconnectGoogleDrive(){
   saveDriveBackupMeta({
     connected:false,
     autoBackup:false,
+    paused:null,
     lastBackupAt:meta.lastBackupAt||''
   });
   renderCloudBackupStatus('נותק — לא יתבצעו גיבויים מהתקנה זו');
@@ -9989,7 +10013,7 @@ function isKnownCloudBackup(remoteInfo){
 function evaluateDriveOverwriteRisk(remoteInfo,payload){
   const unreadable=!validateBackupPayload(remoteInfo.payload);
   const incomplete=isBackupIncomplete(payload);
-  const emptyLocal=payload.data.shifts.length===0 && remoteInfo.shiftCount>0;
+  const emptyLocal=!payload.data.shifts?.length && remoteInfo.shiftCount>0;
   return {conflict:unreadable || incomplete || emptyLocal || !isKnownCloudBackup(remoteInfo),unreadable,incomplete};
 }
 
@@ -10002,6 +10026,7 @@ async function handleDriveConnected(){
     if(localCount>0){
       await backupToDrive(false);
     }else{
+      saveDriveBackupMeta({paused:null});
       renderCloudBackupStatus('חובר בהצלחה (אין עדיין גיבוי בענן)');
     }
     return;
@@ -10018,6 +10043,7 @@ async function handleDriveConnected(){
       applyBackupPayload(remoteInfo.payload,{
         connected:true,
         autoBackup:true,
+        paused:null,
         lastCloudRestoreAt:new Date().toISOString(),
         lastSyncedCloudModifiedAt:remoteInfo.modifiedTime||new Date().toISOString()
       });
@@ -10026,6 +10052,9 @@ async function handleDriveConnected(){
       return;
     }
   }
+  // גם בחיבור לחשבון אחר: מה שנאמר על הגיבוי בחשבון הקודם כבר לא נכון
+  const risk=evaluateDriveOverwriteRisk(remoteInfo,localPayload);
+  saveDriveBackupMeta({paused:risk.conflict?drivePausedInfo(risk,remoteInfo):null});
   renderCloudBackupStatus(`מחובר! בענן יש גיבוי מ־${src} (${rCount} משמרות, ${when}). בחר «גבה עכשיו» או «שחזר מהענן».`);
 }
 
@@ -10085,6 +10114,7 @@ async function runDriveBackup(silent){
       const rCount=risk.unreadable ? 'לא ניתן לקרוא' : (remoteInfo?.shiftCount||0);
       const damaged=risk.incomplete ? 'חלק מהנתונים במכשיר פגומים, והגיבוי מכאן לא יהיה מלא.' : '';
       if(silent){
+        saveDriveBackupMeta({paused:drivePausedInfo(risk,remoteInfo)});
         renderCloudBackupStatus(`⚠️ גיבוי אוטומטי הושהה כדי לא לדרוס גיבוי מ־${src} (${risk.unreadable?rCount:rCount+' משמרות'}, ${when}). ${damaged?damaged+' ':''}לחץ «שחזר מהענן», «גבה עכשיו» או «נתק Google Drive».`);
         return null;
       }
@@ -10118,6 +10148,7 @@ async function runDriveBackup(silent){
     connected:true,
     autoBackup:meta.autoBackup===false?false:true,
     lastBackupAt:nowIso,
+    paused:null,
     ...(wasReset?{}:{lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso})
   });
   renderCloudBackupStatus('הגיבוי הושלם');
@@ -10193,6 +10224,7 @@ async function runDriveRestore(){
   }
   applyBackupPayload(payload,{
     connected:true,
+    paused:null,
     lastCloudRestoreAt:new Date().toISOString(),
     lastSyncedCloudModifiedAt:remoteInfo?.modifiedTime||new Date().toISOString()
   });
