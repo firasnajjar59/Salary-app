@@ -1,6 +1,8 @@
 # בדיקות הגיבוי מול Google Drive אמיתי (הרצה מקומית)
 
-מ-Claude Code בענן לא ניתן היה להתחבר ל-Drive (401), ולכן מריצים מהמחשב המקומי. **עד כה לא רצה אף בדיקה מול Drive אמיתי.**
+מ-Claude Code בענן לא ניתן היה להתחבר ל-Drive (401), ולכן מריצים מהמחשב המקומי.
+
+**הרצה אחרונה מול Drive אמיתי (דיווח בעל הפרויקט, 2027-01-02):** ‏35 מתוך 35 עברו, `failed: 0`, ‏`files left 0`. ‏Windows, ‏Node 22.16.0, ‏Chrome מותקן. קוד האפליקציה: `bb7fa28` (PR ‏#45), לפני הוספת המסך.
 
 ## כללים
 - **חשבון Google נפרד לבדיקות בלבד.** נתונים מומצאים בלבד.
@@ -11,13 +13,16 @@
 דרושים Git, ‏Node 20 ומעלה ו-`tar` (קיים ב-Windows 10 ומעלה).
 ```
 git fetch origin
-git switch claude/test-drive-real-scripts
+git switch main
+git pull
 cd tests
 npm ci
 npx playwright install chromium
 node drive-real/run.js --dry-run
 ```
 ההרצה היבשה צריכה להסתיים ב-`failed: 0`. היא לא ניגשת לרשת.
+
+אם הורדת Chromium נכשלת: מדלגים עליה ומוסיפים `--chrome` לכל פקודת הרצה. נעשה שימוש ב-Google Chrome המותקן, בפרופיל זמני ונפרד.
 
 ## טוקן (בעל הפרויקט)
 1. בחלון פרטי, לפתוח https://developers.google.com/oauthplayground ולהתחבר עם חשבון הבדיקה.

@@ -2,6 +2,7 @@
 //   node drive-real/run.js             מול Drive אמיתי (הטוקן מוקלד בשדה מוסתר)
 //   node drive-real/run.js --dry-run   אותו קוד מול Drive מדומה, בלי טוקן ובלי רשת
 //   node drive-real/run.js --cleanup   מוחק רק קבצים שהבדיקה יצרה, אחרי הרצה שנקטעה
+//   --chrome                           עם Google Chrome המותקן במחשב, כשהורדת Chromium נכשלת
 // אינו חלק מ-npm test ומ-CI.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), readline = require('readline');
 const { execFileSync } = require('child_process');
@@ -265,7 +266,7 @@ async function scenarios(browser, servers, OLD) {
   try {
     await probe();
     old = checkoutOld();
-    browser = await chromium.launch();
+    browser = await chromium.launch(process.argv.includes('--chrome') ? { channel: 'chrome' } : {});
     await scenarios(browser, servers, old);
   } finally {
     await browser?.close();
