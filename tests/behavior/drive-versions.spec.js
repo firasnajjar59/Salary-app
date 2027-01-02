@@ -6,14 +6,15 @@ const { fakeDrive } = require('../helpers/drive');
 
 const MINE = 'dev_test', T0 = '2026-12-16T07:00:00.000Z';
 const cloud = (n, sourceDeviceId = MINE, o = {}) => ({ app: 'salary-work-hours', backupVersion: 1, exportedAt: T0, sourceDeviceId, sourcePlatform: 'בדיקה', shiftCount: n, data: { shifts: days('2026-10-01', n), settings: {}, payslips: {} }, ...o });
-const at = i => new Date(Date.parse('2026-08-01T00:00:00.000Z') + i * 864e5).toISOString();
+const at = i => new Date(Date.parse('2026-04-01T00:00:00.000Z') + i * 864e5).toISOString();
 // old: תוכן הגיבויים שכבר בענן, מהישן לחדש. המכשיר מסונכרן עם האחרון שבהם.
-async function start(boot, old = [], { ls = {}, meta = {}, prepare } = {}) {
+async function start(boot, old = [], { ls = {}, meta = {}, prepare, cleanup = true } = {}) {
   const drive = fakeDrive();
   old.forEach((c, i) => drive.add(c, { modifiedTime: at(i) }));
   prepare?.(drive);
   const page = await boot({ shifts: days('2026-12-01', 3), ls: { [KEYS.device]: MINE, [KEYS.drive]: { connected: true, autoBackup: true, lastBackupAt: T0, lastSyncedCloudModifiedAt: drive.modifiedTime, ...meta }, ...ls }, routes: drive.routes });
   await drive.signIn(page);
+  if (cleanup) await page.evaluate(() => { driveCleanupEnabled = true; });
   return { page, drive };
 }
 const backup = (page, silent = true) => page.evaluate(s => backupToDrive(s).then(r => (r ? 'ok' : 'skipped'), e => e.message), silent);
@@ -100,8 +101,19 @@ test.describe('ניקוי', () => {
       expect(drive.files).toHaveLength(10);
     }
   });
-  test('רשימה חלקית (יותר ממאה קבצים): לא מוחקים', async ({ boot }) => {
-    const { page, drive } = await start(boot, Array.from({ length: 101 }, (_, i) => cloud(i % 5 + 1)));
+  test('כבוי כברירת מחדל, עד שיהיה מסך לשחזור גרסאות קודמות', async ({ boot }) => {
+    const { page, drive } = await start(boot, ten, { cleanup: false });
+    for (let i = 0; i < 3; i++) { await change(page, i); expect(await backup(page)).toBe('ok'); }
+    expect(drive.files).toHaveLength(13); expect(drive.deleted).toEqual([]);
+  });
+  test('יותר ממאה קבצים שהצטברו כשהניקוי היה כבוי: כל הרשימה נקראת לפני מחיקה', async ({ boot }) => {
+    const { page, drive } = await start(boot, [cloud(3, 'dev_old'), ...Array.from({ length: 204 }, (_, i) => cloud(i % 5 + 1))]);
+    expect(await backup(page)).toBe('ok');
+    expect(drive.files).toHaveLength(11); expect(ids(drive).at(-1)).toBe('f1');
+  });
+  test('כשל בקריאת העמוד השני של הרשימה: לא מוחקים דבר', async ({ boot }) => {
+    const { page, drive } = await start(boot, Array.from({ length: 120 }, (_, i) => cloud(i % 5 + 1)));
+    drive.on = async (kind, route) => { if (kind === 'list' && route.request().url().includes('pageToken')) { await route.abort(); return true; } };
     expect(await backup(page)).toBe('ok');
     expect(drive.deleted).toEqual([]);
   });
@@ -116,6 +128,33 @@ test.describe('ניקוי', () => {
     drive.requests.length = 0; await change(page, 'z'); expect(await backup(page)).toBe('ok');
     expect(drive.requests.filter(r => r.startsWith('GET /drive/v3/files/'))).toHaveLength(2); // הקיים לפני, והחדש אחרי
     expect(drive.files).toHaveLength(10);
+  });
+});
+
+test.describe('גיבוי שהמשתמש אישר לגבות מעליו למרות האזהרה', () => {
+  const DAY = 864e5;
+  // מאשר גיבוי מעל גיבוי גדול, ומגבה עוד 12 פעמים במרווחי זמן של step ימים לפי השעון של Drive
+  async function approveThenBackup(boot, step) {
+    const { page, drive } = await start(boot, [cloud(30)], { meta: { lastSyncedCloudModifiedAt: '' } });
+    expect(await backup(page)).toBe('skipped');
+    expect(await backup(page, false)).toBe('ok');
+    expect(drive.created.appProperties.replaces).toBe('f1');
+    for (let i = 0; i < 12; i++) { drive.skip(step * DAY); await change(page, i); expect(await backup(page)).toBe('ok'); }
+    return { page, drive };
+  }
+  test('נשמר 90 יום, גם כשהוא כבר לא בין 10 האחרונים', async ({ boot }) => {
+    const { drive } = await approveThenBackup(boot, 7); // 84 יום
+    expect(ids(drive)).toHaveLength(12);
+    expect(drive.files.at(-1).content.data.shifts).toHaveLength(30);
+  });
+  test('אחרי 90 יום חל עליו הכלל הרגיל', async ({ boot }) => {
+    const { drive } = await approveThenBackup(boot, 8); // 96 יום
+    expect(ids(drive)).toHaveLength(10); expect(ids(drive)).not.toContain('f1');
+  });
+  test('גיבוי רגיל אינו מסמן את הקודם', async ({ boot }) => {
+    const { page, drive } = await start(boot, [cloud(5)]);
+    expect(await backup(page)).toBe('ok');
+    expect(drive.created.appProperties.replaces).toBeUndefined();
   });
 });
 

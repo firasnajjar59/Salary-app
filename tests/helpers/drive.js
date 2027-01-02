@@ -7,6 +7,7 @@ function fakeDrive({ file = null, modifiedTime = '2026-12-16T07:00:00.000Z', on 
   const drive = { files: [], on, uploads: [], deleted: [], requests: [], n: 0 };
   let clock = Date.parse('2026-12-16T08:00:00.000Z');
   const now = () => new Date(clock += 5000).toISOString();
+  drive.skip = ms => { clock += ms; };
   drive.add = (content, o = {}) => { const f = { id: `f${++drive.n}`, name: 'salary-app-backup.json', content, modifiedTime: o.modifiedTime || now(), appProperties: o.appProperties }; drive.files.push(f); drive.files.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)); return f; };
   Object.defineProperty(drive, 'file', { get: () => drive.files[0]?.content ?? null });
   Object.defineProperty(drive, 'modifiedTime', { get: () => drive.files[0]?.modifiedTime });
@@ -30,7 +31,7 @@ function fakeDrive({ file = null, modifiedTime = '2026-12-16T07:00:00.000Z', on 
     const kind = { PATCH: 'patch', POST: 'upload', DELETE: 'delete' }[method] || (id ? 'get' : 'list');
     if (drive.on && await drive.on(kind, route, drive)) return;
     if (kind === 'upload') return drive.created200(route, drive.accept(req));
-    if (kind === 'list') return json(route, { files: drive.files.slice(0, 100).map(view), nextPageToken: drive.files.length > 100 ? 'next' : undefined });
+    if (kind === 'list') { const from = Number(url.searchParams.get('pageToken') || 0), to = from + Number(url.searchParams.get('pageSize')); return json(route, { files: drive.files.slice(from, to).map(view), nextPageToken: drive.files.length > to ? String(to) : undefined }); }
     const f = drive.files.find(x => x.id === id);
     if (!f) return drive.fail(route, 404);
     if (kind === 'delete') { drive.files = drive.files.filter(x => x !== f); drive.deleted.push(f); return route.fulfill({ status: 204, headers: cors }); }
