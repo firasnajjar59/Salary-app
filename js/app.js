@@ -11875,36 +11875,123 @@ function dispatcherUpdatedShift(old,it){
   }
   return next;
 }
+function normalizeDispatcherItem(it){
+  return {
+    ...it,
+    startLoc:String(it.startLocation||'').trim(),
+    endLoc:String(it.endLocation||'').trim(),
+    notes:String(it.notes||'').trim(),
+    dayType:['regular','friday','saturday','holiday'].includes(it.dayType) ? it.dayType : 'regular'
+  };
+}
+const DISPATCHER_DAY_LABELS={auto:'אוטומטי לפי התאריך',regular:'רגיל',friday:'שישי',saturday:'שבת / מוצ״ש',holiday:'חג',split:'פיצול'};
+function shiftHoursLabel(sh){
+  if(isLeaveShift(sh)) return `${leaveTypeLabel(sh.dayType)} ${calcShift({...sh}).leavePayPct}%`;
+  if(sh.dayType!=='split') return `${sh.start||'—'}–${sh.end||'—'}`;
+  const second=sh.splitDidNotReturn ? ' (לא חזר)' : (sh.splitStart2&&sh.splitEnd2 ? ` / ${sh.splitStart2}–${sh.splitEnd2}` : '');
+  return `פיצול ${sh.start||'—'}–${sh.splitEnd1||sh.end||'—'}${second}`;
+}
+function plannedDdHours(sh){
+  if(!sh.ddType || !String(sh.ddNumber??'')) return null;
+  const snap=sh.ddPlanSnapshot;
+  const plan=snap?.sourceStart&&snap?.sourceEnd
+    ? {start:snap.sourceStart,end:snap.sourceEnd}
+    : resolveDdTemplate(sh.date,sh.ddType,sh.ddNumber,shiftLine(sh));
+  return plan?.start&&plan?.end ? {start:operationalToClock(plan.start),end:operationalToClock(plan.end)} : null;
+}
+// מה יקרה למשמרת אם המשתמש יאשר את העדכון. מחושב מאותה פונקציה ששומרת, ולא כותב דבר.
+window.describeDispatcherUpdate=function(shiftId,item){
+  const old=shifts.find(x=>x && x.id===shiftId);
+  if(!old || !item?.start || !item?.end) return null;
+  const it=normalizeDispatcherItem(item), next=dispatcherUpdatedShift(old,it);
+  const changes=[], kept=[], warnings=[];
+  const change=(label,from,to)=>{ if(from!==to) changes.push(from ? `${label}: מ-${from} ל-${to}` : `${label}: ${to}`); };
+  change('שעת התחלה',old.start||'',next.start);
+  change('שעת סיום',old.end||'',next.end);
+  const hoursChanged=changes.length>0;
+  const typeChanged=(old.dayType||'auto')!==(next.dayType||'auto');
+  const typeLabel=t=>leaveTypeLabel(t)||DISPATCHER_DAY_LABELS[t||'auto']||t;
+  if(typeChanged) change('סוג יום',typeLabel(old.dayType),typeLabel(next.dayType));
+  const loc=(sh,key)=>sh.dispatcherLocationOverride ? String(sh[key]||'') : '';
+  change('מיקום התחלה',loc(old,'customStartLocation'),loc(next,'customStartLocation'));
+  change('מיקום סיום',loc(old,'customEndLocation'),loc(next,'customEndLocation'));
+  const oldNotes=String(old.notes||'').trim();
+  if(next.notes!==oldNotes) changes.push(`להערות יתווסף: ${next.notes.slice(oldNotes.length).replace(/^ \| /,'')}`);
+
+  const dd=displayDdNumber(old.ddType,old.ddNumber);
+  const count=(list,one,many)=>{ const n=Array.isArray(list)?list.length:0; if(n) kept.push(n===1?one:`${n} ${many}`); };
+  if(dd && old.ddType) kept.push(old.ddPlanSnapshot ? `${dd} והתוכנית שלו` : dd);
+  count(old.trips,'סיבוב אחד','סיבובים');
+  count(old.reports,'דיווח אחד','דיווחים');
+  count(old.approvals,'אישור אחד','אישורים');
+  if(oldNotes) kept.push('ההערות הקיימות');
+  if(!typeChanged && old.dayType && old.dayType!=='auto') kept.push(old.dayType==='split' ? shiftHoursLabel(next) : `סוג יום: ${typeLabel(old.dayType)}`);
+  if(Number(old.bonus||0) || (old.extraLoopType && old.extraLoopType!=='none') || (old.nightLineType && old.nightLineType!=='none')) kept.push('תוספות');
+  if(Number(old.breakMin||0)) kept.push('הפסקה');
+
+  const plan=plannedDdHours(old);
+  if(plan && (plan.start!==next.start || plan.end!==next.end)){
+    warnings.push(`שעות ההודעה (${next.start}–${next.end}) לא תואמות לתוכנית ${dd} (${plan.start}–${plan.end}). ה-DD יישאר כפי שהוא. אם עברת ל-DD אחר, שנה אותו ידנית.`);
+  }
+  const offPlan=plan && (plan.start!==old.start || plan.end!==old.end);
+  if(hoursChanged && !isLeaveShift(old) && (offPlan || old.date<localDateIso())){
+    warnings.push(`ייתכן שהשעות הקיימות (${old.start||'—'}–${old.end||'—'}) הן שעות בפועל או שעות שהזנת ידנית. אישור יחליף אותן ב-${next.start}–${next.end}.`);
+  }
+
+  let conversion=null;
+  if(typeChanged && (isLeaveShift(old) || old.dayType==='split')){
+    const before=calcShift({...old}), after=calcShift({...next}), lost=[];
+    if(isLeaveShift(old)){
+      lost.push(`הרישום "${leaveTypeLabel(old.dayType)}" ואחוז התשלום שלו (${before.leavePayPct}%) יימחקו, והיום לא ייספר יותר כ${leaveTypeLabel(old.dayType)}.`);
+    }else{
+      if(hasSplitTimes(old)) lost.push(`שעות הפיצול (${shiftHoursLabel(old).replace('פיצול ','')}) יפסיקו להיספר.`);
+      if(before.splitBonusMinutes>0) lost.push(`תוספת שעת הפיצול (${fmtMin(before.splitBonusMinutes)}) תפסיק להיספר.`);
+      if(!lost.length) lost.push('המשמרת תפסיק להיחשב כפיצול.');
+    }
+    const diff=Math.round(after.pay)-Math.round(before.pay);
+    const pay=Number(getSettings().baseRate||0)>0
+      ? `השכר המחושב למשמרת: מ-${currency(before.pay)} ל-${currency(after.pay)}${diff?` (${diff>0?'תוספת':'הפחתה'} של ${currency(Math.abs(diff))})`:' (ללא שינוי)'}.`
+      : 'השכר של המשמרת עשוי להשתנות. לא הוגדר תעריף, ולכן אין סכום.';
+    conversion={from:shiftHoursLabel(old),to:shiftHoursLabel(next),lost,pay};
+  }
+  return {changes,kept,warnings,conversion};
+};
+window.dispatcherOverlapsExisting=function(item){
+  const parts=shiftWorkParts({date:item.date,start:item.start,end:item.end,dayType:'regular'});
+  return shifts.some(sh=>sh && sh.date===item.date && !isLeaveShift(sh)
+    && shiftWorkParts(sh).some(a=>parts.some(b=>a[0]<b[1] && b[0]<a[1])));
+};
+window.shiftHoursLabel=shiftHoursLabel;
 window.hasSplitTimes=hasSplitTimes;
 window.isLeaveShift=isLeaveShift;
 window.applyDispatcherShifts=function(items){
-  let added=0, updated=0;
-  const updatedIds=new Set();
+  let updated=0;
+  const updatedIds=new Set(), addedIds=[];
   let firstMonth='';
   const defaultLine=(typeof defaultLineKey==='function' ? defaultLineKey() : 'red');
 
-  (Array.isArray(items)?items:[]).forEach(it=>{
-    if(!it || !it.date || !it.start || !it.end) return;
-    if(!firstMonth) firstMonth=String(it.date).slice(0,7);
-    const startLoc=String(it.startLocation||'').trim();
-    const endLoc=String(it.endLocation||'').trim();
+  (Array.isArray(items)?items:[]).forEach(raw=>{
+    if(!raw || !raw.date || !raw.start || !raw.end) return;
+    const it=normalizeDispatcherItem(raw);
+    const {startLoc,endLoc,notes,dayType}=it;
     const hasLocOverride=Boolean(startLoc || endLoc);
-    const notes=String(it.notes||'').trim();
-    const dayType=['regular','friday','saturday','holiday'].includes(it.dayType) ? it.dayType : 'regular';
 
-    // שתי משמרות מההודעה לא נכתבות זו על זו: השנייה נוספת כרשומה נפרדת
-    if(it.action==='update' && it.targetShiftId && !updatedIds.has(it.targetShiftId)){
-      const idx=shifts.findIndex(x=>x && x.id===it.targetShiftId);
-      if(idx>=0){
-        shifts[idx]=dispatcherUpdatedShift(shifts[idx],{...it,dayType,notes,startLoc,endLoc});
-        updatedIds.add(it.targetShiftId);
-        updated+=1;
-        return;
-      }
+    if(it.action==='update'){
+      // משמרת שנמחקה בינתיים, או שכבר עודכנה מאותה הודעה: לא כותבים ולא מוסיפים במקומה
+      const idx=updatedIds.has(it.targetShiftId) ? -1 : shifts.findIndex(x=>x && x.id===it.targetShiftId);
+      if(idx<0) return;
+      if(!firstMonth) firstMonth=String(it.date).slice(0,7);
+      shifts[idx]=dispatcherUpdatedShift(shifts[idx],it);
+      updatedIds.add(it.targetShiftId);
+      updated+=1;
+      return;
     }
 
+    if(!firstMonth) firstMonth=String(it.date).slice(0,7);
+    const id=crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
+    addedIds.push(id);
     shifts.push({
-      id:(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())),
+      id,
       date:it.date,
       start:it.start,
       end:it.end,
@@ -11930,10 +12017,11 @@ window.applyDispatcherShifts=function(items){
       dispatcherLocationOverride:hasLocOverride,
       icsSeq:0
     });
-    added+=1;
   });
 
   shifts=dedupeShifts(shifts);
+  // משמרת שכבר הייתה קיימת בדיוק כך מתאחדת עם הקיימת ולא נספרת כתוספת
+  const added=addedIds.filter(id=>shifts.some(sh=>sh.id===id)).length;
   localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
   if(firstMonth && typeof setActiveAppMonth==='function'){
     setActiveAppMonth(firstMonth,{render:false});

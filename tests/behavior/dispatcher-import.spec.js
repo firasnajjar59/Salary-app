@@ -49,7 +49,7 @@ test.describe('שמירה', () => {
       date: '2026-12-17', start: '06:00', end: '14:30', dayType: 'regular', notes: 'התייצבות: דיפו | סיום: הדסה', ddType: '', line: 'red',
       customStartLocation: 'דיפו', customEndLocation: 'הדסה', dispatcherLocationOverride: true, icsSeq: 0, trips: [], reports: [], approvals: [],
     })]);
-    expect(page.dialogs.at(-1).message).toBe('הושלם בהצלחה! נוספו 1.');
+    expect(page.dialogs.at(-1).message).toBe('הייבוא הסתיים: נוספו 1 · עודכנו 0 · לא נשמרו 0.');
   });
 
   test('ביום עם משמרת קיימת ברירת המחדל היא עדכון: ה-DD, הסיבובים והדוחות נשארים', async ({ boot }) => {

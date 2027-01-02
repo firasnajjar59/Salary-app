@@ -432,7 +432,7 @@
   }
 
   // בוחר לאיזו משמרת קיימת שייכת כל משמרת מההודעה. מעדכן מראש רק כשההתאמה חד-משמעית.
-  // אחרת הפריט מגיע לא מסומן, כ"הוסף", ושום דבר לא נכתב עד שהמשתמש מחליט.
+  // אחרת אין פעולה (action ריק) ויש סיבה, והפריט לא נשמר עד שהמשתמש בוחר.
   function planActions(items){
     const byDate = new Map();
     items.forEach(it => {
@@ -442,27 +442,31 @@
     byDate.forEach((group, date) => {
       const existing = findExistingShiftsOnDate(date);
       const isLeave = sh => !!window.isLeaveShift?.(sh);
-      const set = (it, target, sure) => {
-        it.action = target ? 'update' : 'add';
+      const set = (it, action, target = null, reason = '') => {
+        it.action = action;
         it.targetShiftId = target ? target.id : '';
-        if(!it.selectedByUser) it.selected = sure;
+        it.reason = reason;
+        if(!action){ it.selected = false; it.selectedByUser = false; }
+        else if(!it.selectedByUser) it.selected = true;
       };
       const ids = new Set(existing.map(sh => sh.id));
+      const sameHours = (it, sh) => !isLeave(sh) && sh.start === it.start && sh.end === it.end;
       const pending = group.filter(it => {
         // בחירה של המשתמש נשמרת, כל עוד המשמרת שבחר קיימת
         if(it.actionByUser && (it.action === 'add' || ids.has(it.targetShiftId))) return false;
         it.actionByUser = false;
         return true;
       });
-      const taken = new Set(group.filter(it => it.actionByUser && it.action === 'update').map(it => it.targetShiftId));
+      const claimed = group.filter(it => it.actionByUser && it.action === 'update');
+      const taken = new Set(claimed.map(it => it.targetShiftId));
+      const claimedByChoice = claimed.some(it => !existing.some(sh => sh.id === it.targetShiftId && sameHours(it, sh)));
       const free = existing.filter(sh => !taken.has(sh.id));
-      const sameHours = (it, sh) => !isLeave(sh) && sh.start === it.start && sh.end === it.end;
       const rest = [];
       pending.forEach(it => {
         const same = free.filter(sh => sameHours(it, sh));
         const rivals = pending.filter(other => other.start === it.start && other.end === it.end);
         if(same.length === 1 && rivals.length === 1){
-          set(it, same[0], true);
+          set(it, 'update', same[0]);
           taken.add(same[0].id);
         }else{
           rest.push(it);
@@ -471,11 +475,44 @@
       const left = free.filter(sh => !taken.has(sh.id));
       rest.forEach(it => {
         const only = left[0];
-        if(!left.length) set(it, null, true);
-        else if(left.length === 1 && rest.length === 1 && !it.dateGuessed && !isLeave(only) && !window.hasSplitTimes?.(only)) set(it, only, true);
-        else set(it, null, false);
+        if(!existing.length) set(it, 'add');
+        else if(!left.length && claimedByChoice) set(it, '', null, 'המשמרת הקיימת כבר נבחרה לעדכון ממשמרת אחרת בהודעה.');
+        else if(!left.length && window.dispatcherOverlapsExisting?.(it)) set(it, '', null, 'השעות חופפות למשמרת שכבר קיימת ביום זה.');
+        else if(!left.length) set(it, 'add');
+        else if(it.dateGuessed) set(it, '', null, 'בהודעה אין תאריך, ולכן נבחר היום. בדוק את התאריך לפני הבחירה.');
+        else if(left.length > 1) set(it, '', null, `יש ${existing.length} רישומים ביום זה, ולא ברור לאיזה מהם ההודעה שייכת.`);
+        else if(rest.length > 1) set(it, '', null, 'כמה משמרות בהודעה יכולות להתאים לאותה משמרת קיימת.');
+        else if(isLeave(only)) set(it, '', null, `ביום זה רשום ${existingLabel(only)}.`);
+        else if(window.hasSplitTimes?.(only)) set(it, '', null, 'המשמרת הקיימת מפוצלת, וההודעה כוללת שעות אחרות, בלי פיצול.');
+        else set(it, 'update', only);
       });
     });
+  }
+
+  function existingLabel(sh){
+    return window.shiftHoursLabel ? window.shiftHoursLabel(sh) : `${sh.start || '—'}–${sh.end || '—'}`;
+  }
+
+  // מה ישתנה ומה יישמר, לפי הבחירה הנוכחית בכרטיס
+  function descriptionHtml(it){
+    const line = (label, text) => `<div><strong>${esc(label)}</strong> ${esc(text)}</div>`;
+    if(!it.action) return `<div>${esc(it.reason)}</div><div><strong>המשמרת מההודעה לא תישמר עד שתבחר.</strong></div>`;
+    if(it.action === 'add'){
+      return line('תתווסף:', 'משמרת נפרדת. הרישומים הקיימים ביום זה לא ישתנו.')
+        + (window.dispatcherOverlapsExisting?.(it) ? '<div class="disp-warn-line">⚠ השעות חופפות למשמרת קיימת, ושתיהן ייספרו בשכר.</div>' : '');
+    }
+    const d = window.describeDispatcherUpdate?.(it.targetShiftId, it);
+    if(!d) return '<div>יש להשלים שעות התחלה וסיום.</div>';
+    const conv = d.conversion;
+    return (d.changes.length ? `<div><strong>ישתנה:</strong><ul>${d.changes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : line('ישתנה:', 'שום דבר. המשמרת כבר מעודכנת.'))
+      + (d.kept.length ? line('יישמר:', d.kept.join(' · ')) : '')
+      + (conv ? `<div class="disp-warn-line"><strong>⚠ ${esc(conv.from)} יהפוך למשמרת רגילה:</strong><ul>${[...conv.lost, conv.pay].map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '')
+      + d.warnings.map(t => `<div class="disp-warn-line">⚠ ${esc(t)}</div>`).join('');
+  }
+
+  function refreshDescription(idx){
+    const el = document.querySelector(`[data-disp-desc="${idx}"]`);
+    if(el && _draftItems[idx]) el.innerHTML = descriptionHtml(_draftItems[idx]);
   }
 
   function shownDayType(it){
@@ -495,7 +532,7 @@
   function updateConfirmButtonLabel(){
     const btn = $('confirmDispatcherImportBtn');
     if(!btn) return;
-    const active = _draftItems.filter(it => it.selected && it.date && it.start && it.end);
+    const active = _draftItems.filter(it => it.selected && it.action && it.date && it.start && it.end);
     btn.disabled = active.length === 0;
     btn.textContent = active.length === 1
       ? 'אשר ושמור משמרת אחת'
@@ -532,24 +569,36 @@
         ? `<div class="disp-dd-hint">💡 <span>הערה: השעות תואמות ל־<strong>${esc(ddHints.map(h => h.label).join(' / '))}</strong> (לא משויך אוטומטית)</span></div>`
         : '';
 
+      const target = existing.find(sh => sh.id === it.targetShiftId);
+      const shownExisting = target || (existing.length === 1 ? firstExisting : null);
+      const badge = !it.action
+        ? '⚠ צריך להחליט: כבר קיים רישום ביום זה'
+        : (shownExisting
+          ? `🔄 קיימת משמרת ביום זה (${existingLabel(shownExisting)}${shownExisting.ddType && shownExisting.ddNumber ? ` · ${shownExisting.ddType}${shownExisting.ddNumber}` : ''})`
+          : `🔄 קיימים ${existing.length} רישומים ביום זה`);
       const existingHtml = firstExisting
         ? `<div class="disp-existing-box">
-             <div class="disp-existing-badge">🔄 קיימת משמרת ביום זה (${esc(firstExisting.start || '—')}–${esc(firstExisting.end || '—')}${firstExisting.ddType && firstExisting.ddNumber ? ` · ${esc(firstExisting.ddType)}${esc(firstExisting.ddNumber)}` : ''})</div>
-             <select class="disp-action-select" data-disp-field="action" data-idx="${idx}">
-               ${existing.map(ex => `<option value="update:${esc(ex.id)}" ${(it.action === 'update' && it.targetShiftId === ex.id) ? 'selected' : ''}>עדכן משמרת קיימת (${esc(ex.start || '—')}–${esc(ex.end || '—')})</option>`).join('')}
+             <div class="disp-existing-badge">${esc(badge)}</div>
+             <div class="disp-change-list" data-disp-desc="${idx}">${descriptionHtml(it)}</div>
+             <select class="disp-action-select" data-disp-field="action" data-idx="${idx}" aria-label="מה לעשות עם משמרת ${idx + 1}">
+               ${it.action ? '' : '<option value="" selected disabled>בחר מה לעשות…</option>'}
+               ${existing.map(ex => `<option value="update:${esc(ex.id)}" ${(it.action === 'update' && it.targetShiftId === ex.id) ? 'selected' : ''}>עדכן רישום קיים (${esc(existingLabel(ex))})</option>`).join('')}
                <option value="add" ${it.action === 'add' ? 'selected' : ''}>הוסף כמשמרת נוספת באותו יום</option>
              </select>
            </div>`
         : `<div class="disp-new-badge">➕ משמרת חדשה</div>`;
+      // פיצול שנשאר פיצול: לא להציג בשדה סוג יום אחר ממה שיישמר
+      const keepsSplit = target?.dayType === 'split' && it.action === 'update' && !it.dayTypeEdited
+        && !window.describeDispatcherUpdate?.(target.id, it)?.conversion;
 
       const overnightBadge = it.endOvernight && it.rawEnd
         ? `<span class="disp-overnight-tag">סיום אחרי חצות (${esc(it.rawEnd)})</span>`
         : '';
 
-      return `<div class="disp-shift-card ${it.selected ? '' : 'is-disabled'}" data-disp-card="${idx}">
+      return `<div class="disp-shift-card ${it.selected ? '' : (it.action ? 'is-disabled' : 'needs-choice')}" data-disp-card="${idx}">
         <div class="disp-shift-head">
           <label class="disp-check-label">
-            <input type="checkbox" data-disp-field="selected" data-idx="${idx}" ${it.selected ? 'checked' : ''}>
+            <input type="checkbox" data-disp-field="selected" data-idx="${idx}" ${it.selected ? 'checked' : ''} ${it.action ? '' : 'disabled'}>
             <strong>משמרת ${idx + 1} · ${esc(formatDateHeShort(it.date))}</strong>
           </label>
           ${overnightBadge}
@@ -564,7 +613,8 @@
           <div>
             <label>סוג יום</label>
             <select data-disp-field="dayType" data-idx="${idx}">
-              <option value="regular" ${dayType === 'regular' ? 'selected' : ''}>רגיל</option>
+              ${keepsSplit ? '<option value="" selected disabled>פיצול (ללא שינוי)</option>' : ''}
+              <option value="regular" ${dayType === 'regular' && !keepsSplit ? 'selected' : ''}>רגיל</option>
               <option value="friday" ${dayType === 'friday' ? 'selected' : ''}>שישי</option>
               <option value="saturday" ${dayType === 'saturday' ? 'selected' : ''}>שבת / מוצ״ש</option>
               <option value="holiday" ${dayType === 'holiday' ? 'selected' : ''}>חג</option>
@@ -597,9 +647,10 @@
     listEl.querySelectorAll('[data-disp-field]').forEach(el => {
       const idx = Number(el.dataset.idx);
       const field = el.dataset.dispField;
+      const item = _draftItems[idx];
       const handler = () => {
-        const item = _draftItems[idx];
-        if(!item) return;
+        // הסרת שדה פעיל מהמסך שולחת change מאוחר. אסור שייכתב למשמרת של הודעה חדשה
+        if(!item || _draftItems[idx] !== item) return;
         if(field === 'selected'){
           item.selected = !!el.checked;
           item.selectedByUser = true;
@@ -618,8 +669,17 @@
             item.targetShiftId = '';
           }
           item.actionByUser = true;
-          if(!item.selectedByUser) item.selected = true;
+          item.selected = true;
+          item.selectedByUser = true;
+          // רישום קיים מתעדכן ממשמרת אחת בלבד: הבחירה האחרונה קובעת, והשנייה חוזרת להכרעה
+          _draftItems.forEach(other => {
+            if(other !== item && item.targetShiftId && other.targetShiftId === item.targetShiftId){
+              other.actionByUser = false;
+              other.selectedByUser = false;
+            }
+          });
           renderDraftCards();
+          listEl.querySelector(`[data-disp-field="action"][data-idx="${idx}"]`)?.focus({ preventScroll: true });
           return;
         }
         item[field] = el.value;
@@ -641,13 +701,15 @@
           renderDraftCards();
           return;
         }
+        refreshDescription(idx);
         updateConfirmButtonLabel();
       };
       el.addEventListener('change', handler);
       if(el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'time')){
         el.addEventListener('input', () => {
-          const item = _draftItems[idx];
-          if(item) item[field] = el.value;
+          if(!item || _draftItems[idx] !== item) return;
+          item[field] = el.value;
+          refreshDescription(idx);
           updateConfirmButtonLabel();
         });
       }
@@ -922,8 +984,18 @@
     }
   }
 
+  // פיצול, מחלה או חופשה שעומדים להפוך למשמרת רגילה: אישור מפורש. ביטול לא שומר דבר מכל ההודעה.
+  function confirmConversions(items){
+    const blocks = items.filter(it => it.action === 'update').map(it => {
+      const d = window.describeDispatcherUpdate?.(it.targetShiftId, it);
+      const c = d?.conversion;
+      return c && [`${formatDateHeShort(it.date)}: מ-${c.from} ל-${c.to}`, ...c.lost.map(t => `• ${t}`), `• ${c.pay}`, d.kept.length ? `• יישמר: ${d.kept.join(' · ')}` : ''].filter(Boolean).join('\n');
+    }).filter(Boolean);
+    return !blocks.length || confirm(`⚠️ הרישום יהפוך למשמרת רגילה\n\n${blocks.join('\n\n')}\n\nלהמשיך? ביטול לא ישמור שום דבר מההודעה.`);
+  }
+
   function confirmAndSave(){
-    const toSave = _draftItems.filter(it => it.selected && it.date && it.start && it.end);
+    const toSave = _draftItems.filter(it => it.selected && it.action && it.date && it.start && it.end);
     if(!toSave.length){
       alert('אין משמרות מסומנות עם תאריך ושעות תקינות לשמירה.');
       return;
@@ -932,6 +1004,8 @@
       alert('שגיאה פנימית בשמירת המשמרות.');
       return;
     }
+    if(!confirmConversions(toSave)) return;
+    const total = _draftItems.length;
     const res = window.applyDispatcherShifts(toSave);
     if(_rawSourceText){
       markHashSeen(hashDispatcherText(_rawSourceText));
@@ -939,10 +1013,7 @@
     hideClipboardBanner(false);
     closeModal();
     if(typeof window.hapticFeedback === 'function') window.hapticFeedback('success');
-    const parts = [];
-    if(res.added) parts.push(`נוספו ${res.added}`);
-    if(res.updated) parts.push(`עודכנו ${res.updated}`);
-    alert(`הושלם בהצלחה! ${parts.join(' · ')}.`);
+    alert(`הייבוא הסתיים: נוספו ${res.added} · עודכנו ${res.updated} · לא נשמרו ${total - res.added - res.updated}.`);
   }
 
   function bindUi(){
