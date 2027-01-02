@@ -431,6 +431,59 @@
     }catch(_){ return []; }
   }
 
+  // בוחר לאיזו משמרת קיימת שייכת כל משמרת מההודעה. מעדכן מראש רק כשההתאמה חד-משמעית.
+  // אחרת הפריט מגיע לא מסומן, כ"הוסף", ושום דבר לא נכתב עד שהמשתמש מחליט.
+  function planActions(items){
+    const byDate = new Map();
+    items.forEach(it => {
+      if(!byDate.has(it.date)) byDate.set(it.date, []);
+      byDate.get(it.date).push(it);
+    });
+    byDate.forEach((group, date) => {
+      const existing = findExistingShiftsOnDate(date);
+      const isLeave = sh => !!window.isLeaveShift?.(sh);
+      const set = (it, target, sure) => {
+        it.action = target ? 'update' : 'add';
+        it.targetShiftId = target ? target.id : '';
+        if(!it.selectedByUser) it.selected = sure;
+      };
+      const ids = new Set(existing.map(sh => sh.id));
+      const pending = group.filter(it => {
+        // בחירה של המשתמש נשמרת, כל עוד המשמרת שבחר קיימת
+        if(it.actionByUser && (it.action === 'add' || ids.has(it.targetShiftId))) return false;
+        it.actionByUser = false;
+        return true;
+      });
+      const taken = new Set(group.filter(it => it.actionByUser && it.action === 'update').map(it => it.targetShiftId));
+      const free = existing.filter(sh => !taken.has(sh.id));
+      const sameHours = (it, sh) => !isLeave(sh) && sh.start === it.start && sh.end === it.end;
+      const rest = [];
+      pending.forEach(it => {
+        const same = free.filter(sh => sameHours(it, sh));
+        const rivals = pending.filter(other => other.start === it.start && other.end === it.end);
+        if(same.length === 1 && rivals.length === 1){
+          set(it, same[0], true);
+          taken.add(same[0].id);
+        }else{
+          rest.push(it);
+        }
+      });
+      const left = free.filter(sh => !taken.has(sh.id));
+      rest.forEach(it => {
+        const only = left[0];
+        if(!left.length) set(it, null, true);
+        else if(left.length === 1 && rest.length === 1 && !it.dateGuessed && !isLeave(only) && !window.hasSplitTimes?.(only)) set(it, only, true);
+        else set(it, null, false);
+      });
+    });
+  }
+
+  function shownDayType(it){
+    if(it.dayTypeEdited || it.action !== 'update') return it.dayType;
+    const target = findExistingShiftsOnDate(it.date).find(sh => sh.id === it.targetShiftId);
+    return ['regular', 'friday', 'saturday', 'holiday'].includes(target?.dayType) ? target.dayType : it.dayType;
+  }
+
   function formatDateHeShort(iso){
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
     if(!m) return iso || '';
@@ -468,16 +521,11 @@
 
     if(emptyEl) emptyEl.classList.add('hidden');
 
+    planActions(_draftItems);
     listEl.innerHTML = _draftItems.map((it, idx) => {
+      const dayType = shownDayType(it);
       const existing = findExistingShiftsOnDate(it.date);
       const firstExisting = existing[0] || null;
-      if(firstExisting && !it.action){
-        it.action = 'update';
-        it.targetShiftId = firstExisting.id;
-      }else if(!firstExisting){
-        it.action = 'add';
-        it.targetShiftId = '';
-      }
 
       const ddHints = findMatchingDdHints(it.date, it.start, it.end);
       const ddHintHtml = ddHints.length
@@ -516,10 +564,10 @@
           <div>
             <label>סוג יום</label>
             <select data-disp-field="dayType" data-idx="${idx}">
-              <option value="regular" ${it.dayType === 'regular' ? 'selected' : ''}>רגיל</option>
-              <option value="friday" ${it.dayType === 'friday' ? 'selected' : ''}>שישי</option>
-              <option value="saturday" ${it.dayType === 'saturday' ? 'selected' : ''}>שבת / מוצ״ש</option>
-              <option value="holiday" ${it.dayType === 'holiday' ? 'selected' : ''}>חג</option>
+              <option value="regular" ${dayType === 'regular' ? 'selected' : ''}>רגיל</option>
+              <option value="friday" ${dayType === 'friday' ? 'selected' : ''}>שישי</option>
+              <option value="saturday" ${dayType === 'saturday' ? 'selected' : ''}>שבת / מוצ״ש</option>
+              <option value="holiday" ${dayType === 'holiday' ? 'selected' : ''}>חג</option>
             </select>
           </div>
           <div>
@@ -554,6 +602,8 @@
         if(!item) return;
         if(field === 'selected'){
           item.selected = !!el.checked;
+          item.selectedByUser = true;
+          if(item.selected) item.actionByUser = true; // סימון מאשר את הפעולה שמוצגת עכשיו
           el.closest('.disp-shift-card')?.classList.toggle('is-disabled', !item.selected);
           updateConfirmButtonLabel();
           return;
@@ -567,17 +617,23 @@
             item.action = 'add';
             item.targetShiftId = '';
           }
+          item.actionByUser = true;
+          if(!item.selectedByUser) item.selected = true;
+          renderDraftCards();
           return;
         }
         item[field] = el.value;
+        if(field === 'dayType') item.dayTypeEdited = true;
         if(field === 'date'){
           const d = new Date(item.date + 'T12:00:00');
           if(!Number.isNaN(d.getTime())){
             const wd = d.getDay();
             item.dayType = wd === 5 ? 'friday' : (wd === 6 ? 'saturday' : 'regular');
           }
-          item.action = '';
-          item.targetShiftId = '';
+          item.actionByUser = false;
+          item.selectedByUser = false;
+          item.dayTypeEdited = false;
+          item.dateGuessed = false;
           renderDraftCards();
           return;
         }

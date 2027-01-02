@@ -52,13 +52,13 @@ test.describe('שמירה', () => {
     expect(page.dialogs.at(-1).message).toBe('הושלם בהצלחה! נוספו 1.');
   });
 
-  test('ביום עם משמרת קיימת ברירת המחדל היא עדכון: ה-DD מנותק, הסיבובים והדוחות נשארים', async ({ boot }) => {
+  test('ביום עם משמרת קיימת ברירת המחדל היא עדכון: ה-DD, הסיבובים והדוחות נשארים', async ({ boot }) => {
     const before = shift({ id: 'x', date: '2026-12-17', ddType: 'DD', ddNumber: '10', bonus: '15', trips: [trip({ id: 't' })], reports: [{ id: 'r' }] });
     const page = await boot({ shifts: [before] });
     await open(page, MSG); await confirm(page);
     const list = await storedShifts(page);
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ id: 'x', start: '06:00', end: '14:30', ddType: '', ddNumber: '', bonus: '15', icsSeq: 1, trips: [{ id: 't' }], reports: [{ id: 'r' }] });
+    expect(list[0]).toMatchObject({ id: 'x', start: '06:00', end: '14:30', ddType: 'DD', ddNumber: '10', bonus: '15', icsSeq: 1, trips: [{ id: 't' }], reports: [{ id: 'r' }] });
   });
 
   test('אפשר לבחור הוספה במקום עדכון, ולבטל סימון', async ({ boot }) => {

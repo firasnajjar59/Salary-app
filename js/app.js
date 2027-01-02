@@ -11840,8 +11840,46 @@ window.operationalToClock=operationalToClock;
 window.getShiftsOnDate=function(dateStr){
   return shifts.filter(sh=>sh && sh.date===dateStr);
 };
+// פיצול עם שעות בפועל. הודעת סדרן כוללת רק התחלה וסיום, ולכן לא יכולה לעדכן אותו.
+function hasSplitTimes(sh){
+  return sh?.dayType==='split' && !!(sh.splitEnd1 || sh.splitStart2 || sh.splitEnd2 || sh.splitDidNotReturn);
+}
+function mergeDispatcherNotes(oldNotes,newNotes){
+  const old=String(oldNotes||'').trim();
+  const has=new Set(old.split(/\s*(?:\||\n)\s*/));
+  const extra=newNotes.split(/\s*\|\s*/).filter(part=>part && !has.has(part));
+  return [old,...extra].filter(Boolean).join(' | ');
+}
+// ההודעה מעדכנת שעות ומיקומים ומוסיפה הערות. כל שאר המידע במשמרת נשאר: DD ותוכניתו, סיבובים,
+// דיווחים, אישורים, תוספות ושעות פיצול. סוג היום רק משוער לפי התאריך, ולכן משתנה רק כשהמשתמש
+// בחר אותו, או כשהוא הופך מחלה/חופשה/פיצול למשמרת עבודה רגילה עם השעות מההודעה.
+function dispatcherUpdatedShift(old,it){
+  const sameHours=old.start===it.start && old.end===it.end;
+  const becomesPlain=isLeaveShift(old) || (hasSplitTimes(old) && !sameHours);
+  const oldEndLoc=old.dispatcherLocationOverride ? old.customEndLocation||'' : '';
+  const oldStartLoc=old.dispatcherLocationOverride ? old.customStartLocation||'' : '';
+  const next={
+    ...old,
+    date:it.date,
+    start:it.start,
+    end:it.end,
+    notes:mergeDispatcherNotes(old.notes,it.notes),
+    icsSeq:Number(old.icsSeq||0)+1
+  };
+  if(becomesPlain || it.dayTypeEdited) next.dayType=it.dayType;
+  if(isLeaveShift(old)) next.leavePayPct=null;
+  if(it.startLoc || it.endLoc){
+    next.customStartLocation=it.startLoc || oldStartLoc;
+    next.customEndLocation=it.endLoc || oldEndLoc;
+    next.dispatcherLocationOverride=true;
+  }
+  return next;
+}
+window.hasSplitTimes=hasSplitTimes;
+window.isLeaveShift=isLeaveShift;
 window.applyDispatcherShifts=function(items){
   let added=0, updated=0;
+  const updatedIds=new Set();
   let firstMonth='';
   const defaultLine=(typeof defaultLineKey==='function' ? defaultLineKey() : 'red');
 
@@ -11854,31 +11892,12 @@ window.applyDispatcherShifts=function(items){
     const notes=String(it.notes||'').trim();
     const dayType=['regular','friday','saturday','holiday'].includes(it.dayType) ? it.dayType : 'regular';
 
-    if(it.action==='update' && it.targetShiftId){
+    // שתי משמרות מההודעה לא נכתבות זו על זו: השנייה נוספת כרשומה נפרדת
+    if(it.action==='update' && it.targetShiftId && !updatedIds.has(it.targetShiftId)){
       const idx=shifts.findIndex(x=>x && x.id===it.targetShiftId);
       if(idx>=0){
-        const old=shifts[idx];
-        shifts[idx]={
-          ...old,
-          date:it.date,
-          start:it.start,
-          end:it.end,
-          splitEnd1:'',
-          splitStart2:'',
-          splitEnd2:'',
-          splitDidNotReturn:false,
-          dayType,
-          leavePayPct:null,
-          notes,
-          ddType:'',
-          ddNumber:'',
-          ddPlanSnapshot:null,
-          plannedEvents:[],
-          customStartLocation:startLoc,
-          customEndLocation:endLoc,
-          dispatcherLocationOverride:hasLocOverride,
-          icsSeq:Number(old.icsSeq||0)+1
-        };
+        shifts[idx]=dispatcherUpdatedShift(shifts[idx],{...it,dayType,notes,startLoc,endLoc});
+        updatedIds.add(it.targetShiftId);
         updated+=1;
         return;
       }
