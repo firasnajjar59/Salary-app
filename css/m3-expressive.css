@@ -7186,7 +7186,9 @@ html[data-theme="dark"] #driveCompareModal{
   --dv-err-c:#93000B;
   --dv-on-err-c:#FFDAD6;
 }
-#driveCompareModal{z-index:1060 !important}
+#driveVersionsModal{z-index:1500 !important}
+#driveCompareModal{z-index:1510 !important}
+body:has(#driveVersionsModal:not(.hidden), #driveCompareModal:not(.hidden)) #liveQuickFabWrap{display:none !important}
 
 :is(#driveVersionsModal,#driveCompareModal) svg{
   fill:none;
