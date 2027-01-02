@@ -1528,12 +1528,12 @@ window.currentShiftRef=(shiftId,tripId='')=>{
 window.mergedShiftIds=()=>[...mergedIds.keys()].filter(id=>!shifts.some(sh=>sh?.id===id));
 
 // full מכילה את כל המידע של poor. הזהות היא של הראשונה, אלא אם רק השנייה כבר יוצאה ליומן.
-function mergeDuplicate(first,second,full){
+function mergeDuplicate(first,second,full,links=mergedIds){
   const poor=full===first?second:first;
   const exported=sh=>sh.icsExportedSeq!==undefined && sh.icsExportedSeq!==null;
   const keep=!first.id || (second.id && exported(second) && !exported(first)) ? second : first;
   const drop=keep===first?second:first;
-  const link=(from,to)=>{ if(from && to && from!==to) mergedIds.set(from,to); };
+  const link=(from,to)=>{ if(from && to && from!==to) links.set(from,to); };
   link(drop.id,keep.id);
   if(Array.isArray(poor.trips) && Array.isArray(full.trips)) poor.trips.forEach((t,i)=>link(t?.id,full.trips[i]?.id));
   if(keep===full) return full;
@@ -1545,17 +1545,17 @@ function mergeDuplicate(first,second,full){
 }
 
 // מוחק רק רשומה שכל המידע שלה נמצא ברשומה שנשארת. כששתיהן מכילות מידע שונה, שתיהן נשארות.
-function dedupeShifts(list){
+function dedupeShifts(list,links=mergedIds){
   const kept=[], bySignature=new Map();
   (Array.isArray(list)?list:[]).forEach(sh=>{
     const sig=shiftSignature(sh);
     const same=(bySignature.get(sig)||[]).filter(i=>kept[i]);
     bySignature.set(sig,same);
     const fuller=same.find(i=>hasAllInfoOf(kept[i],sh,DEDUPE_IGNORED));
-    if(fuller!==undefined){ kept[fuller]=mergeDuplicate(kept[fuller],sh,kept[fuller]); return; }
+    if(fuller!==undefined){ kept[fuller]=mergeDuplicate(kept[fuller],sh,kept[fuller],links); return; }
     const poorer=same.filter(i=>hasAllInfoOf(sh,kept[i],DEDUPE_IGNORED));
     if(!poorer.length){ same.push(kept.push(sh)-1); return; }
-    const merged=poorer.reduceRight((full,i)=>mergeDuplicate(kept[i],full,full),sh);
+    const merged=poorer.reduceRight((full,i)=>mergeDuplicate(kept[i],full,full,links),sh);
     poorer.forEach(i=>{ kept[i]=null; });
     kept[poorer[0]]=merged;
   });
@@ -9806,6 +9806,7 @@ function renderCloudBackupStatus(extra=''){
   const connBtn=$('connectDriveBtn');
   if(connBtn) connBtn.textContent=connected ? 'החלף חשבון / חבר מחדש' : 'חבר Google Drive';
   $('disconnectDriveBtn')?.classList.toggle('hidden',!connected);
+  $('cloudVersionsBtn')?.classList.toggle('hidden',!connected);
   $('driveAutoBackupWrap')?.classList.toggle('hidden',!connected);
   if($('driveAutoBackupToggle')) $('driveAutoBackupToggle').checked=autoOn;
 
@@ -9832,12 +9833,14 @@ function initDriveTokenClient(){
         const message=response?.error ? `שגיאת הרשאה: ${response.error}` : 'לא התקבלה הרשאה מ-Google.';
         renderCloudBackupStatus(message);
         drivePendingAction=null;
+        settleDriveAccess();
         return;
       }
       driveAccessToken=response.access_token;
       driveTokenExpiresAt=Date.now()+(Number(response.expires_in||3600)*1000);
       const action=drivePendingAction;
       drivePendingAction=null;
+      settleDriveAccess();
       const prevMeta=getDriveBackupMeta();
       saveDriveBackupMeta({connected:true,autoBackup:prevMeta.autoBackup===false?false:true});
       try{
@@ -9854,10 +9857,24 @@ function initDriveTokenClient(){
     error_callback:error=>{
       console.error('Google OAuth error',error);
       drivePendingAction=null;
+      settleDriveAccess();
       renderCloudBackupStatus('לא ניתן לפתוח את הרשאת Google כרגע');
     }
   });
   return true;
+}
+
+let driveAccessWaiters=[];
+function settleDriveAccess(){ driveAccessWaiters.splice(0).forEach(resolve=>resolve(driveTokenValid())); }
+// חייבת להיקרא ישירות מלחיצה של המשתמש, בלי await לפניה: בדפדפן נפתח חלון של Google.
+function ensureDriveAccess(){
+  if(driveTokenValid()) return Promise.resolve(true);
+  return new Promise(resolve=>{
+    driveAccessWaiters.push(resolve);
+    const pending=requestDriveAccess('versions',true);
+    if(pending?.then) pending.then(settleDriveAccess,settleDriveAccess);
+    else if(drivePendingAction!=='versions') settleDriveAccess(); // שירות Google לא נטען
+  });
 }
 
 async function requestNativeDriveAccess(action,interactive=true){
@@ -9953,19 +9970,19 @@ async function disconnectGoogleDrive(){
 }
 
 async function driveFetch(url,options={}){
-  if(!driveTokenValid()) throw new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב על הפעולה כדי להתחבר מחדש.');
+  if(!driveTokenValid()) throw Object.assign(new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב על הפעולה כדי להתחבר מחדש.'),{status:401});
   const headers=new Headers(options.headers||{});
   headers.set('Authorization',`Bearer ${driveAccessToken}`);
   const response=await fetch(url,{...options,headers});
   if(response.status===401){
     driveAccessToken=''; driveTokenExpiresAt=0;
     window.SalaryNativeBridge?.googleDriveClearToken?.(false);
-    throw new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב כדי להתחבר מחדש.');
+    throw Object.assign(new Error('פג תוקף החיבור ל-Google Drive. לחץ שוב כדי להתחבר מחדש.'),{status:401});
   }
   if(!response.ok){
     let detail='';
     try{detail=(await response.json())?.error?.message||'';}catch(e){}
-    throw new Error(detail ? `Google Drive: ${detail}` : `Google Drive החזיר שגיאה ${response.status}.`);
+    throw Object.assign(new Error(detail ? `Google Drive: ${detail}` : `Google Drive החזיר שגיאה ${response.status}.`),{status:response.status});
   }
   return response;
 }
@@ -10151,6 +10168,18 @@ async function identifyDriveBackup(file){
   return typeof payload.sourceDeviceId==='string' && payload.sourceDeviceId ? payload.sourceDeviceId : null;
 }
 
+// הגיבוי שאושר לגבות מעליו, וגם זה שמצביע עליו: מזהה → עד מתי נשמר. הגיל נמדד רק לפי השעון של Drive
+function heldDriveBackups(files,now){
+  const held=new Map();
+  files.forEach(f=>{
+    if(!f.appProperties?.replaces) return;
+    const made=Date.parse(f.modifiedTime);
+    if(now-made>DRIVE_REPLACED_KEPT_MS) return;
+    [f.id,f.appProperties.replaces].forEach(id=>held.set(id,Math.max(held.get(id)||0,made+DRIVE_REPLACED_KEPT_MS)));
+  });
+  return held;
+}
+
 // רץ רק אחרי שגיבוי חדש ומלא אומת (saved), ומוחק רק גיבויים שתקינותם ומקורם ודאיים.
 async function pruneDriveBackups(files,saved){
   if(files.length<=DRIVE_BACKUPS_KEPT) return;
@@ -10160,10 +10189,7 @@ async function pruneDriveBackups(files,saved){
     if(deviceId) known.push({file,deviceId});
   }
   if(!known.some(k=>k.file.id===saved.id)) return; // גם כשהמשתמש אישר גיבוי חסר: הקודמים נשארים
-  // הגיבוי שאושר לגבות מעליו, וגם זה שמצביע עליו. הגיל נמדד רק לפי השעון של Drive
-  const now=Date.parse(files.find(f=>f.id===saved.id).modifiedTime);
-  const held=new Set(files.filter(f=>f.appProperties?.replaces && !(now-Date.parse(f.modifiedTime)>DRIVE_REPLACED_KEPT_MS))
-    .flatMap(f=>[f.id,f.appProperties.replaces]));
+  const held=heldDriveBackups(files,Date.parse(files.find(f=>f.id===saved.id).modifiedTime));
   const devices=new Set(known.slice(0,DRIVE_BACKUPS_KEPT).map(k=>k.deviceId));
   const extra=known.slice(DRIVE_BACKUPS_KEPT).filter(k=>{
     const lastOfDevice=!devices.has(k.deviceId) && devices.size<DRIVE_DEVICES_KEPT;
@@ -10261,7 +10287,7 @@ async function runDriveBackup(silent){
   // נרשם לפני ההעלאה: אם התשובה לא תגיע, הגיבוי הבא יזהה שהקובץ בענן הוא שלנו
   try{ saveDriveBackupMeta({...known,lastUploadExportedAt:payload.exportedAt}); }catch(_){}
   const text=JSON.stringify(payload);
-  const uploaded=await createDriveBackup(payload,text,{incomplete,replaces});
+  const uploaded=await createDriveBackup(payload,text,{incomplete,replaces:replaces||meta.pendingReplaces||''});
   await verifyDriveBackup(uploaded,text);
   const nowIso=new Date().toISOString();
   const wasReset=getDriveBackupMeta().lastUploadExportedAt===''; // הנתונים במכשיר נמחקו או הוחלפו בזמן ההעלאה
@@ -10270,6 +10296,7 @@ async function runDriveBackup(silent){
     autoBackup:meta.autoBackup===false?false:true,
     lastBackupAt:nowIso,
     paused:null,
+    pendingReplaces:'',
     ...(wasReset?{}:{lastSyncedCloudModifiedAt:uploaded?.modifiedTime||nowIso})
   });
   await afterDriveBackupSaved(uploaded).catch(e=>console.error('Drive backup cleanup failed',e));
@@ -10292,10 +10319,10 @@ function applyBackupPayload(payload,driveMeta){
 }
 
 // שדה שאינו בגיבוי (או שאינו מהסוג הנכון) אינו משתנה במכשיר.
-function backupToStorage(data){
+function backupToStorage(data,links){
   const isObject=v=>!!v && typeof v==='object' && !Array.isArray(v);
   const changes={
-    [KEY_SHIFTS]:JSON.stringify(dedupeShifts(data.shifts)),
+    [KEY_SHIFTS]:JSON.stringify(dedupeShifts(data.shifts,links)),
     [KEY_SETTINGS]:JSON.stringify(data.settings),
     [KEY_PAYSLIPS]:JSON.stringify(data.payslips)
   };
@@ -10353,6 +10380,228 @@ async function runDriveRestore(){
   alert('השחזור מהענן הושלם בהצלחה. האפליקציה תיטען מחדש.');
   location.reload();
 }
+
+/* ---------------- גרסאות קודמות: לוגיקה בלבד (T-17) ---------------- */
+// הממשק קורא רק ל-window.driveVersions. החוזה: docs/DRIVE-VERSIONS-CONTRACT.md.
+// אין כאן HTML. המחרוזות שמוחזרות מהגיבוי אינן מהימנות, ועל הממשק לברוח אותן.
+let driveComparison=null; // ההשוואה שהמשתמש רואה; רק אותה אפשר לשחזר
+
+const versionsError=(code,message,extra={})=>({ok:false,code,message,...extra});
+function versionsProblem(e){
+  if(e?.recovery) return versionsError('failed',e.message);
+  if(e instanceof TypeError) return versionsError('offline',driveErrorText(e));
+  const code=e?.status===401 ? 'auth' : e?.status===404 ? 'not_found' : 'failed';
+  return versionsError(code,code==='not_found' ? 'הגיבוי כבר לא נמצא ב-Google Drive.' : driveErrorText(e,'הפעולה מול Google Drive נכשלה.'));
+}
+const LOCKED_MESSAGE='האפליקציה נעולה. יש לאמת זהות ולנסות שוב. '+RECOVERY_UNCHANGED;
+
+// '' או התשובה שמונעת את הפעולה. הקריאה ל-ensureDriveAccess חייבת להישאר לפני כל await.
+async function versionsBlocked(){
+  if(!getDriveBackupMeta().connected) return versionsError('not_connected','Google Drive אינו מחובר.');
+  if(readRestoreJournal()) return versionsError('failed','שחזור קודם עדיין לא הסתיים. טען מחדש את האפליקציה ונסה שוב.');
+  if(!await ensureDriveAccess()) return versionsError('auth','צריך להתחבר מחדש ל-Google Drive.');
+  return requireUnlocked() ? '' : versionsError('locked',LOCKED_MESSAGE);
+}
+
+// פרטים מהרשימה בלבד, בלי להוריד קבצים. כשהחתימה לא תואמת (למשל גרסה ישנה כתבה מעליו) הפרטים לא ידועים.
+function versionItem(file,latestId,held){
+  const info=file.appProperties||{};
+  const trusted=!!info.sha256 && info.sha256===file.sha256Checksum;
+  const count=Number(info.shiftCount);
+  return {
+    id:String(file.id),
+    modifiedAt:String(file.modifiedTime||''),
+    isLatest:file.id===latestId,
+    readable:!isEmptyDriveFile(file),
+    shiftCount:trusted && Number.isInteger(count) && count>=0 ? count : null,
+    platform:trusted && info.platform ? String(info.platform).slice(0,60) : null,
+    device:trusted && info.deviceId ? (info.deviceId===getDriveDeviceId() ? 'this' : 'other') : null,
+    partial:!!info.incomplete,
+    keptUntil:held.has(file.id) ? new Date(held.get(file.id)).toISOString() : null
+  };
+}
+
+async function listVersions(){
+  try{
+    const blocked=await versionsBlocked();
+    if(blocked) return blocked;
+    const files=[];
+    let next='', partialError='';
+    do{
+      try{
+        const page=await listDriveBackups(next);
+        files.push(...page.files);
+        next=page.next;
+      }catch(e){
+        if(!files.length) throw e;
+        partialError=versionsProblem(e).message; // מה שכבר נטען נשאר
+        break;
+      }
+    }while(next);
+    assertUnlocked();
+    const latest=files.find(f=>!isEmptyDriveFile(f));
+    const held=heldDriveBackups(files,Date.parse(latest?.modifiedTime)||Date.now());
+    return {ok:true,items:files.map(f=>versionItem(f,latest?.id,held)),partialError};
+  }catch(e){ return versionsProblem(e); }
+}
+
+const FIELD_LABELS={start:'שעות',end:'שעות',splitEnd1:'שעות',splitStart2:'שעות',splitEnd2:'שעות',splitDidNotReturn:'שעות',
+  breakMin:'הפסקה',notes:'הערה',dayType:'סוג היום',leavePayPct:'סוג היום',trips:'סיבובים',reports:'דיווחים',approvals:'אישורים',
+  plannedEvents:'שיוך DD',ddPlanSnapshot:'שיוך DD',line:'שיוך DD',ddType:'שיוך DD',ddNumber:'שיוך DD',
+  bonus:'בונוס',extraLoopType:'תוספות',nightLineType:'תוספות'};
+const FIELD_DEFAULTS={dayType:'auto',extraLoopType:'none',nightLineType:'none'};
+function changedShiftFields(a,b){
+  const value=(sh,k)=>({[k]:sh[k]===FIELD_DEFAULTS[k] ? undefined : sh[k]});
+  const differs=k=>!hasAllInfoOf(value(a,k),value(b,k)) || !hasAllInfoOf(value(b,k),value(a,k));
+  const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!TECHNICAL_FIELDS.shift.includes(k) && differs(k));
+  return [...new Set(keys.map(k=>FIELD_LABELS[k]||'פרטים נוספים'))];
+}
+
+function versionShift(sh){
+  const count=list=>Array.isArray(list) ? list.length : 0;
+  const leave=isLeaveShift(sh);
+  const range=(from,to)=>from||to ? `${from||''}–${to||''}` : '';
+  const split=sh.dayType==='split';
+  const hours=leave ? '' : [range(sh.start,split ? sh.splitEnd1||sh.end : sh.end),split ? range(sh.splitStart2,sh.splitEnd2) : ''].filter(Boolean).join(' / ');
+  return {date:String(sh.date||''),hours:String(hours),leaveLabel:leave ? leaveTypeLabel(sh.dayType) : '',
+    trips:count(sh.trips),reports:count(sh.reports),approvals:count(sh.approvals),hasNote:!!sh.notes};
+}
+
+// התאמה: קודם לפי מזהה, אחר כך תוכן זהה, ולבסוף אותו תאריך ואותן שעות.
+function diffShiftLists(now,after){
+  const left=new Set(now), pairs=new Map();
+  const byId=new Map(now.filter(sh=>sh?.id).map(sh=>[sh.id,sh]));
+  const byDate=new Map();
+  now.forEach(sh=>{ if(!byDate.has(sh?.date)) byDate.set(sh?.date,[]); byDate.get(sh?.date).push(sh); });
+  const match=find=>after.forEach(b=>{
+    if(pairs.has(b)) return;
+    const a=find(b);
+    if(a && left.delete(a)) pairs.set(b,a);
+  });
+  match(b=>b.id ? byId.get(b.id) : null);
+  match(b=>(byDate.get(b.date)||[]).find(a=>left.has(a) && !changedShiftFields(a,b).length));
+  match(b=>(byDate.get(b.date)||[]).find(a=>left.has(a) && a.start===b.start && a.end===b.end));
+  const newestFirst=(a,b)=>String(b.date).localeCompare(String(a.date));
+  const changed=[], added=[];
+  let same=0;
+  after.forEach(b=>{
+    const a=pairs.get(b);
+    if(!a){ added.push(versionShift(b)); return; }
+    const fields=changedShiftFields(a,b);
+    if(fields.length) changed.push({date:String(b.date),now:versionShift(a),after:versionShift(b),fields});
+    else same++;
+  });
+  return {onlyHere:[...left].map(versionShift).sort(newestFirst),changed:changed.sort(newestFirst),added:added.sort(newestFirst),same};
+}
+
+function buildComparison(payload,item){
+  const changes=backupToStorage(payload.data,new Map()); // בדיוק מה שהשחזור יכתוב
+  const parse=raw=>{ try{ return raw===null || raw===undefined ? undefined : JSON.parse(raw); }catch(_){ return null; } };
+  const stable=v=>JSON.stringify(v,(k,x)=>x && typeof x==='object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(key=>[key,x[key]])) : x);
+  const same=(a,b)=>stable(a)===stable(b) || (a!==null && isBlankValue(a) && isBlankValue(b));
+  const stored=k=>parse(localStorage.getItem(k));
+  const differing=(a,b)=>[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])].filter(k=>!same(a?.[k],b?.[k])).length;
+
+  const damaged=shiftsStorageBroken || !readStoredShifts().ok;
+  const nowShifts=damaged ? [] : readStoredShifts().list;
+  const afterShifts=JSON.parse(changes[KEY_SHIFTS]);
+  const range=list=>{
+    const dates=list.map(sh=>sh?.date).filter(Boolean).sort();
+    return dates.length ? {from:dates[0],to:dates[dates.length-1]} : null;
+  };
+  const group=(key,size)=>{
+    if(changes[key]===undefined) return {inBackup:false,now:size(stored(key)),after:size(stored(key)),changed:0};
+    const a=stored(key), b=parse(changes[key]);
+    return {inBackup:true,now:size(a),after:size(b),changed:differing(a,b)};
+  };
+  const length=v=>v && typeof v==='object' ? Object.keys(v).length : 0;
+
+  const shiftsDiff=damaged ? null : diffShiftLists(nowShifts,afterShifts);
+  const payslips=group(KEY_PAYSLIPS,length);
+  const personalEvents=group(PERSONAL_EVENTS_KEY,length);
+  const settingsChanged=differing(stored(KEY_SETTINGS),parse(changes[KEY_SETTINGS]));
+  const ddTables=changes[KEY_DD_TABLES]===undefined ? 'not_in_backup'
+    : stable(normalizeDdTables(stored(KEY_DD_TABLES)||{}))===stable(parse(changes[KEY_DD_TABLES])) ? 'same' : 'different';
+  const preferenceKeys=[APP_THEME_KEY,APP_FONT_KEY,APP_GOAL_KEY,APP_LEAVE_BAL_KEY,APP_REPORT_TPL_KEY,CALENDAR_PREFS_KEY];
+  let preferencesChanged=preferenceKeys.filter(k=>changes[k]!==undefined && !same(stored(k),parse(changes[k]))).length;
+  if(changes[APP_MODE_KEY]!==undefined && changes[APP_MODE_KEY]!==getAppMode()) preferencesChanged++;
+  const preferencesMissing=[...preferenceKeys,APP_MODE_KEY].filter(k=>changes[k]===undefined).length;
+
+  const identical=!damaged && !shiftsDiff.onlyHere.length && !shiftsDiff.changed.length && !shiftsDiff.added.length
+    && !payslips.changed && !personalEvents.changed && !settingsChanged && ddTables!=='different' && !preferencesChanged;
+  return {
+    comparison:{
+      item,
+      identical,
+      warnings:{emptyBackup:!afterShifts.length && (damaged || !!nowShifts.length),partialBackup:item.partial,localDamaged:damaged},
+      shiftCount:{now:damaged ? null : nowShifts.length,after:afterShifts.length},
+      dateRange:{now:damaged ? null : range(nowShifts),after:range(afterShifts)},
+      shifts:shiftsDiff,
+      payslips,
+      personalEvents,
+      settingsChanged,
+      ddTables,
+      preferences:{changed:preferencesChanged,notInBackup:preferencesMissing},
+      downloadBlocked:backupBlockedReason()
+    },
+    seen:Object.fromEntries(Object.keys(changes).map(k=>[k,localStorage.getItem(k)]))
+  };
+}
+
+async function compareVersion(id){
+  driveComparison=null;
+  try{
+    const blocked=await versionsBlocked();
+    if(blocked) return blocked;
+    const files=await listAllDriveBackups();
+    const file=files.find(f=>f.id===id);
+    if(!file) return versionsError('not_found','הגיבוי כבר לא נמצא ב-Google Drive.');
+    const latest=files.find(f=>!isEmptyDriveFile(f));
+    const payload=isEmptyDriveFile(file) ? null : (await inspectDriveBackupFile(file)).payload;
+    assertUnlocked(); // ייתכן שננעלה בזמן ההורדה
+    if(!validateBackupPayload(payload)) return versionsError('unreadable','לא ניתן לקרוא את הגיבוי הזה, ולכן אי אפשר לשחזר אותו.');
+    try{ assertBackupRecords(payload); }
+    catch(e){ return versionsError('bad_record',e.message); }
+    const item=versionItem(file,latest?.id,heldDriveBackups(files,Date.parse(latest?.modifiedTime)||Date.now()));
+    // פרטים שלא היו ברשימה ידועים עכשיו מתוך הקובץ עצמו
+    item.shiftCount=payload.data.shifts.length;
+    item.platform=item.platform||(payload.sourcePlatform ? String(payload.sourcePlatform).slice(0,60) : null);
+    item.device=item.device||(payload.sourceDeviceId ? (payload.sourceDeviceId===getDriveDeviceId() ? 'this' : 'other') : null);
+    const built=buildComparison(payload,item);
+    const token=`${id}:${Date.now()}:${Math.random().toString(36).slice(2,8)}`;
+    driveComparison={token,payload,item,latest,seen:built.seen};
+    return {ok:true,token,comparison:built.comparison};
+  }catch(e){ return versionsProblem(e); }
+}
+
+// משחזר בדיוק את מה שהוצג. אחרי הצלחה מוצגת הודעה והאפליקציה נטענת מחדש.
+async function restoreVersion(token){
+  try{
+    if(!requireUnlocked()) return versionsError('locked',LOCKED_MESSAGE);
+    const current=driveComparison;
+    if(!current || current.token!==token) return versionsError('stale','צריך לפתוח את ההשוואה מחדש. '+RECOVERY_UNCHANGED);
+    if(Object.entries(current.seen).some(([k,v])=>localStorage.getItem(k)!==v)){
+      const built=buildComparison(current.payload,current.item);
+      current.seen=built.seen;
+      return versionsError('changed','הנתונים במכשיר השתנו, וההשוואה עודכנה. '+RECOVERY_UNCHANGED,{token,comparison:built.comparison});
+    }
+    const {latest,item,payload}=current;
+    // המשתמש בחר לחזור לגרסה קודמת: הגיבוי הבא נשמר כקובץ חדש, ומה שהיה החדש ביותר מוגן 90 יום
+    applyBackupPayload(payload,{
+      connected:true,
+      paused:null,
+      lastCloudRestoreAt:new Date().toISOString(),
+      lastSyncedCloudModifiedAt:latest?.modifiedTime||item.modifiedAt,
+      pendingReplaces:latest && latest.id!==item.id ? latest.id : ''
+    });
+    driveComparison=null;
+    alert('השחזור הושלם בהצלחה. האפליקציה תיטען מחדש.');
+    location.reload();
+    return {ok:true};
+  }catch(e){ return versionsProblem(e); }
+}
+
+window.driveVersions=Object.freeze({list:listVersions,compare:compareVersion,restore:restoreVersion,downloadCurrent:downloadBackupJson});
 
 function maybeRunDailyCloudBackup(){
   const meta=getDriveBackupMeta();
