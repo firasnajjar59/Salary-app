@@ -2109,21 +2109,34 @@ function reportsHtmlForShift(sh){
     if(ta!==tb) return ta.localeCompare(tb);
     return String(a.createdAt||'').localeCompare(String(b.createdAt||''));
   });
-  if(!reports.length) return `<p class="note" style="margin:8px 0 0">אין דוחות מקושרים למשמרת הזו.</p>`;
+  if(!reports.length) return `<div class="sd-empty-box"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><p class="sd-empty-text">אין דוחות מקושרים למשמרת הזו.</p></div>`;
+  const icWarn='<svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+  const icChev='<svg class="sd-ic sd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const icCopy='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const icEdit='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+  const icDel='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   return `<div class="report-list">${reports.map(r=>`
     <details class="report-accordion">
       <summary>
-        <span class="report-accordion-type">${escapeHtml(r.type||'ללא סוג')}</span>
-        <span class="report-accordion-time">${escapeHtml(r.eventTime||'—')}</span>
+        <span class="rep-sum-start">
+          <span class="rep-sum-ic" aria-hidden="true">${icWarn}</span>
+          <span class="report-accordion-type">${escapeHtml(r.type||'ללא סוג')}</span>
+        </span>
+        <span class="rep-sum-end">
+          <span class="report-accordion-time" dir="ltr">${escapeHtml(r.eventTime||'—')}</span>
+          ${icChev}
+        </span>
       </summary>
       <div class="report-accordion-body">
-        <div class="report-accordion-created">נוצר: ${escapeHtml(formatDateTimeHe(r.createdAt)||'—')}</div>
-        ${r.tripId&&tripById(sh,r.tripId)?`<div class="report-accordion-created">נסיעה: ${escapeHtml(tripLabel(tripById(sh,r.tripId)))}</div>`:''}
+        <div class="rep-meta-chips">
+          <span class="rep-meta-chip">נוצר: <span dir="ltr">${escapeHtml(formatDateTimeHe(r.createdAt)||'—')}</span></span>
+          ${r.tripId&&tripById(sh,r.tripId)?`<span class="rep-meta-chip rep-meta-chip-trip">נסיעה: ${escapeHtml(tripLabel(tripById(sh,r.tripId)))}</span>`:''}
+        </div>
         <div class="report-text">${escapeHtml(r.description||'')}</div>
-        <div class="report-actions">
-          <button type="button" class="wa-copy-btn" onclick="copyShiftReportsToWhatsApp('${sh.id}','${r.id}',this)">📋 העתק</button>
-          <button type="button" class="secondary" onclick="openReportModal('${sh.id}','${r.id}')">ערוך</button>
-          <button type="button" class="danger" onclick="deleteDriverReport('${sh.id}','${r.id}')">מחק</button>
+        <div class="report-actions sd-card-actions">
+          <button type="button" class="wa-copy-btn sd-act-btn sd-act-copy" onclick="copyShiftReportsToWhatsApp('${sh.id}','${r.id}',this)">${icCopy}<span>העתק</span></button>
+          <button type="button" class="secondary sd-act-btn sd-act-edit" onclick="openReportModal('${sh.id}','${r.id}')">${icEdit}<span>ערוך</span></button>
+          <button type="button" class="danger sd-act-btn sd-act-del" onclick="deleteDriverReport('${sh.id}','${r.id}')">${icDel}<span>מחק</span></button>
         </div>
       </div>
     </details>`).join('')}</div>`;
@@ -3273,22 +3286,25 @@ function deleteShiftApproval(shiftId,approvalId){
 }
 function approvalsHtmlForShift(sh){
   const items=normalizedApprovals(sh).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-  if(!items.length) return `<p class="note" style="margin:8px 0 0">אין אישורים או שינויים מתועדים למשמרת הזו.</p>`;
+  if(!items.length) return `<div class="sd-empty-box"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><p class="sd-empty-text">אין אישורים או שינויים מתועדים למשמרת הזו.</p></div>`;
+  const icCheck='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  const icCopy='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const icEdit='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+  const icDel='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   return `<div class="approval-list">${items.map(a=>`
-    <div class="approval-card">
+    <article class="approval-card">
       <div class="approval-card-head">
-        <div>
-          <div class="approval-card-title">${escapeHtml(a.what||'')}</div>
-          <div class="approval-card-meta">באישור: ${escapeHtml(a.approvedBy||'—')} · נוצר: ${escapeHtml(formatDateTimeHe(a.createdAt)||'—')}</div>
-        </div>
+        <div class="approval-card-title">${escapeHtml(a.what||'')}</div>
+        <span class="ap-verified-pill">${icCheck}<span>מאושר</span></span>
       </div>
+      <div class="approval-card-meta">באישור: <strong>${escapeHtml(a.approvedBy||'—')}</strong> · נוצר: <span dir="ltr">${escapeHtml(formatDateTimeHe(a.createdAt)||'—')}</span></div>
       ${a.note?`<div class="approval-card-text">${escapeHtml(a.note)}</div>`:''}
-      <div class="approval-actions">
-        <button type="button" class="wa-copy-btn" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','${a.id}',this)">📋 העתק</button>
-        <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}','${a.id}')">ערוך</button>
-        <button type="button" class="danger" onclick="deleteShiftApproval('${sh.id}','${a.id}')">מחק</button>
+      <div class="approval-actions sd-card-actions">
+        <button type="button" class="wa-copy-btn sd-act-btn sd-act-copy-green" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','${a.id}',this)">${icCopy}<span>העתק</span></button>
+        <button type="button" class="secondary sd-act-btn sd-act-edit" onclick="openApprovalModal('${sh.id}','${a.id}')">${icEdit}<span>ערוך</span></button>
+        <button type="button" class="danger sd-act-btn sd-act-del" onclick="deleteShiftApproval('${sh.id}','${a.id}')">${icDel}<span>מחק</span></button>
       </div>
-    </div>`).join('')}</div>`;
+    </article>`).join('')}</div>`;
 }
 window.openApprovalModal=openApprovalModal;
 window.deleteShiftApproval=deleteShiftApproval;
@@ -6136,27 +6152,33 @@ function openShiftDetails(id,{historyMode='push'}={}){
       </div>
     </details>`}
 
-    <div class="shift-details-section" data-feature="docs">
-      <div class="shift-head" style="margin-bottom:8px">
-        <h3 style="margin:0">אישורים ושינויים במשמרת</h3>
-        <span class="filter-count">${normalizedApprovals(sh).length} רישומים</span>
+    <div class="shift-details-section sd-doc-card sd-approvals-card ${normalizedApprovals(sh).length?'':'is-empty'}" data-feature="docs">
+      <div class="sd-doc-head">
+        <div class="sd-doc-title-wrap">
+          <span class="sd-doc-ic sd-doc-ic-green" aria-hidden="true"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+          <h3>אישורים ושינויים במשמרת</h3>
+        </div>
+        <span class="filter-count sd-count-pill sd-count-green">${normalizedApprovals(sh).length} רישומים</span>
       </div>
       ${approvalsHtmlForShift(sh)}
-      <div class="detail-actions" style="margin-top:12px">
-        <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}')">${materialIcon("add")}<span>הוסף</span> אישור / שינוי</button>
-        ${normalizedApprovals(sh).length?`<button type="button" class="wa-copy-btn" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','',this)">📋 העתק לוואטסאפ</button>`:''}
+      <div class="detail-actions sd-footer-actions ${normalizedApprovals(sh).length?'has-copy':'single-action'}">
+        <button type="button" class="primary sd-foot-btn sd-foot-add" onclick="openApprovalModal('${sh.id}')"><span>+ הוסף אישור / שינוי</span></button>
+        ${normalizedApprovals(sh).length?`<button type="button" class="wa-copy-btn sd-foot-btn sd-foot-wa-green" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','',this)"><svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>העתק לוואטסאפ</span></button>`:''}
       </div>
     </div>
 
-    <div class="shift-details-section" data-feature="docs">
-      <div class="shift-head" style="margin-bottom:8px">
-        <h3 style="margin:0">דוחות נהג</h3>
-        <span class="filter-count">${normalizedReports(sh).length} דוחות</span>
+    <div class="shift-details-section sd-doc-card sd-reports-card ${normalizedReports(sh).length?'':'is-empty'}" data-feature="docs">
+      <div class="sd-doc-head">
+        <div class="sd-doc-title-wrap">
+          <span class="sd-doc-ic sd-doc-ic-amber" aria-hidden="true"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+          <h3>דוחות נהג</h3>
+        </div>
+        <span class="filter-count sd-count-pill sd-count-amber">${normalizedReports(sh).length} דוחות</span>
       </div>
       ${reportsHtmlForShift(sh)}
-      <div class="detail-actions" style="margin-top:12px">
-        <button type="button" class="primary" onclick="openReportModal('${sh.id}')">${materialIcon("report")}<span>הוסף דוח</span></button>
-        ${normalizedReports(sh).length?`<button type="button" class="wa-copy-btn" onclick="copyShiftReportsToWhatsApp('${sh.id}','',this)">📋 העתק לוואטסאפ</button>`:''}
+      <div class="detail-actions sd-footer-actions ${normalizedReports(sh).length?'has-copy':'single-action'}">
+        <button type="button" class="primary sd-foot-btn sd-foot-add" onclick="openReportModal('${sh.id}')"><svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>הוסף דוח</span></button>
+        ${normalizedReports(sh).length?`<button type="button" class="wa-copy-btn sd-foot-btn sd-foot-wa-sec" onclick="copyShiftReportsToWhatsApp('${sh.id}','',this)"><svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>העתק לוואטסאפ</span></button>`:''}
       </div>
     </div>
 
