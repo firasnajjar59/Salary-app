@@ -370,6 +370,7 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
 
     // סגירה ופתיחה מחדש עם רשימה מעודכנת (גיבוי נוסף)
     await page.click('#closeDriveVersionsBtn');
+    await expect(page.locator('#driveVersionsModal')).toHaveClass(/hidden/); // סוף אנימציית הסגירה. לחיצה בתוכה נבלעת
     drive.add(cloud(days('2026-11-15', 5), {}, { sourcePlatform: 'Android (APK)' }), {
       modifiedTime: at(5),
       appProperties: { deviceId: MINE, platform: 'Android (APK)', shiftCount: '5', sha256: crypto.createHash('sha256').update(JSON.stringify(cloud(days('2026-11-15', 5), {}, { sourcePlatform: 'Android (APK)' }))).digest('hex') },
