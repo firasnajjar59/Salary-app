@@ -10213,8 +10213,8 @@ async function handleDriveConnected(){
 const DRIVE_BACKUPS_KEPT=10; // הגיבויים האחרונים
 const DRIVE_DEVICES_KEPT=10; // ובנוסף האחרון מכל מכשיר. התקנה מחדש יוצרת מזהה חדש, ולכן יש תקרה
 const DRIVE_REPLACED_KEPT_MS=90*24*60*60*1000; // גיבוי שהמשתמש אישר לגבות מעליו למרות האזהרה
-// כבוי עד שיהיה מסך לשחזור גרסאות קודמות: אין למחוק גרסה שהמשתמש עוד לא יכול לראות.
-let driveCleanupEnabled=false;
+// false מפסיק כל מחיקה של גיבויים ישנים. הגיבוי עצמו אינו תלוי בו.
+let driveCleanupEnabled=true;
 
 // השם, התוכן והפרטים נשלחים בבקשה אחת: סגירה באמצע לא משאירה קובץ ריק ולא נוגעת בגיבוי קודם.
 async function createDriveBackup(payload,text,{incomplete,replaces}){

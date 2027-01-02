@@ -8,13 +8,12 @@ const MINE = 'dev_test', T0 = '2026-12-16T07:00:00.000Z';
 const cloud = (n, sourceDeviceId = MINE, o = {}) => ({ app: 'salary-work-hours', backupVersion: 1, exportedAt: T0, sourceDeviceId, sourcePlatform: 'בדיקה', shiftCount: n, data: { shifts: days('2026-10-01', n), settings: {}, payslips: {} }, ...o });
 const at = i => new Date(Date.parse('2026-04-01T00:00:00.000Z') + i * 864e5).toISOString();
 // old: תוכן הגיבויים שכבר בענן, מהישן לחדש. המכשיר מסונכרן עם האחרון שבהם.
-async function start(boot, old = [], { ls = {}, meta = {}, prepare, cleanup = true } = {}) {
+async function start(boot, old = [], { ls = {}, meta = {}, prepare } = {}) {
   const drive = fakeDrive();
   old.forEach((c, i) => drive.add(c, { modifiedTime: at(i) }));
   prepare?.(drive);
   const page = await boot({ shifts: days('2026-12-01', 3), ls: { [KEYS.device]: MINE, [KEYS.drive]: { connected: true, autoBackup: true, lastBackupAt: T0, lastSyncedCloudModifiedAt: drive.modifiedTime, ...meta }, ...ls }, routes: drive.routes });
   await drive.signIn(page);
-  if (cleanup) await page.evaluate(() => { driveCleanupEnabled = true; });
   return { page, drive };
 }
 const backup = (page, silent = true) => page.evaluate(s => backupToDrive(s).then(r => (r ? 'ok' : 'skipped'), e => e.message), silent);
@@ -101,10 +100,60 @@ test.describe('ניקוי', () => {
       expect(drive.files).toHaveLength(10);
     }
   });
-  test('כבוי כברירת מחדל, עד שיהיה מסך לשחזור גרסאות קודמות', async ({ boot }) => {
-    const { page, drive } = await start(boot, ten, { cleanup: false });
+  test('מתג הכיבוי מפסיק כל מחיקה, והגיבוי ממשיך לעבוד', async ({ boot }) => {
+    const { page, drive } = await start(boot, ten);
+    await page.evaluate(() => { driveCleanupEnabled = false; });
     for (let i = 0; i < 3; i++) { await change(page, i); expect(await backup(page)).toBe('ok'); }
     expect(drive.files).toHaveLength(13); expect(drive.deleted).toEqual([]);
+  });
+  // כללי השמירה כתובים כאן שוב, בנפרד מהקוד, ונבדקים על היסטוריות אקראיות (זרע קבוע)
+  test('היסטוריות אקראיות: נמחק בדיוק מה שמותר למחוק, ושום גיבוי מוגן', async ({ boot }) => {
+    const { page, drive } = await start(boot, [cloud(1)]);
+    let seed = 7; const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+    const end = Date.parse('2026-12-16T07:00:00.000Z'), valid = f => !f.appProperties?.incomplete && !Object.values(bad).includes(f.content);
+    const seen = { deleted: 0, held: 0, device: 0, unsure: 0 };
+    for (let round = 0; round < 40; round++) {
+      drive.files = []; drive.deleted = [];
+      const devices = 1 + rnd(9), total = 8 + rnd(22), gap = [2, 6, 11][round % 3];
+      for (let i = total; i > 0; i--) {
+        const broken = rnd(6) === 0, content = broken ? Object.values(bad)[rnd(6)] : cloud(1 + rnd(5), rnd(3) ? MINE : 'dev_' + rnd(devices));
+        const prev = drive.files[0], props = {};
+        if (prev && rnd(7) === 0) props.replaces = prev.id;
+        if (rnd(12) === 0) props.incomplete = '1';
+        drive.add(content, { modifiedTime: new Date(end - i * gap * 864e5 - rnd(864e5)).toISOString(), appProperties: props });
+      }
+      drive.add(cloud(3), { modifiedTime: new Date(end).toISOString() });
+      await page.evaluate(t => { saveDriveBackupMeta({ paused: null, lastSyncedCloudModifiedAt: t }); }, drive.modifiedTime);
+      await change(page, 'r' + round);
+      expect(await backup(page)).toBe('ok');
+
+      const all = [...drive.files, ...drive.deleted].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
+      const now = Date.parse(all[0].modifiedTime), good = all.filter(valid), keep = new Map();
+      all.filter(f => !valid(f)).forEach(f => keep.set(f.id, 'unsure'));
+      all.filter(f => f.appProperties?.replaces && now - Date.parse(f.modifiedTime) <= 90 * 864e5).forEach(f => { keep.set(f.id, 'held'); keep.set(f.appProperties.replaces, 'held'); });
+      [...new Set(good.map(f => f.content.sourceDeviceId))].forEach(d => { const f = good.find(x => x.content.sourceDeviceId === d); if (!keep.has(f.id)) keep.set(f.id, 'device'); });
+      good.slice(0, 10).forEach(f => keep.set(f.id, 'recent'));
+      const ids = list => list.map(f => f.id).sort();
+      expect(ids(drive.deleted), `סבב ${round}`).toEqual(ids(all.filter(f => !keep.has(f.id))));
+      expect(drive.files[0].id).toBe(all[0].id);
+      seen.deleted += drive.deleted.length; drive.files.forEach(f => { if (keep.get(f.id) in seen) seen[keep.get(f.id)]++; });
+    }
+    for (const n of Object.values(seen)) expect(n).toBeGreaterThan(20); // כל הכללים אכן הופעלו
+  });
+  test('כל הגיבויים הקודמים פגומים: שום דבר לא נמחק, והחדש הוא העותק התקין', async ({ boot }) => {
+    const { page, drive } = await start(boot, [...Array.from({ length: 15 }, () => '{"app":"salary'), cloud(3)]);
+    expect(await backup(page)).toBe('ok');
+    expect(drive.deleted).toEqual([]); expect(drive.files).toHaveLength(17);
+  });
+  test('גרסה שנמחקה בזמן שהרשימה פתוחה: הודעה, ושום דבר לא משתנה', async ({ boot }) => {
+    const { page, drive } = await start(boot, ten);
+    const before = await storedShifts(page);
+    const { items } = await page.evaluate(() => window.driveVersions.list());
+    expect(items.at(-1).id).toBe('f1');
+    expect(await backup(page)).toBe('ok');
+    expect(ids(drive)).not.toContain('f1');
+    expect(await page.evaluate(() => window.driveVersions.compare('f1'))).toMatchObject({ ok: false, code: 'not_found' });
+    expect(await storedShifts(page)).toEqual(before);
   });
   test('יותר ממאה קבצים שהצטברו כשהניקוי היה כבוי: כל הרשימה נקראת לפני מחיקה', async ({ boot }) => {
     const { page, drive } = await start(boot, [cloud(3, 'dev_old'), ...Array.from({ length: 204 }, (_, i) => cloud(i % 5 + 1))]);

@@ -225,10 +225,9 @@ async function scenarios(browser, servers, OLD) {
   await edit(c, 'old-writes'); n = (await files()).length; const olderIds = (await files()).slice(1).map(x => x.id); r = await backup(c, false); f = await files();
   check('old app backup: overwrites only newest, older intact', f.length === n && olderIds.every(id => f.some(x => x.id === id)), [r, n, f.length]);
   list = await v(a, 'list'); check('new app: details unknown for file changed by old app', list.items?.[0]?.shiftCount === null, list.items?.[0]);
-  // מדיניות שמירה. הניקוי מופעל רק בתוך הבדיקה
+  // מדיניות שמירה
   await restored(a, restoreButton);
-  await backup(a, true); n = (await files()).length; await edit(a, 'off'); await backup(a, true); check('cleanup off by default: nothing deleted', (await files()).length === n + 1, [n]);
-  await a.evaluate(() => { driveCleanupEnabled = true; });
+  check('cleanup on by default', await a.evaluate(() => driveCleanupEnabled === true));
   for (let i = 0; i < 12; i++) { await edit(a, 'k' + i); await backup(a, true); }
   f = await files(); const held = (await v(a, 'list')).items.filter(i => i.keptUntil).map(i => i.id);
   check('cleanup: 10 recent + protected + other devices', f.length >= 10 && held.every(id => f.some(x => x.id === id)) && f.some(x => x.from === 'dev_realB'), [f.length, held.length]);
