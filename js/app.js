@@ -3111,7 +3111,7 @@ function tripStructuredCardContent(sh,t,idx){
 }
 function tripsHtmlForShift(sh){
   const a=normalizedTrips(sh).slice().sort((x,y)=>timelineSortMinute(x.plannedStart||x.startTime,sh.start)-timelineSortMinute(y.plannedStart||y.startTime,sh.start));
-  if(!a.length)return `<p class="note" style="margin:8px 0 0">אין סיבובים מתוכננים או מתועדים למשמרת הזו.</p>`;
+  if(!a.length)return `<div class="sd-empty-box"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><p class="sd-empty-text">אין סיבובים מתוכננים או מתועדים למשמרת הזו.</p></div>`;
   return `<div class="live-trip-list">${a.map((t,i)=>{
     const {empty,active,bodyHtml}=tripStructuredCardContent(sh,t,i);
     const planned=!!t.plannedStart;
@@ -5616,11 +5616,62 @@ function shiftOperationalMetrics(sh,{live=false}={}){
 function operationalMetricsHtml(sh,{live=false}={}){
   const m=shiftOperationalMetrics(sh,{live});
   const split=splitShiftInfo(sh);
-  return `<div class="ops-metrics">
-    <div class="ops-metric"><span>נהיגה מתועדת</span><strong>${fmtMin(m.driving)}</strong></div>
-    <div class="ops-metric"><span>הפסקות בין סיבובים</span><strong>${m.breaksKnown?fmtMin(m.breakMinutes):'לא ידוע'}</strong></div>
-    <div class="ops-metric"><span>הפסקת פיצול</span><strong>${split.returned&&split.gapMinutes!==null?fmtMin(split.gapMinutes):'—'}</strong></div>
-    <div class="ops-metric"><span>זמן לא מתועד</span><strong>${m.undocumented===null?'לא ידוע':fmtMin(m.undocumented)}</strong></div>
+  const drv=Math.max(0,Number(m.driving)||0);
+  const brk=m.breaksKnown?Math.max(0,Number(m.breakMinutes)||0):0;
+  const und=m.undocumented===null?0:Math.max(0,Number(m.undocumented)||0);
+  const total=drv+brk+und;
+  const allKnown=m.breaksKnown && m.undocumented!==null && total>0;
+  const pDrv=total>0?Math.round((drv/total)*100):0;
+  const pBrk=allKnown?Math.round((brk/total)*100):0;
+  const pUnd=allKnown?Math.max(0,100-pDrv-pBrk):(total>0?Math.max(0,100-pDrv):0);
+  const statusText=allKnown?`מתועד ${Math.min(100,pDrv+pBrk)}%`:'תיעוד חלקי';
+  const statusCls=allKnown?'sd-ops-pill-ok':'sd-ops-pill-warn';
+  const hasSplitGap=split.returned && split.gapMinutes!==null;
+  return `<div class="sd-ops-wrap">
+    <div class="sd-ops-head">
+      <div class="sd-ops-title-wrap">
+        <span class="sd-ops-head-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M10 2h4"/></svg></span>
+        <h3>זמני נהיגה והפסקות</h3>
+      </div>
+      <span class="sd-ops-pill ${statusCls}">${statusText}</span>
+    </div>
+    ${total>0?`<div class="sd-ops-bar-wrap">
+      <div class="sd-ops-bar" role="img" aria-label="חלוקת זמן משמרת">
+        ${pDrv>0?`<span class="sd-seg-drv" style="width:${pDrv}%"></span>`:''}
+        ${allKnown && pBrk>0?`<span class="sd-seg-brk" style="width:${pBrk}%"></span>`:''}
+        ${pUnd>0?`<span class="${allKnown?'sd-seg-und':'sd-seg-unk'}" style="width:${pUnd}%"></span>`:''}
+      </div>
+      <div class="sd-ops-legend">
+        <span>${pDrv}% נהיגה</span>
+        ${allKnown?`<span>${pBrk}% הפסקות</span><span>${pUnd}% לא מתועד</span>`:`<span>${pUnd}% טרם תועד</span>`}
+      </div>
+    </div>`:''}
+    <div class="ops-metrics ${hasSplitGap?'ops-metrics-4':'ops-metrics-3'}">
+      <div class="ops-metric ops-m-drv">
+        <svg class="ops-m-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3"/></svg>
+        <strong dir="ltr">${fmtMin(m.driving)}</strong>
+        <span>נהיגה מתועדת</span>
+      </div>
+      <div class="ops-metric ${m.breaksKnown?'ops-m-brk':'ops-m-unk'}">
+        <svg class="ops-m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
+        <strong ${m.breaksKnown?'dir="ltr"':''}>${m.breaksKnown?fmtMin(m.breakMinutes):'לא ידוע'}</strong>
+        <span>הפסקות בין סיבובים</span>
+      </div>
+      ${hasSplitGap?`<div class="ops-metric ops-m-split">
+        <svg class="ops-m-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>
+        <strong dir="ltr">${fmtMin(split.gapMinutes)}</strong>
+        <span>הפסקת פיצול</span>
+      </div>`:''}
+      <div class="ops-metric ${m.undocumented===null?'ops-m-unk-warn':'ops-m-und'}">
+        <svg class="ops-m-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/></svg>
+        <strong ${m.undocumented!==null?'dir="ltr"':''}>${m.undocumented===null?'לא ידוע':fmtMin(m.undocumented)}</strong>
+        <span>זמן לא מתועד</span>
+      </div>
+    </div>
+    <div class="sd-ops-foot">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span>מחושב אוטומטית מהסיבובים והסריקות המתועדים במשמרת.</span>
+    </div>
   </div>`;
 }
 function shiftLiveState(sh,now=new Date()){
@@ -6065,9 +6116,9 @@ function openShiftDetails(id,{historyMode='push'}={}){
     const icsDirty=(sh.icsExportedSeq!==undefined && Number(sh.icsSeq||0)>Number(sh.icsExportedSeq||0));
     const icsLabel=icsDirty ? 'עדכן יומן' : 'יומן';
     $('shiftDetailsTopActions').innerHTML=`
-      <button type="button" class="shift-top-btn m3-btn-icon${icsDirty?' ics-dirty':''}" onclick="exportSingleShiftToIcs('${sh.id}')" title="ייצוא או עדכון משמרת זו בלבד ביומן (.ics)">${materialIcon('calendar','m3-ic-wrap')}<span>${icsLabel}</span></button>
-      <button type="button" class="shift-top-btn m3-btn-icon" onclick="editShiftFromDetails('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>עריכה</span></button>
-      <button type="button" class="shift-top-btn m3-btn-icon" onclick="exportShiftPdf('${sh.id}')">${materialIcon('pdf','m3-ic-wrap')}<span>PDF</span></button>
+      <button type="button" class="shift-top-btn m3-btn-icon sd-top-cal${icsDirty?' ics-dirty':''}" onclick="exportSingleShiftToIcs('${sh.id}')" title="ייצוא או עדכון משמרת זו בלבד ביומן (.ics)">${materialIcon('calendar','m3-ic-wrap')}<span>${icsLabel}</span></button>
+      <button type="button" class="shift-top-btn m3-btn-icon sd-top-edit" onclick="editShiftFromDetails('${sh.id}')">${materialIcon('edit','m3-ic-wrap')}<span>עריכה</span></button>
+      <button type="button" class="shift-top-btn m3-btn-icon sd-top-pdf" onclick="exportShiftPdf('${sh.id}')">${materialIcon('pdf','m3-ic-wrap')}<span dir="ltr">PDF</span></button>
     `;
   }
 
@@ -6120,59 +6171,71 @@ function openShiftDetails(id,{historyMode='push'}={}){
     : (hasDd ? `משמרת ${escapeHtml(ddCode)}` : 'משמרת');
 
   const splitSubline=!isLeave && sh.dayType==='split'
-    ? `<div class="shift-split-meta" style="margin-top:0">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</div>`
+    ? `<div class="shift-split-meta sd-split-pill"><span>חלקי פיצול</span><b dir="ltr">${escapeHtml(sh.start||'—')}–${escapeHtml(sh.splitEnd1||sh.end||'—')}${sh.splitStart2&&sh.splitEnd2?` · ${escapeHtml(sh.splitStart2)}–${escapeHtml(sh.splitEnd2)}`:(sh.splitDidNotReturn?' · לא חזר לחלק שני':' · זמני לפי DD')}</b></div>`
     : '';
   const complianceWarnings=shiftDisplayWarnings(sh);
   const nextRest=isLeave?null:nextDayRestInfo(sh);
   const complianceWarningsHtml=complianceWarnings.length
-    ? `<div class="shift-warnings-box" role="alert">${complianceWarnings.map(w=>`<div class="shift-warning-item">⚠ ${escapeHtml(w.detail)}</div>`).join('')}</div>`
+    ? `<div class="shift-warnings-box" role="alert">${complianceWarnings.map(w=>`<div class="shift-warning-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg><span>${escapeHtml(w.detail)}</span></div>`).join('')}</div>`
     : '';
+  const shLineKey=shiftLine(sh);
 
   $('shiftDetailsPageContent').innerHTML=`
-    <div class="shift-page-hero shift-hero-v2">
-      <div class="shift-hero-head">
-        <div class="shift-hero-title-group">
-          <strong class="shift-hero-title">${heroTitle}</strong>
-          ${isLeave
-            ? `<span class="shift-leave-badge ${c.type}">${c.leavePayPct}%</span>`
-            : `${lineName?`<span class="shift-hero-line-badge">קו ${escapeHtml(lineName)}</span>`:''}${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}`}
-        </div>
-        ${!isLeave && dayLabel?`<span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>`:''}
-      </div>
-
+    <div class="shift-page-hero shift-hero-v2 ${isLeave?'shift-hero-leave':''}">
       ${isLeave
-        ? `<div class="shift-schedule-box shift-hero-schedule">
+        ? `<div class="shift-hero-head">
+            <div class="sd-leave-title-wrap">
+              <span class="sd-leave-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg></span>
+              <strong class="shift-hero-title">${heroTitle} · <span dir="ltr">${c.leavePayPct}%</span></strong>
+            </div>
+            <span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>
+          </div>
+          <div class="shift-schedule-box shift-hero-schedule sd-leave-box">
             <div class="shift-schedule-row">
               <div class="shift-leg-place">
-                <span class="shift-leg-label">סוג יום</span>
-                <strong class="shift-leg-loc">${escapeHtml(dayLabel)} · תשלום ${c.leavePayPct}%</strong>
+                <strong class="shift-leg-loc">שעות משולמות</strong>
+                <span class="shift-leg-label">${escapeHtml(dayLabel)} · תשלום ${c.leavePayPct}%</span>
               </div>
-              <div class="shift-leg-time">
-                <strong class="shift-time-big">${fmtMin(c.grossMinutes)}</strong>
+              <div class="shift-leg-time sd-leave-hrs">
+                <strong class="shift-time-big" dir="ltr">${fmtMin(c.grossMinutes)}</strong>
+                <span class="shift-leg-at">שע׳</span>
               </div>
             </div>
           </div>`
-        : `<div class="shift-schedule-box shift-hero-schedule">
-            <div class="shift-schedule-row">
-              <div class="shift-leg-place">
-                ${routeEndpoints.start
-                  ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.start)}</strong>`
-                  : `<span class="shift-leg-label">התחלה</span>`}
-              </div>
-              <div class="shift-leg-time">
-                <span class="shift-leg-at">בשעה</span>
-                <strong class="shift-time-big">${escapeHtml(sh.start||'—')}</strong>
+        : `<div class="shift-hero-head">
+            <div class="shift-hero-title-group">
+              <strong class="shift-hero-title">${heroTitle}</strong>
+              <div class="sd-hero-badges">
+                ${lineName?`<span class="shift-hero-line-badge sd-line-${escapeHtml(shLineKey)}"><i class="sd-line-dot" aria-hidden="true"></i>קו ${escapeHtml(lineName)}</span>`:''}
+                ${nextRest?`<span class="shift-rest-badge ${nextRest.status}" title="${escapeHtml(nextRest.title)}">${escapeHtml(nextRest.label)}</span>`:''}
               </div>
             </div>
-            <div class="shift-schedule-row">
-              <div class="shift-leg-place">
-                ${routeEndpoints.end
-                  ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.end)}</strong>`
-                  : `<span class="shift-leg-label">סיום</span>`}
+            ${dayLabel?`<span class="shift-hero-day-badge">${escapeHtml(dayLabel)}</span>`:''}
+          </div>
+          <div class="shift-schedule-box shift-hero-schedule">
+            <div class="sd-hero-rail" aria-hidden="true"><span class="sd-dot-start"></span><span class="sd-dot-line"></span><span class="sd-dot-end"></span></div>
+            <div class="sd-hero-rows">
+              <div class="shift-schedule-row">
+                <div class="shift-leg-place">
+                  ${routeEndpoints.start
+                    ? `<span class="shift-leg-label">מתחיל</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.start)}</strong>`
+                    : `<span class="shift-leg-label">התחלה</span><strong class="shift-leg-loc">—</strong>`}
+                </div>
+                <div class="shift-leg-time">
+                  <span class="shift-leg-at">בשעה</span>
+                  <strong class="shift-time-big sd-time-start" dir="ltr">${escapeHtml(sh.start||'—')}</strong>
+                </div>
               </div>
-              <div class="shift-leg-time">
-                <span class="shift-leg-at">בשעה</span>
-                <strong class="shift-time-big">${escapeHtml(sh.end||'—')}</strong>
+              <div class="shift-schedule-row">
+                <div class="shift-leg-place">
+                  ${routeEndpoints.end
+                    ? `<span class="shift-leg-label">מסיים</span><strong class="shift-leg-loc">${escapeHtml(routeEndpoints.end)}</strong>`
+                    : `<span class="shift-leg-label">סיום</span><strong class="shift-leg-loc">—</strong>`}
+                </div>
+                <div class="shift-leg-time">
+                  <span class="shift-leg-at">בשעה</span>
+                  <strong class="shift-time-big" dir="ltr">${escapeHtml(sh.end||'—')}</strong>
+                </div>
               </div>
             </div>
           </div>`}
@@ -6183,39 +6246,42 @@ function openShiftDetails(id,{historyMode='push'}={}){
     ${liveShiftQuickBarHtml(sh,isLeave)}
 
     <div class="shift-detail-cards">
-      <details class="shift-detail-accordion">
+      <details class="shift-detail-accordion sd-brk-card sd-brk-hours">
         <summary>
-          <span class="shift-acc-title">${isLeave?'פירוט יום':'פירוט שעות'}</span>
+          <span class="sd-brk-head-start">
+            <span class="sd-brk-ic sd-brk-ic-pri" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <span class="shift-acc-title">${isLeave?'פירוט יום':'פירוט שעות'}</span>
+          </span>
           <span class="shift-acc-end">
-            <strong class="shift-acc-val">${fmtMin(c.grossMinutes)}</strong>
+            <strong class="shift-acc-val sd-brk-pill-pri" dir="ltr">${fmtMin(c.grossMinutes)}</strong>
             <span class="shift-acc-chevron" aria-hidden="true"></span>
           </span>
         </summary>
         <div class="shift-breakdown-list">
-          ${hourRows.map(([k,v])=>`<div class="shift-breakdown-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}
+          ${hourRows.map(([k,v])=>`<div class="shift-breakdown-row ${String(k).includes('נוספות')?'is-ot':''}"><span>${escapeHtml(k)}</span><strong dir="ltr">${escapeHtml(v)}</strong></div>`).join('')}
           ${c.isSplit&&c.provisional?`<div class="shift-detail-card-sub">חישוב זמני לפי שעות ה־DD — שעות הפיצול טרם עודכנו</div>`:''}
           ${c.isSplit&&c.didNotReturn?`<div class="shift-detail-card-sub">לא חזר לחלק השני — ללא תוספת שעה</div>`:''}
           ${c.isSplit&&c.splitReturned&&!c.splitGapOk?`<div class="split-detail-warning">⚠ הפסקת פיצול קצרה מ־3 שעות — לבדוק מול הסדרן</div>`:''}
         </div>
       </details>
 
-      <details class="shift-detail-accordion">
+      <details class="shift-detail-accordion sd-brk-card sd-brk-pay">
         <summary>
-          <span class="shift-acc-title">פירוט שכר</span>
+          <span class="sd-brk-head-start">
+            <span class="sd-brk-ic sd-brk-ic-suc" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M16 12h.01M2 10h20"/></svg></span>
+            <span class="shift-acc-title">פירוט שכר</span>
+          </span>
           <span class="shift-acc-end">
-            <strong class="shift-acc-val">${detailMoney(c.pay||0)}</strong>
+            <strong class="shift-acc-val sd-brk-pill-suc" dir="ltr">${detailMoney(c.pay||0)}</strong>
             <span class="shift-acc-chevron" aria-hidden="true"></span>
           </span>
         </summary>
         <div class="shift-breakdown-list">
-          ${payRows.map(([k,v])=>`<div class="shift-breakdown-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}
+          ${payRows.map(([k,v])=>`<div class="shift-breakdown-row ${String(k).includes('נוספות')?'is-ot-pay':(String(k).includes('ידנית')?'is-bonus-pay':'')}"><span>${escapeHtml(k)}</span><strong dir="ltr">${escapeHtml(v)}</strong></div>`).join('')}
         </div>
       </details>
 
-      ${isLeave?'':`<div class="shift-detail-wide">
-        <div class="shift-detail-wide-head">
-          <h3>זמני נהיגה והפסקות</h3>
-        </div>
+      ${isLeave?'':`<div class="shift-detail-wide sd-ops-card">
         ${operationalMetricsHtml(sh)}
       </div>`}
     </div>
@@ -6244,17 +6310,20 @@ function openShiftDetails(id,{historyMode='push'}={}){
         <div class="report-text">${escapeHtml(sh.notes)}</div>
       </div>`:''}
 
-    ${isLeave?'':`<details class="shift-section-accordion" data-feature="docs">
+    ${isLeave?'':`<details class="shift-section-accordion shift-trips-accordion ${normalizedTrips(sh).length?'':'is-empty'}" data-feature="docs">
       <summary>
-        <h3>נסיעות / חצאי סיבוב</h3>
+        <span class="tl-acc-title-wrap">
+          <span class="tl-acc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3M8.5 14.5h.01M15.5 14.5h.01"/></svg></span>
+          <h3>נסיעות / חצאי סיבוב</h3>
+        </span>
         <span class="shift-acc-end">
-          <span class="filter-count">${normalizedTrips(sh).length} נסיעות</span>
+          <span class="filter-count sd-trips-count">${normalizedTrips(sh).length} נסיעות</span>
           <span class="shift-acc-chevron" aria-hidden="true"></span>
         </span>
       </summary>
       <div class="shift-section-acc-body">
         ${tripsHtmlForShift(sh)}
-        <div class="detail-actions" style="margin-top:12px"><button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>הוסף סיבוב</span></button></div>
+        <div class="detail-actions sd-trips-add-wrap"><button type="button" class="primary sd-trips-add-btn" onclick="openTripModal('${sh.id}')"><span>+ הוסף נסיעה / סיבוב</span></button></div>
       </div>
     </details>`}
 

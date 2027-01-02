@@ -4994,6 +4994,949 @@ html[data-theme="dark"] #ddPreviewModal .ddv-pdf-btn{
 }
 #ddPreviewModal .ddv-pdf-btn svg{width:18px;height:18px}
 
+/* =====================================================================
+   27. STITCH SHIFT DETAILS COMPONENTS (Top Bar, Hero, Breakdowns, Ops, Trips)
+   ===================================================================== */
+#shiftDetailsPage{
+  --sd-bg:#F4F7FC;
+  --sd-surface:#FFFFFF;
+  --sd-low:#EEF3FB;
+  --sd-cont:#E5ECF8;
+  --sd-high:#DCE5F5;
+  --sd-text:#191B23;
+  --sd-muted:#434655;
+  --sd-outline:#C3C6D7;
+  --sd-pri:#2563EB;
+  --sd-pri-c:#DBE1FF;
+  --sd-on-pri-c:#00174B;
+  --sd-sec:#495C95;
+  --sd-sec-c:#E3EBFA;
+  --sd-on-sec-c:#182D63;
+  --sd-suc:#006E2D;
+  --sd-suc-c:#DCFCE7;
+  --sd-on-suc-c:#002109;
+  --sd-warn:#904D00;
+  --sd-warn-c:#FEF3C7;
+  --sd-on-warn-c:#2F1500;
+  --sd-err:#DC2626;
+  --sd-err-c:#FFDAD6;
+  --sd-on-err-c:#93000B;
+  --sd-live:#16A34A;
+}
+html[data-theme="dark"] #shiftDetailsPage{
+  --sd-bg:#0F141E;
+  --sd-surface:#171E2B;
+  --sd-low:#212B3D;
+  --sd-cont:#212B3D;
+  --sd-high:#283347;
+  --sd-text:#E1E2ED;
+  --sd-muted:#C3C6D7;
+  --sd-outline:#434655;
+  --sd-pri:#B4C5FF;
+  --sd-pri-c:#2563EB;
+  --sd-on-pri-c:#EEEFFF;
+  --sd-sec:#B4C5FF;
+  --sd-sec-c:#33467E;
+  --sd-on-sec-c:#DBE1FF;
+  --sd-suc:#62DF7D;
+  --sd-suc-c:#005320;
+  --sd-on-suc-c:#7FFC97;
+  --sd-warn:#FFB77D;
+  --sd-warn-c:#6E3900;
+  --sd-on-warn-c:#FFDCC3;
+  --sd-err:#FFB4AB;
+  --sd-err-c:#93000B;
+  --sd-on-err-c:#FFDAD6;
+  --sd-live:#62DF7D;
+}
+
+#shiftDetailsPage svg{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex-shrink:0;
+}
+
+/* 27.1 Sticky Top App Bar */
+#shiftDetailsPage .shift-page-topbar{
+  position:sticky !important;
+  top:0 !important;
+  z-index:30 !important;
+  display:flex !important;
+  flex-wrap:wrap !important;
+  align-items:center !important;
+  gap:8px 10px !important;
+  padding:10px 14px !important;
+  margin:0 0 12px !important;
+  background:rgba(244,247,252,.92) !important;
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid color-mix(in srgb,var(--sd-outline) 45%,transparent) !important;
+  border-radius:0 0 18px 18px !important;
+  box-shadow:none !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .shift-page-topbar{
+  background:rgba(15,20,30,.92) !important;
+  border-bottom-color:rgba(67,70,85,.65) !important;
+}
+#shiftDetailsPage .shift-page-back,
+html[data-theme="dark"] #shiftDetailsPage .shift-page-back{
+  width:38px !important;
+  height:38px !important;
+  min-width:38px !important;
+  min-height:38px !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:999px !important;
+  background:var(--sd-cont) !important;
+  color:var(--sd-text) !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  box-shadow:none !important;
+  flex-shrink:0 !important;
+}
+#shiftDetailsPage .shift-page-back svg{
+  width:20px;
+  height:20px;
+  transform:scaleX(-1);
+}
+#shiftDetailsPage .shift-page-heading{
+  flex:1 1 120px !important;
+  min-width:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:1px !important;
+}
+#shiftDetailsPage .shift-page-eyebrow{
+  font-size:11.5px !important;
+  font-weight:600 !important;
+  line-height:14px !important;
+  color:var(--sd-muted) !important;
+}
+#shiftDetailsPage #shiftDetailsPageTitle{
+  margin:0 !important;
+  font-size:17px !important;
+  font-weight:800 !important;
+  line-height:22px !important;
+  color:var(--sd-text) !important;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#shiftDetailsPage .shift-page-top-actions{
+  display:flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  flex-wrap:nowrap !important;
+  flex-shrink:0 !important;
+  margin-inline-start:auto !important;
+}
+#shiftDetailsPage .shift-page-top-actions .shift-top-btn,
+html[data-theme="dark"] #shiftDetailsPage .shift-page-top-actions .shift-top-btn{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:5px !important;
+  min-height:34px !important;
+  padding:6px 11px !important;
+  border-radius:999px !important;
+  border:1px solid transparent !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  line-height:16px !important;
+  white-space:nowrap !important;
+  box-shadow:none !important;
+  width:auto !important;
+}
+#shiftDetailsPage .shift-page-top-actions .shift-top-btn .m3-ic-wrap,
+#shiftDetailsPage .shift-page-top-actions .shift-top-btn svg{
+  width:15px !important;
+  height:15px !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+}
+#shiftDetailsPage .shift-top-btn.sd-top-cal,
+html[data-theme="dark"] #shiftDetailsPage .shift-top-btn.sd-top-cal{
+  background:var(--sd-sec-c) !important;
+  color:var(--sd-on-sec-c) !important;
+}
+#shiftDetailsPage .shift-top-btn.sd-top-cal.ics-dirty,
+html[data-theme="dark"] #shiftDetailsPage .shift-top-btn.sd-top-cal.ics-dirty{
+  background:var(--sd-warn-c) !important;
+  color:var(--sd-on-warn-c) !important;
+  border-color:color-mix(in srgb,var(--sd-warn) 45%,transparent) !important;
+}
+#shiftDetailsPage .shift-top-btn.sd-top-edit,
+html[data-theme="dark"] #shiftDetailsPage .shift-top-btn.sd-top-edit{
+  background:var(--sd-pri-c) !important;
+  color:var(--sd-on-pri-c) !important;
+}
+#shiftDetailsPage .shift-top-btn.sd-top-pdf,
+html[data-theme="dark"] #shiftDetailsPage .shift-top-btn.sd-top-pdf{
+  background:var(--sd-cont) !important;
+  color:var(--sd-text) !important;
+}
+
+/* 27.2 Shift Hero Summary Card (Work & Leave) */
+#shiftDetailsPage .shift-page-hero.shift-hero-v2{
+  border-radius:24px !important;
+  padding:16px !important;
+  background:linear-gradient(150deg,#E8EEFF 0%,#EEF3FB 55%,#FFFFFF 100%) !important;
+  border:1px solid color-mix(in srgb,var(--sd-pri) 20%,var(--sd-outline)) !important;
+  box-shadow:none !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+  margin-bottom:14px !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .shift-page-hero.shift-hero-v2{
+  background:linear-gradient(150deg,#1F2D49 0%,#1B253A 58%,#171E2B 100%) !important;
+  border-color:rgba(180,197,255,.22) !important;
+}
+#shiftDetailsPage .shift-page-hero.shift-hero-v2.shift-hero-leave{
+  background:linear-gradient(150deg,#DCFCE7 0%,#EEFDF3 58%,#FFFFFF 100%) !important;
+  border-color:color-mix(in srgb,var(--sd-suc) 28%,var(--sd-outline)) !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .shift-page-hero.shift-hero-v2.shift-hero-leave{
+  background:linear-gradient(150deg,#0E3621 0%,#142A23 60%,#171E2B 100%) !important;
+  border-color:rgba(98,223,125,.28) !important;
+}
+#shiftDetailsPage .shift-hero-head{
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+}
+#shiftDetailsPage .shift-hero-title-group{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:6px !important;
+  min-width:0 !important;
+}
+#shiftDetailsPage .shift-hero-title{
+  font-size:22px !important;
+  font-weight:800 !important;
+  line-height:26px !important;
+  color:var(--sd-text) !important;
+  letter-spacing:-0.2px;
+}
+#shiftDetailsPage .sd-hero-badges{
+  display:flex !important;
+  flex-wrap:wrap !important;
+  align-items:center !important;
+  gap:6px !important;
+}
+#shiftDetailsPage .shift-hero-line-badge{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  padding:4px 10px !important;
+  border-radius:999px !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  background:var(--sd-surface) !important;
+  color:var(--sd-text) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 50%,transparent) !important;
+}
+#shiftDetailsPage .shift-hero-line-badge .sd-line-dot{
+  width:8px;
+  height:8px;
+  border-radius:999px;
+  display:inline-block;
+  background:var(--sd-pri);
+}
+#shiftDetailsPage .shift-hero-line-badge.sd-line-red .sd-line-dot{background:#DC2626}
+#shiftDetailsPage .shift-hero-line-badge.sd-line-yellow .sd-line-dot{background:#D97706}
+#shiftDetailsPage .shift-hero-line-badge.sd-line-green .sd-line-dot{background:#16A34A}
+#shiftDetailsPage .shift-hero-line-badge.sd-line-red{border-color:rgba(220,38,38,.35) !important}
+#shiftDetailsPage .shift-hero-line-badge.sd-line-yellow{border-color:rgba(217,119,6,.38) !important}
+#shiftDetailsPage .shift-hero-line-badge.sd-line-green{border-color:rgba(22,163,74,.35) !important}
+
+#shiftDetailsPage .shift-rest-badge{
+  display:inline-flex !important;
+  align-items:center !important;
+  padding:4px 10px !important;
+  border-radius:999px !important;
+  font-size:11.5px !important;
+  font-weight:700 !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .shift-rest-badge.ok{background:var(--sd-suc-c) !important;color:var(--sd-on-suc-c) !important}
+#shiftDetailsPage .shift-rest-badge.warn{background:var(--sd-warn-c) !important;color:var(--sd-on-warn-c) !important}
+#shiftDetailsPage .shift-rest-badge.bad{background:var(--sd-err-c) !important;color:var(--sd-on-err-c) !important}
+
+#shiftDetailsPage .shift-hero-day-badge{
+  display:inline-flex !important;
+  align-items:center !important;
+  padding:5px 11px !important;
+  border-radius:999px !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  background:var(--sd-surface) !important;
+  color:var(--sd-muted) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 45%,transparent) !important;
+  white-space:nowrap !important;
+  flex-shrink:0 !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .shift-hero-day-badge{
+  background:rgba(15,20,30,.55) !important;
+  color:var(--sd-text) !important;
+}
+
+/* Leave Hero Title & Inset */
+#shiftDetailsPage .sd-leave-title-wrap{
+  display:flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  min-width:0 !important;
+}
+#shiftDetailsPage .sd-leave-ic{
+  width:38px;
+  height:38px;
+  border-radius:12px;
+  background:var(--sd-suc-c);
+  color:var(--sd-suc);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+#shiftDetailsPage .sd-leave-ic svg{width:20px;height:20px}
+
+/* Inset Schedule Box */
+#shiftDetailsPage .shift-schedule-box.shift-hero-schedule{
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:stretch !important;
+  gap:12px !important;
+  padding:12px 14px !important;
+  border-radius:16px !important;
+  background:rgba(255,255,255,.84) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 40%,transparent) !important;
+  margin:0 !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .shift-schedule-box.shift-hero-schedule{
+  background:rgba(11,15,23,.52) !important;
+  border-color:rgba(67,70,85,.65) !important;
+}
+#shiftDetailsPage .sd-hero-rail{
+  width:14px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  padding:14px 0 !important;
+  flex-shrink:0 !important;
+}
+#shiftDetailsPage .sd-dot-start{
+  width:9px;
+  height:9px;
+  border-radius:999px;
+  background:#16A34A;
+  box-shadow:0 0 0 3px rgba(22,163,74,.2);
+}
+#shiftDetailsPage .sd-dot-line{
+  flex:1 1 auto;
+  width:2px;
+  margin:4px 0;
+  background:color-mix(in srgb,var(--sd-outline) 70%,transparent);
+  border-radius:2px;
+}
+#shiftDetailsPage .sd-dot-end{
+  width:9px;
+  height:9px;
+  border-radius:999px;
+  background:#DC2626;
+  box-shadow:0 0 0 3px rgba(220,38,38,.2);
+}
+#shiftDetailsPage .sd-hero-rows{
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-schedule-row{
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  width:100% !important;
+}
+#shiftDetailsPage .sd-hero-rows .shift-schedule-row + .shift-schedule-row{
+  padding-top:10px !important;
+  border-top:1px solid color-mix(in srgb,var(--sd-outline) 35%,transparent) !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-leg-place{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:2px !important;
+  min-width:0 !important;
+  flex:1 1 auto !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-leg-label{
+  font-size:11.5px !important;
+  font-weight:600 !important;
+  color:var(--sd-muted) !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-leg-loc{
+  font-size:14.5px !important;
+  font-weight:700 !important;
+  color:var(--sd-text) !important;
+  line-height:20px !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-leg-time{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-end !important;
+  gap:1px !important;
+  flex-shrink:0 !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-leg-at{
+  font-size:11px !important;
+  font-weight:600 !important;
+  color:var(--sd-muted) !important;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-time-big{
+  font-size:20px !important;
+  font-weight:800 !important;
+  line-height:24px !important;
+  color:var(--sd-text) !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .shift-hero-schedule .shift-time-big.sd-time-start{
+  color:var(--sd-pri) !important;
+}
+#shiftDetailsPage .shift-schedule-box.sd-leave-box{
+  align-items:center !important;
+  justify-content:space-between !important;
+}
+#shiftDetailsPage .shift-schedule-box.sd-leave-box .shift-leg-time.sd-leave-hrs{
+  flex-direction:row !important;
+  align-items:baseline !important;
+  gap:4px !important;
+}
+#shiftDetailsPage .shift-schedule-box.sd-leave-box .shift-time-big{
+  color:var(--sd-suc) !important;
+  font-size:22px !important;
+}
+
+/* Split Pill & Compliance Warnings */
+#shiftDetailsPage .shift-split-meta.sd-split-pill{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+  padding:8px 12px !important;
+  border-radius:12px !important;
+  background:var(--sd-sec-c) !important;
+  color:var(--sd-on-sec-c) !important;
+  font-size:12.5px !important;
+  font-weight:600 !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .shift-warnings-box{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:6px !important;
+  padding:10px 12px !important;
+  border-radius:14px !important;
+  background:var(--sd-warn-c) !important;
+  color:var(--sd-on-warn-c) !important;
+  border:0 !important;
+  border-inline-start:4px solid var(--sd-warn) !important;
+}
+#shiftDetailsPage .shift-warning-item{
+  display:flex !important;
+  align-items:flex-start !important;
+  gap:8px !important;
+  font-size:12.5px !important;
+  font-weight:600 !important;
+  line-height:18px !important;
+  color:var(--sd-on-warn-c) !important;
+}
+#shiftDetailsPage .shift-warning-item svg{
+  width:17px;
+  height:17px;
+  color:var(--sd-warn);
+  margin-top:1px;
+}
+
+/* 27.3 Hours & Salary Breakdown Accordions */
+#shiftDetailsPage .shift-detail-cards{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+  margin-bottom:14px !important;
+}
+#shiftDetailsPage details.shift-detail-accordion.sd-brk-card,
+html[data-theme="dark"] #shiftDetailsPage details.shift-detail-accordion.sd-brk-card{
+  border-radius:22px !important;
+  background:var(--sd-surface) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 38%,transparent) !important;
+  box-shadow:none !important;
+  padding:0 !important;
+  overflow:hidden !important;
+}
+#shiftDetailsPage details.sd-brk-card > summary{
+  list-style:none !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  padding:14px 16px !important;
+  cursor:pointer !important;
+  background:transparent !important;
+}
+#shiftDetailsPage details.sd-brk-card > summary::-webkit-details-marker,
+#shiftDetailsPage details.sd-brk-card > summary::marker,
+#shiftDetailsPage details.sd-brk-card > summary::after{
+  display:none !important;
+  content:none !important;
+}
+#shiftDetailsPage .sd-brk-head-start{
+  display:flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  min-width:0 !important;
+}
+#shiftDetailsPage .sd-brk-ic{
+  width:36px;
+  height:36px;
+  border-radius:12px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+#shiftDetailsPage .sd-brk-ic svg{width:18px;height:18px}
+#shiftDetailsPage .sd-brk-ic-pri{background:var(--sd-pri-c);color:var(--sd-on-pri-c)}
+#shiftDetailsPage .sd-brk-ic-suc{background:var(--sd-suc-c);color:var(--sd-on-suc-c)}
+#shiftDetailsPage details.sd-brk-card .shift-acc-title{
+  font-size:15.5px !important;
+  font-weight:700 !important;
+  color:var(--sd-text) !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-acc-end{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:8px !important;
+  flex-shrink:0 !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-acc-val{
+  display:inline-flex !important;
+  align-items:center !important;
+  padding:5px 12px !important;
+  border-radius:999px !important;
+  font-size:14.5px !important;
+  font-weight:800 !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .sd-brk-pill-pri{background:var(--sd-pri-c) !important;color:var(--sd-on-pri-c) !important}
+#shiftDetailsPage .sd-brk-pill-suc{background:var(--sd-suc-c) !important;color:var(--sd-on-suc-c) !important}
+#shiftDetailsPage details.sd-brk-card .shift-acc-arrow{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:24px !important;
+  height:24px !important;
+  color:var(--sd-muted) !important;
+  transition:transform 180ms ease !important;
+}
+#shiftDetailsPage details.sd-brk-card[open] .shift-acc-arrow{
+  transform:rotate(180deg) !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-list{
+  margin:0 14px 14px !important;
+  padding:4px 14px !important;
+  border-radius:16px !important;
+  background:var(--sd-low) !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:0 !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-row{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  padding:10px 0 !important;
+  font-size:13.5px !important;
+  color:var(--sd-muted) !important;
+  border:0 !important;
+  background:transparent !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-row + .shift-breakdown-row{
+  border-top:1px solid color-mix(in srgb,var(--sd-outline) 35%,transparent) !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-row strong{
+  font-size:14px !important;
+  font-weight:700 !important;
+  color:var(--sd-text) !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-row.is-ot strong,
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-row.is-ot-pay strong{
+  color:var(--sd-warn) !important;
+  background:var(--sd-warn-c) !important;
+  padding:2px 9px !important;
+  border-radius:999px !important;
+}
+#shiftDetailsPage details.sd-brk-card .shift-breakdown-row.is-bonus-pay strong{
+  color:var(--sd-on-pri-c) !important;
+  background:var(--sd-pri-c) !important;
+  padding:2px 9px !important;
+  border-radius:999px !important;
+}
+
+/* 27.4 Driving Times & Breaks Card */
+#shiftDetailsPage .shift-detail-wide.sd-ops-card,
+html[data-theme="dark"] #shiftDetailsPage .shift-detail-wide.sd-ops-card{
+  border-radius:24px !important;
+  background:var(--sd-surface) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 38%,transparent) !important;
+  padding:16px !important;
+  box-shadow:none !important;
+  margin:0 !important;
+}
+#shiftDetailsPage .sd-ops-wrap{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:14px !important;
+}
+#shiftDetailsPage .sd-ops-head{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+}
+#shiftDetailsPage .sd-ops-title-wrap{
+  display:flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  min-width:0 !important;
+}
+#shiftDetailsPage .sd-ops-head-ic{
+  width:36px;
+  height:36px;
+  border-radius:12px;
+  background:var(--sd-pri-c);
+  color:var(--sd-on-pri-c);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+}
+#shiftDetailsPage .sd-ops-head-ic svg{width:18px;height:18px}
+#shiftDetailsPage .sd-ops-head h3{
+  margin:0 !important;
+  font-size:15.5px !important;
+  font-weight:700 !important;
+  color:var(--sd-text) !important;
+}
+#shiftDetailsPage .sd-ops-pill{
+  display:inline-flex !important;
+  align-items:center !important;
+  padding:4px 10px !important;
+  border-radius:999px !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  white-space:nowrap !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .sd-ops-pill-ok{background:var(--sd-suc-c);color:var(--sd-on-suc-c)}
+#shiftDetailsPage .sd-ops-pill-warn{background:var(--sd-warn-c);color:var(--sd-on-warn-c)}
+
+#shiftDetailsPage .sd-ops-bar-wrap{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:6px !important;
+}
+#shiftDetailsPage .sd-ops-bar{
+  height:10px !important;
+  border-radius:999px !important;
+  background:var(--sd-high) !important;
+  overflow:hidden !important;
+  display:flex !important;
+  gap:2px !important;
+}
+#shiftDetailsPage .sd-ops-bar > span{
+  height:100%;
+  border-radius:999px;
+  display:block;
+}
+#shiftDetailsPage .sd-seg-drv{background:#2563EB}
+html[data-theme="dark"] #shiftDetailsPage .sd-seg-drv{background:#B4C5FF}
+#shiftDetailsPage .sd-seg-brk{background:#16A34A}
+html[data-theme="dark"] #shiftDetailsPage .sd-seg-brk{background:#62DF7D}
+#shiftDetailsPage .sd-seg-und{background:#D97706}
+html[data-theme="dark"] #shiftDetailsPage .sd-seg-und{background:#FFB77D}
+#shiftDetailsPage .sd-seg-unk{background:#94A3B8}
+html[data-theme="dark"] #shiftDetailsPage .sd-seg-unk{background:#64748B}
+
+#shiftDetailsPage .sd-ops-legend{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  flex-wrap:wrap !important;
+  gap:6px 12px !important;
+  font-size:11.5px !important;
+  font-weight:600 !important;
+  color:var(--sd-muted) !important;
+  font-variant-numeric:tabular-nums;
+}
+
+#shiftDetailsPage .sd-ops-card .ops-metrics{
+  display:grid !important;
+  gap:8px !important;
+  margin:0 !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metrics.ops-metrics-3{
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metrics.ops-metrics-4{
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+  text-align:center !important;
+  gap:4px !important;
+  padding:12px 8px !important;
+  border-radius:16px !important;
+  border:0 !important;
+  box-shadow:none !important;
+  min-width:0 !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-m-ic{
+  width:18px;
+  height:18px;
+  margin-bottom:2px;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric strong{
+  font-size:16px !important;
+  font-weight:800 !important;
+  line-height:20px !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric span{
+  font-size:11px !important;
+  font-weight:600 !important;
+  line-height:14px !important;
+  opacity:.88;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric.ops-m-drv,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-drv{
+  background:var(--sd-pri-c) !important;
+  color:var(--sd-on-pri-c) !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric.ops-m-brk,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-brk{
+  background:var(--sd-suc-c) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric.ops-m-split,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-split{
+  background:var(--sd-sec-c) !important;
+  color:var(--sd-on-sec-c) !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric.ops-m-und,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-und,
+#shiftDetailsPage .sd-ops-card .ops-metric.ops-m-unk-warn,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-unk-warn{
+  background:var(--sd-warn-c) !important;
+  color:var(--sd-on-warn-c) !important;
+}
+#shiftDetailsPage .sd-ops-card .ops-metric.ops-m-unk,
+html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-unk{
+  background:var(--sd-low) !important;
+  color:var(--sd-muted) !important;
+}
+#shiftDetailsPage .sd-ops-foot{
+  display:flex !important;
+  align-items:center !important;
+  gap:6px !important;
+  font-size:11.5px !important;
+  color:var(--sd-muted) !important;
+  line-height:16px !important;
+}
+#shiftDetailsPage .sd-ops-foot svg{width:14px;height:14px;color:var(--sd-pri)}
+
+/* 27.5 Trips / Half-Loops Accordion */
+#shiftDetailsPage details.shift-trips-accordion,
+html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
+  border-radius:24px !important;
+  background:var(--sd-surface) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 38%,transparent) !important;
+  box-shadow:none !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  margin-bottom:14px !important;
+}
+#shiftDetailsPage details.shift-trips-accordion > summary{
+  list-style:none !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  padding:14px 16px !important;
+  cursor:pointer !important;
+}
+#shiftDetailsPage details.shift-trips-accordion > summary::-webkit-details-marker,
+#shiftDetailsPage details.shift-trips-accordion > summary::marker,
+#shiftDetailsPage details.shift-trips-accordion > summary::after{
+  display:none !important;
+  content:none !important;
+}
+#shiftDetailsPage details.shift-trips-accordion .tl-acc-title-wrap{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:10px !important;
+  min-width:0 !important;
+}
+#shiftDetailsPage details.shift-trips-accordion .tl-acc-icon{
+  width:36px !important;
+  height:36px !important;
+  border-radius:12px !important;
+  background:var(--sd-pri-c) !important;
+  color:var(--sd-on-pri-c) !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex-shrink:0 !important;
+}
+#shiftDetailsPage details.shift-trips-accordion .tl-acc-icon svg{width:18px;height:18px}
+#shiftDetailsPage details.shift-trips-accordion .sd-trips-count{
+  display:inline-flex !important;
+  align-items:center !important;
+  padding:4px 10px !important;
+  border-radius:999px !important;
+  background:var(--sd-sec-c) !important;
+  color:var(--sd-on-sec-c) !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  font-variant-numeric:tabular-nums;
+}
+#shiftDetailsPage details.shift-trips-accordion .shift-section-body{
+  padding:0 14px 14px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:12px !important;
+}
+#shiftDetailsPage .live-trip-list{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+}
+#shiftDetailsPage .live-trip-card,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-card{
+  border-radius:18px !important;
+  background:var(--sd-low) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 42%,transparent) !important;
+  padding:12px !important;
+  box-shadow:none !important;
+  transition:border-color 120ms ease,background-color 120ms ease;
+}
+#shiftDetailsPage .live-trip-card.is-active,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-card.is-active{
+  background:color-mix(in srgb,var(--sd-suc-c) 55%,var(--sd-surface)) !important;
+  border-color:color-mix(in srgb,var(--sd-live) 45%,transparent) !important;
+  border-inline-start:4px solid var(--sd-live) !important;
+}
+#shiftDetailsPage .live-trip-card.is-empty{
+  border-style:dashed !important;
+}
+#shiftDetailsPage .live-trip-tap{
+  cursor:pointer;
+}
+#shiftDetailsPage .live-trip-actions{
+  display:flex !important;
+  flex-wrap:wrap !important;
+  align-items:center !important;
+  gap:8px !important;
+  margin-top:10px !important;
+  padding-top:10px !important;
+  border-top:1px solid color-mix(in srgb,var(--sd-outline) 35%,transparent) !important;
+}
+#shiftDetailsPage .live-trip-actions button,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button{
+  border-radius:999px !important;
+  min-height:34px !important;
+  padding:6px 12px !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  border:0 !important;
+  box-shadow:none !important;
+  width:auto !important;
+}
+#shiftDetailsPage .live-trip-actions button.primary,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.primary{
+  background:var(--sd-pri) !important;
+  color:#FFFFFF !important;
+}
+html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.primary{
+  color:#002A78 !important;
+}
+#shiftDetailsPage .live-trip-actions button.secondary,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.secondary{
+  background:var(--sd-high) !important;
+  color:var(--sd-text) !important;
+  border:1px solid color-mix(in srgb,var(--sd-outline) 45%,transparent) !important;
+}
+#shiftDetailsPage .live-trip-actions button.danger,
+html[data-theme="dark"] #shiftDetailsPage .live-trip-actions button.danger{
+  background:var(--sd-err-c) !important;
+  color:var(--sd-on-err-c) !important;
+  margin-inline-start:auto !important;
+}
+#shiftDetailsPage .sd-empty-box{
+  display:flex !important;
+  align-items:flex-start !important;
+  gap:10px !important;
+  padding:14px !important;
+  border-radius:16px !important;
+  background:var(--sd-low) !important;
+  color:var(--sd-muted) !important;
+}
+#shiftDetailsPage .sd-empty-box svg{
+  width:20px;
+  height:20px;
+  color:var(--sd-pri);
+  margin-top:1px;
+}
+#shiftDetailsPage .sd-empty-text{
+  margin:0 !important;
+  font-size:13.5px !important;
+  line-height:20px !important;
+  color:var(--sd-muted) !important;
+}
+#shiftDetailsPage .sd-trips-add-wrap{
+  margin:0 !important;
+  padding:0 !important;
+}
+#shiftDetailsPage .sd-trips-add-btn,
+html[data-theme="dark"] #shiftDetailsPage .sd-trips-add-btn{
+  width:100% !important;
+  min-height:44px !important;
+  border-radius:999px !important;
+  border:0 !important;
+  background:var(--sd-pri-c) !important;
+  color:var(--sd-on-pri-c) !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+  box-shadow:none !important;
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;
