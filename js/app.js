@@ -11146,44 +11146,51 @@ function renderTodayDashboard(){
       ${liveShiftQuickBarHtml(sh,isLeave)}
 
       <div class="today-sections-stack">
-        <div class="today-info-card">
-          <div class="today-reports-header">
-            <strong>נסיעות / חצאי סיבוב</strong>
-            <button type="button" class="primary" onclick="openTripModal('${sh.id}')">${materialIcon("add")}<span>הוסף סיבוב</span></button>
+        ${isLeave?'':`<details class="shift-section-accordion shift-trips-accordion ${normalizedTrips(sh).length?'':'is-empty'}" data-feature="docs" open>
+          <summary>
+            <span class="tl-acc-title-wrap">
+              <span class="tl-acc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18l-2 3M16 18l2 3M8.5 14.5h.01M15.5 14.5h.01"/></svg></span>
+              <h3>נסיעות / חצאי סיבוב</h3>
+            </span>
+            <span class="shift-acc-end">
+              <span class="filter-count sd-trips-count">${normalizedTrips(sh).length} נסיעות</span>
+              <span class="shift-acc-chevron" aria-hidden="true"></span>
+            </span>
+          </summary>
+          <div class="shift-section-acc-body">
+            ${tripsHtmlForShift(sh)}
+            <div class="detail-actions sd-trips-add-wrap"><button type="button" class="primary sd-trips-add-btn" onclick="openTripModal('${sh.id}')"><span>+ הוסף נסיעה / סיבוב</span></button></div>
           </div>
-          ${normalizedTrips(sh).length
-            ? `<div class="live-trip-list">${normalizedTrips(sh).slice().sort((a,b)=>timelineSortMinute(a.plannedStart||a.startTime,sh.start)-timelineSortMinute(b.plannedStart||b.startTime,sh.start)).map((t,i)=>{
-                const {empty,active,bodyHtml}=tripStructuredCardContent(sh,t,i);
-                const canStartPlanned=!!(t.plannedStart && !t.startTime && !t.endTime);
-                return `<div class="live-trip-card ${empty?'is-empty':'is-commercial'}${active?' is-active':''}">
-                  <div class="live-trip-tap" onclick="openTripModal('${sh.id}','${t.id}')" role="button" tabindex="0">
-                    ${bodyHtml}
-                  </div>
-                  ${active?`<div class="live-trip-quick-action"><button type="button" class="primary" onclick="finishActiveTripNow('${sh.id}','${t.id}')">⏹ סיום סיבוב עכשיו</button></div>`:''}
-                  ${canStartPlanned?`<div class="live-trip-quick-action"><button type="button" class="secondary" onclick="startPlannedTripNow('${sh.id}','${t.id}')">▶ התחל סיבוב עכשיו</button></div>`:''}
-                </div>`;
-              }).join('')}</div>`
-            : `<div class="today-status">אין עדיין חצאי סיבוב מתועדים.</div>`}
+        </details>`}
+
+        <div class="shift-details-section sd-doc-card sd-approvals-card ${normalizedApprovals(sh).length?'':'is-empty'}" data-feature="docs">
+          <div class="sd-doc-head">
+            <div class="sd-doc-title-wrap">
+              <span class="sd-doc-ic sd-doc-ic-green" aria-hidden="true"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+              <h3>אישורים ושינויים במשמרת</h3>
+            </div>
+            <span class="filter-count sd-count-pill sd-count-green">${normalizedApprovals(sh).length} רישומים</span>
+          </div>
+          ${approvalsHtmlForShift(sh)}
+          <div class="detail-actions sd-footer-actions ${normalizedApprovals(sh).length?'has-copy':'single-action'}">
+            <button type="button" class="primary sd-foot-btn sd-foot-add" onclick="openApprovalModal('${sh.id}')"><span>+ הוסף אישור / שינוי</span></button>
+            ${normalizedApprovals(sh).length?`<button type="button" class="wa-copy-btn sd-foot-btn sd-foot-wa-green" onclick="copyShiftApprovalsToWhatsApp('${sh.id}','',this)"><svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>העתק לוואטסאפ</span></button>`:''}
+          </div>
         </div>
 
-        <div class="today-info-card">
-          <div class="today-reports-header">
-            <strong>אישורים ושינויים</strong>
-            <button type="button" class="secondary" onclick="openApprovalModal('${sh.id}')">${materialIcon("add")}<span>הוסף</span></button>
+        <div class="shift-details-section sd-doc-card sd-reports-card ${todayReports.length?'':'is-empty'}" data-feature="docs">
+          <div class="sd-doc-head">
+            <div class="sd-doc-title-wrap">
+              <span class="sd-doc-ic sd-doc-ic-amber" aria-hidden="true"><svg class="sd-ic sd-ic-md" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+              <h3>דוחות נהג</h3>
+            </div>
+            <span class="filter-count sd-count-pill sd-count-amber">${todayReports.length} דוחות</span>
           </div>
-          ${normalizedApprovals(sh).length
-            ? `<div class="today-report-preview">${normalizedApprovals(sh).slice(-3).reverse().map(a=>`<span class="today-approval-pill">${escapeHtml(a.what||'')} · ${escapeHtml(a.approvedBy||'')}</span>`).join('')}</div>`
-            : `<div class="today-status">אין אישורים או שינויים מתועדים.</div>`}
-        </div>
-
-        <div class="today-info-card">
-          <div class="today-reports-header">
-            <strong>דוחות למשמרת</strong>
-            <button type="button" class="primary" onclick="openReportModal('${sh.id}')">${materialIcon("report")}<span>הוסף דוח</span></button>
+          ${reportsHtmlForShift(sh)}
+          <div class="detail-actions sd-footer-actions ${todayReports.length?'has-copy':'single-action'}">
+            <button type="button" class="primary sd-foot-btn sd-foot-add" onclick="openReportModal('${sh.id}')"><svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>הוסף דוח</span></button>
+            ${todayReports.length?`<button type="button" class="wa-copy-btn sd-foot-btn sd-foot-wa-sec" onclick="copyShiftReportsToWhatsApp('${sh.id}','',this)"><svg class="sd-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>העתק לוואטסאפ</span></button>`:''}
           </div>
-          ${todayReports.length
-            ? `<div class="today-report-preview">${todayReports.slice(0,3).map(r=>`<span class="today-report-pill">${escapeHtml(r.eventTime||'—')} · ${escapeHtml(r.type||'ללא סוג')}</span>`).join('')}${todayReports.length>3?`<span class="today-report-pill">+${todayReports.length-3} נוספים</span>`:''}</div>`
-            : `<div class="today-status">אין עדיין דוחות למשמרת הזו.</div>`}
         </div>
       </div>`;
   }

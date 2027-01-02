@@ -4997,7 +4997,8 @@ html[data-theme="dark"] #ddPreviewModal .ddv-pdf-btn{
 /* =====================================================================
    27. STITCH SHIFT DETAILS COMPONENTS (Top Bar, Hero, Breakdowns, Ops, Trips)
    ===================================================================== */
-#shiftDetailsPage{
+#shiftDetailsPage,
+#todayDashboard{
   --sd-bg:#F4F7FC;
   --sd-surface:#FFFFFF;
   --sd-low:#EEF3FB;
@@ -5023,7 +5024,8 @@ html[data-theme="dark"] #ddPreviewModal .ddv-pdf-btn{
   --sd-on-err-c:#93000B;
   --sd-live:#16A34A;
 }
-html[data-theme="dark"] #shiftDetailsPage{
+html[data-theme="dark"] #shiftDetailsPage,
+html[data-theme="dark"] #todayDashboard{
   --sd-bg:#0F141E;
   --sd-surface:#171E2B;
   --sd-low:#212B3D;
@@ -5050,7 +5052,8 @@ html[data-theme="dark"] #shiftDetailsPage{
   --sd-live:#62DF7D;
 }
 
-#shiftDetailsPage svg{
+#shiftDetailsPage svg,
+#todayDashboard .shift-trips-accordion svg{
   fill:none;
   stroke:currentColor;
   stroke-width:2;
@@ -5773,8 +5776,8 @@ html[data-theme="dark"] #shiftDetailsPage .sd-ops-card .ops-metric.ops-m-unk{
 #shiftDetailsPage .sd-ops-foot svg{width:14px;height:14px;color:var(--sd-pri)}
 
 /* 27.5 Trips / Half-Loops Accordion */
-#shiftDetailsPage details.shift-trips-accordion,
-html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion{
   border-radius:24px !important;
   background:var(--sd-surface) !important;
   border:1px solid color-mix(in srgb,var(--sd-outline) 38%,transparent) !important;
@@ -5783,7 +5786,7 @@ html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
   overflow:hidden !important;
   margin-bottom:14px !important;
 }
-#shiftDetailsPage details.shift-trips-accordion > summary{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion > summary{
   list-style:none !important;
   display:flex !important;
   align-items:center !important;
@@ -5792,19 +5795,19 @@ html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
   padding:14px 16px !important;
   cursor:pointer !important;
 }
-#shiftDetailsPage details.shift-trips-accordion > summary::-webkit-details-marker,
-#shiftDetailsPage details.shift-trips-accordion > summary::marker,
-#shiftDetailsPage details.shift-trips-accordion > summary::after{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion > summary::-webkit-details-marker,
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion > summary::marker,
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion > summary::after{
   display:none !important;
   content:none !important;
 }
-#shiftDetailsPage details.shift-trips-accordion .tl-acc-title-wrap{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion .tl-acc-title-wrap{
   display:inline-flex !important;
   align-items:center !important;
   gap:10px !important;
   min-width:0 !important;
 }
-#shiftDetailsPage details.shift-trips-accordion .tl-acc-icon{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion .tl-acc-icon{
   width:36px !important;
   height:36px !important;
   border-radius:12px !important;
@@ -5815,12 +5818,12 @@ html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
   justify-content:center !important;
   flex-shrink:0 !important;
 }
-#shiftDetailsPage details.shift-trips-accordion .tl-acc-icon svg{width:18px;height:18px}
-#shiftDetailsPage details.shift-trips-accordion.is-empty .tl-acc-icon{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion .tl-acc-icon svg{width:18px;height:18px}
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion.is-empty .tl-acc-icon{
   background:var(--sd-cont) !important;
   color:var(--sd-muted) !important;
 }
-#shiftDetailsPage details.shift-trips-accordion .sd-trips-count{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion .sd-trips-count{
   display:inline-flex !important;
   align-items:center !important;
   padding:4px 10px !important;
@@ -5831,23 +5834,23 @@ html[data-theme="dark"] #shiftDetailsPage details.shift-trips-accordion{
   font-weight:700 !important;
   font-variant-numeric:tabular-nums;
 }
-#shiftDetailsPage details.shift-trips-accordion.is-empty .sd-trips-count{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion.is-empty .sd-trips-count{
   background:var(--sd-cont) !important;
   color:var(--sd-muted) !important;
 }
-#shiftDetailsPage details.shift-trips-accordion .shift-section-body{
+:is(#shiftDetailsPage, #todayDashboard) details.shift-trips-accordion .shift-section-body{
   padding:0 14px 14px !important;
   display:flex !important;
   flex-direction:column !important;
   gap:10px !important;
 }
-#shiftDetailsPage .live-trip-list{
+:is(#shiftDetailsPage, #todayDashboard) .live-trip-list{
   display:flex !important;
   flex-direction:column !important;
   gap:10px !important;
 }
-#shiftDetailsPage .live-trip-card.sd-trip-card,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-card.sd-trip-card{
+:is(#shiftDetailsPage, #todayDashboard) .live-trip-card.sd-trip-card,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .live-trip-card.sd-trip-card{
   border-radius:16px !important;
   background:var(--sd-low) !important;
   border:0 !important;
@@ -5857,40 +5860,40 @@ html[data-theme="dark"] #shiftDetailsPage .live-trip-card.sd-trip-card{
   flex-direction:column !important;
   gap:8px !important;
 }
-#shiftDetailsPage .live-trip-card.sd-trip-card.is-active,
-html[data-theme="dark"] #shiftDetailsPage .live-trip-card.sd-trip-card.is-active{
+:is(#shiftDetailsPage, #todayDashboard) .live-trip-card.sd-trip-card.is-active,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .live-trip-card.sd-trip-card.is-active{
   background:var(--sd-suc-c) !important;
   border-inline-start:4px solid var(--sd-suc) !important;
 }
-#shiftDetailsPage .sd-trip-card .live-trip-tap{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card .live-trip-tap{
   cursor:pointer;
   display:flex !important;
   flex-direction:column !important;
   gap:8px !important;
 }
-#shiftDetailsPage .sd-trip-head{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-head{
   display:flex !important;
   align-items:center !important;
   justify-content:space-between !important;
   gap:8px !important;
   flex-wrap:wrap !important;
 }
-#shiftDetailsPage .sd-trip-title{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-title{
   font-size:15px !important;
   font-weight:700 !important;
   line-height:20px !important;
   color:var(--sd-text) !important;
 }
-#shiftDetailsPage .sd-trip-card.is-active .sd-trip-title{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-trip-title{
   color:var(--sd-on-suc-c) !important;
 }
-#shiftDetailsPage .sd-trip-meta-pills{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-meta-pills{
   display:flex !important;
   align-items:center !important;
   gap:6px !important;
   flex-wrap:wrap !important;
 }
-#shiftDetailsPage .sd-trip-pill{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill{
   display:inline-flex !important;
   align-items:center !important;
   gap:5px !important;
@@ -5902,25 +5905,25 @@ html[data-theme="dark"] #shiftDetailsPage .live-trip-card.sd-trip-card.is-active
   font-variant-numeric:tabular-nums;
   white-space:nowrap !important;
 }
-#shiftDetailsPage .sd-trip-pill.is-rb{background:var(--sd-pri-c);color:var(--sd-on-pri-c)}
-#shiftDetailsPage .sd-trip-pill.is-rb-sec{background:var(--sd-sec-c);color:var(--sd-on-sec-c)}
-#shiftDetailsPage .sd-trip-pill.is-train{background:var(--sd-cont);color:var(--sd-muted)}
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-train{background:var(--sd-high);color:var(--sd-muted)}
-#shiftDetailsPage .sd-trip-pill.is-muted{background:var(--sd-cont);color:var(--sd-muted)}
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-muted{background:var(--sd-high);color:var(--sd-muted)}
-#shiftDetailsPage .sd-trip-pill.status-late{background:var(--sd-err-c);color:var(--sd-on-err-c)}
-#shiftDetailsPage .sd-trip-pill.status-on_time,
-#shiftDetailsPage .sd-trip-pill.status-early{background:var(--sd-suc-c);color:var(--sd-on-suc-c)}
-#shiftDetailsPage .sd-trip-pill.is-live{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-rb{background:var(--sd-pri-c);color:var(--sd-on-pri-c)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-rb-sec{background:var(--sd-sec-c);color:var(--sd-on-sec-c)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-train{background:var(--sd-cont);color:var(--sd-muted)}
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-train{background:var(--sd-high);color:var(--sd-muted)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-muted{background:var(--sd-cont);color:var(--sd-muted)}
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-muted{background:var(--sd-high);color:var(--sd-muted)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.status-late{background:var(--sd-err-c);color:var(--sd-on-err-c)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.status-on_time,
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.status-early{background:var(--sd-suc-c);color:var(--sd-on-suc-c)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-live{
   background:var(--sd-surface);
   color:var(--sd-on-suc-c);
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-live{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-pill.is-live{
   background:var(--sd-bg);
   color:var(--sd-on-suc-c);
 }
 @keyframes sdPulseDot{0%,100%{opacity:1}50%{opacity:.35}}
-#shiftDetailsPage .sd-pulse-dot{
+:is(#shiftDetailsPage, #todayDashboard) .sd-pulse-dot{
   width:8px;
   height:8px;
   border-radius:999px;
@@ -5931,7 +5934,7 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-live{
 }
 
 /* Inset Route Box with 2-dot vertical rail */
-#shiftDetailsPage .sd-trip-route{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-route{
   display:flex !important;
   flex-direction:row !important;
   align-items:stretch !important;
@@ -5940,13 +5943,13 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-pill.is-live{
   border-radius:12px !important;
   background:var(--sd-surface) !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-route{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-route{
   background:var(--sd-high) !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-route{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-trip-route{
   background:var(--sd-cont) !important;
 }
-#shiftDetailsPage .sd-trip-rail{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-rail{
   width:10px !important;
   display:flex !important;
   flex-direction:column !important;
@@ -5954,30 +5957,30 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-route
   padding:5px 0 !important;
   flex-shrink:0 !important;
 }
-#shiftDetailsPage .sd-tr-dot{
+:is(#shiftDetailsPage, #todayDashboard) .sd-tr-dot{
   width:8px;
   height:8px;
   border-radius:999px;
   flex-shrink:0;
   background:var(--sd-pri);
 }
-#shiftDetailsPage .sd-tr-line{
+:is(#shiftDetailsPage, #todayDashboard) .sd-tr-line{
   width:2px;
   flex:1 1 auto;
   margin:3px 0;
   background:var(--sd-outline);
   opacity:.75;
 }
-#shiftDetailsPage .sd-trip-card.is-empty .sd-tr-dot{background:var(--sd-sec)}
-#shiftDetailsPage .sd-trip-card.is-commercial .sd-tr-dot.is-start{background:var(--sd-pri)}
-#shiftDetailsPage .sd-trip-card.is-commercial .sd-tr-dot.is-end{background:var(--sd-err)}
-#shiftDetailsPage .sd-trip-card.is-scheduled .sd-tr-dot.is-start,
-#shiftDetailsPage .sd-trip-card.is-scheduled .sd-tr-dot.is-end{background:var(--sd-outline)}
-#shiftDetailsPage .sd-trip-card.is-active .sd-tr-dot.is-start,
-#shiftDetailsPage .sd-trip-card.is-active .sd-tr-dot.is-end{background:var(--sd-suc)}
-#shiftDetailsPage .sd-trip-card.is-active .sd-tr-dot.is-end{animation:sdPulseDot 1.4s ease-in-out infinite}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-empty .sd-tr-dot{background:var(--sd-sec)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-commercial .sd-tr-dot.is-start{background:var(--sd-pri)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-commercial .sd-tr-dot.is-end{background:var(--sd-err)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-scheduled .sd-tr-dot.is-start,
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-scheduled .sd-tr-dot.is-end{background:var(--sd-outline)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-tr-dot.is-start,
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-tr-dot.is-end{background:var(--sd-suc)}
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-tr-dot.is-end{animation:sdPulseDot 1.4s ease-in-out infinite}
 
-#shiftDetailsPage .sd-trip-stops{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-stops{
   flex:1 1 auto !important;
   min-width:0 !important;
   display:flex !important;
@@ -5987,27 +5990,27 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-route
   line-height:18px !important;
   color:var(--sd-text) !important;
 }
-#shiftDetailsPage .sd-trip-stops b{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-stops b{
   font-weight:700 !important;
   font-variant-numeric:tabular-nums;
 }
-#shiftDetailsPage .sd-tr-live-txt{
+:is(#shiftDetailsPage, #todayDashboard) .sd-tr-live-txt{
   color:var(--sd-suc) !important;
 }
-#shiftDetailsPage .sd-trip-sub{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-sub{
   margin:0 !important;
   font-size:12px !important;
   line-height:16px !important;
   color:var(--sd-muted) !important;
   font-variant-numeric:tabular-nums;
 }
-#shiftDetailsPage .sd-trip-card.is-active .sd-trip-sub{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-trip-sub{
   color:var(--sd-on-suc-c) !important;
   opacity:.9;
 }
 
 /* Trip Action Footer */
-#shiftDetailsPage .live-trip-actions.sd-trip-actions{
+:is(#shiftDetailsPage, #todayDashboard) .live-trip-actions.sd-trip-actions{
   display:flex !important;
   flex-wrap:wrap !important;
   align-items:center !important;
@@ -6017,21 +6020,21 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-route
   padding-top:8px !important;
   border-top:1px solid var(--sd-cont) !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .live-trip-actions.sd-trip-actions{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .live-trip-actions.sd-trip-actions{
   border-top-color:var(--sd-high) !important;
 }
-#shiftDetailsPage .live-trip-actions.sd-trip-actions.is-active-actions{
+:is(#shiftDetailsPage, #todayDashboard) .live-trip-actions.sd-trip-actions.is-active-actions{
   border-top:0 !important;
   padding-top:2px !important;
 }
-#shiftDetailsPage .sd-trip-end-btns{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-end-btns{
   display:inline-flex !important;
   align-items:center !important;
   gap:6px !important;
   margin-inline-start:auto !important;
 }
-#shiftDetailsPage .sd-trip-actions button,
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button{
   display:inline-flex !important;
   align-items:center !important;
   justify-content:center !important;
@@ -6045,17 +6048,17 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button{
   box-shadow:none !important;
   width:auto !important;
 }
-#shiftDetailsPage .sd-trip-actions button svg{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button svg{
   width:14px !important;
   height:14px !important;
 }
-#shiftDetailsPage .sd-trip-actions button.sd-trip-start-btn,
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-start-btn{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.sd-trip-start-btn,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.sd-trip-start-btn{
   background:var(--sd-pri-c) !important;
   color:var(--sd-on-pri-c) !important;
 }
-#shiftDetailsPage .sd-trip-actions button.sd-trip-stop-btn,
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-stop-btn{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.sd-trip-stop-btn,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.sd-trip-stop-btn{
   width:100% !important;
   min-height:38px !important;
   padding:8px 14px !important;
@@ -6063,34 +6066,34 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-stop-b
   background:var(--sd-surface) !important;
   color:var(--sd-on-suc-c) !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.sd-trip-stop-btn{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.sd-trip-stop-btn{
   background:var(--sd-bg) !important;
   color:var(--sd-on-suc-c) !important;
 }
-#shiftDetailsPage .sd-trip-actions button.secondary,
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.secondary{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.secondary,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.secondary{
   background:var(--sd-cont) !important;
   color:var(--sd-text) !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.secondary{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.secondary{
   background:var(--sd-high) !important;
   color:var(--sd-text) !important;
 }
-#shiftDetailsPage .sd-trip-card.is-active .sd-trip-actions button.secondary{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-trip-actions button.secondary{
   background:rgba(255,255,255,.72) !important;
   color:var(--sd-on-suc-c) !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-card.is-active .sd-trip-actions button.secondary{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-card.is-active .sd-trip-actions button.secondary{
   background:rgba(15,20,30,.55) !important;
   color:var(--sd-on-suc-c) !important;
 }
-#shiftDetailsPage .sd-trip-actions button.danger,
-html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.danger{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.danger,
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trip-actions button.danger{
   background:var(--sd-err-c) !important;
   color:var(--sd-on-err-c) !important;
   margin-inline-start:0 !important;
 }
-#shiftDetailsPage .sd-empty-box{
+:is(#shiftDetailsPage, #todayDashboard) .sd-empty-box{
   display:flex !important;
   align-items:center !important;
   gap:10px !important;
@@ -6099,22 +6102,22 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.danger{
   background:var(--sd-low) !important;
   color:var(--sd-muted) !important;
 }
-#shiftDetailsPage .sd-empty-box svg{
+:is(#shiftDetailsPage, #todayDashboard) .sd-empty-box svg{
   width:20px;
   height:20px;
   color:var(--sd-muted);
 }
-#shiftDetailsPage .sd-empty-text{
+:is(#shiftDetailsPage, #todayDashboard) .sd-empty-text{
   margin:0 !important;
   font-size:13.5px !important;
   line-height:20px !important;
   color:var(--sd-muted) !important;
 }
-#shiftDetailsPage .sd-trips-add-wrap{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trips-add-wrap{
   margin:2px 0 0 !important;
   padding:0 !important;
 }
-#shiftDetailsPage .sd-trips-add-btn{
+:is(#shiftDetailsPage, #todayDashboard) .sd-trips-add-btn{
   width:100% !important;
   min-height:44px !important;
   border-radius:999px !important;
@@ -6125,7 +6128,7 @@ html[data-theme="dark"] #shiftDetailsPage .sd-trip-actions button.danger{
   font-weight:700 !important;
   box-shadow:none !important;
 }
-html[data-theme="dark"] #shiftDetailsPage .sd-trips-add-btn{
+html[data-theme="dark"] :is(#shiftDetailsPage, #todayDashboard) .sd-trips-add-btn{
   background:var(--sd-pri) !important;
   color:#002A78 !important;
 }
