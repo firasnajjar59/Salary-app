@@ -1479,23 +1479,55 @@ function saveHomeLayout(){
   applyHomeLayout(homeLayoutDraft);
 }
 
+// אותו תאריך, שעות, הערות ותוספות. אינו מעיד שהסיבובים, הדיווחים או שאר השדות זהים (ראו dedupeShifts).
 function shiftSignature(sh){
-  return [
+  return JSON.stringify([
     sh.date||'', sh.start||'', sh.end||'', String(sh.breakMin||0), String(sh.notes||''),
-    sh.dayType||'auto', String(sh.leavePayPct??''), sh.splitEnd1||'', sh.splitStart2||'', sh.splitEnd2||'', String(!!sh.splitDidNotReturn), String(sh.bonus||0),
+    sh.dayType||'auto', String(sh.leavePayPct??''), sh.splitEnd1||'', sh.splitStart2||'', sh.splitEnd2||'', !!sh.splitDidNotReturn, String(sh.bonus||0),
     sh.extraLoopType||'none', sh.nightLineType||'none',
     shiftLine(sh), sh.ddType||'', String(sh.ddNumber||'')
-  ].join('|');
+  ]);
+}
+const SHIFT_SIGNATURE_FIELDS=['date','start','end','breakMin','notes','dayType','leavePayPct','splitEnd1','splitStart2','splitEnd2','splitDidNotReturn','bonus','extraLoopType','nightLineType','line','ddType','ddNumber'];
+// מזהים, מונים וזמני יצירה שהאפליקציה מייצרת לבד ואינם מידע של המשתמש. בדיווחים ובאישורים הכול נחשב מידע.
+const TECHNICAL_FIELDS={shift:['id','icsSeq','icsExportedSeq'],trips:['id','createdAt'],plannedEvents:['id'],ddPlanSnapshot:['copiedAt']};
+
+function isBlankValue(v,key){
+  if(v===undefined || v===null || v==='' || v===false || v===0 || v==='0') return true;
+  if(key==='timingStatus') return v==='planned';
+  return typeof v==='object' && Object.values(v).every(x=>isBlankValue(x));
 }
 
-function dedupeShifts(list){
-  const seen=new Set();
-  return (Array.isArray(list)?list:[]).filter(sh=>{
-    const sig=shiftSignature(sh);
-    if(seen.has(sig)) return false;
-    seen.add(sig);
-    return true;
+// האם כל המידע שב-other כבר נמצא ב-kept. שדה לא מוכר נחשב מידע.
+function hasAllInfoOf(kept,other,ignored=[]){
+  return Object.keys(other).every(key=>{
+    const a=kept?.[key], b=other[key];
+    if(ignored.includes(key) || a===b || isBlankValue(b,key)) return true;
+    if(!a || typeof a!=='object' || typeof b!=='object' || Array.isArray(a)!==Array.isArray(b)) return false;
+    const technical=TECHNICAL_FIELDS[key]||[];
+    return Array.isArray(b) && technical.length
+      ? b.every((x,i)=>!!x && typeof x==='object' ? hasAllInfoOf(a[i],x,technical) : a[i]===x)
+      : hasAllInfoOf(a,b,technical);
   });
+}
+
+// מוחק רק רשומה שכל המידע שלה נמצא ברשומה שנשארת. כששתיהן מכילות מידע שונה, שתיהן נשארות.
+// כשהמאוחרת מלאה יותר, היא מחליפה את הראשונה אבל עם הזהות שלה, כי התזכורות והיומן מפנים אליה.
+function dedupeShifts(list){
+  const ignored=[...TECHNICAL_FIELDS.shift,...SHIFT_SIGNATURE_FIELDS];
+  const kept=[], bySignature=new Map();
+  (Array.isArray(list)?list:[]).forEach(sh=>{
+    const sig=shiftSignature(sh);
+    const same=bySignature.get(sig)||[];
+    bySignature.set(sig,same);
+    if(same.some(i=>kept[i] && hasAllInfoOf(kept[i],sh,ignored))) return;
+    const poorer=same.filter(i=>kept[i] && hasAllInfoOf(sh,kept[i],ignored));
+    if(!poorer.length){ same.push(kept.push(sh)-1); return; }
+    const {id,icsSeq,icsExportedSeq}=kept[poorer[0]];
+    poorer.forEach(i=>{ kept[i]=null; });
+    kept[poorer[0]]={...sh,id,icsSeq,icsExportedSeq};
+  });
+  return kept.filter(Boolean);
 }
 
 // נתוני משמרות שאי אפשר לקרוא אינם "רשימה ריקה": המקור נשאר במקומו, וכל כתיבה
