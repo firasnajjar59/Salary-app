@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preview — גרסאות קודמות והשוואה לפני שחזור (Drive מדומה)</title>
+  <style>
+    :root {
+      --pv-bg: #0f172a;
+      --pv-surface: #1e293b;
+      --pv-surface-2: #334155;
+      --pv-text: #f8fafc;
+      --pv-muted: #94a3b8;
+      --pv-accent: #3b82f6;
+      --pv-ok: #16a34a;
+      --pv-warn: #d97706;
+      --pv-err: #dc2626;
+      --pv-border: rgba(148, 163, 184, 0.25);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--pv-bg);
+      color: var(--pv-text);
+      overflow: hidden;
+    }
+    .pv-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+    }
+    .pv-bar {
+      background: var(--pv-surface);
+      border-bottom: 1px solid var(--pv-border);
+      padding: 8px 12px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .pv-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pv-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pv-badge {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .pv-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pv-btn {
+      appearance: none;
+      border: 1px solid var(--pv-border);
+      background: var(--pv-surface-2);
+      color: var(--pv-text);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .pv-btn:hover { background: #475569; }
+    .pv-btn.active {
+      background: var(--pv-accent);
+      border-color: var(--pv-accent);
+      color: #fff;
+    }
+    .pv-btn.warn { border-color: rgba(217, 119, 6, 0.55); color: #fcd34d; }
+    .pv-btn.err { border-color: rgba(220, 38, 38, 0.55); color: #fca5a5; }
+    .pv-btn.ok { border-color: rgba(22, 163, 74, 0.55); color: #86efac; }
+    .pv-panel {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--pv-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pv-panel.collapsed { display: none; }
+    .pv-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pv-label {
+      font-size: 11px;
+      color: var(--pv-muted);
+      font-weight: 700;
+      min-width: 72px;
+    }
+    .pv-toast {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(59, 130, 246, 0.6);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      z-index: 99999;
+      max-width: min(92vw, 460px);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .pv-toast.show { opacity: 1; }
+    .pv-frame-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      background: #020617;
+    }
+    #appFrame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #f4f7fc;
+      transition: max-width 0.2s;
+    }
+    #appFrame.mobile-width {
+      max-width: 412px;
+      box-shadow: 0 0 0 1px var(--pv-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="pv-shell">
+    <header class="pv-bar" aria-label="סרגל בקרת Preview">
+      <div class="pv-top">
+        <div class="pv-brand">
+          <span>Preview — גרסאות Google Drive</span>
+          <span class="pv-badge">Drive מדומה · נתונים סינתטיים</span>
+        </div>
+        <div class="pv-actions">
+          <button type="button" class="pv-btn" id="btnTheme">מצב כהה</button>
+          <button type="button" class="pv-btn" id="btnSlow">השהיה: כבוי</button>
+          <button type="button" class="pv-btn" id="btnWidth">רוחב מובייל</button>
+          <button type="button" class="pv-btn" id="btnTogglePanel">הסתר תרחישים</button>
+        </div>
+      </div>
+
+      <div class="pv-panel" id="pvPanel">
+        <div class="pv-row">
+          <span class="pv-label">רשימה:</span>
+          <button type="button" class="pv-btn active" data-preset="rich">רשימה מלאה (13 + דפדוף + פגום)</button>
+          <button type="button" class="pv-btn" data-preset="empty">מצב ריק</button>
+          <button type="button" class="pv-btn warn" data-preset="partialList">טעינה חלקית (partialError)</button>
+          <button type="button" class="pv-btn" data-preset="settingsBtn">מסך הגדרות (כפתור כניסה)</button>
+        </div>
+        <div class="pv-row">
+          <span class="pv-label">השוואה:</span>
+          <button type="button" class="pv-btn err" data-preset="compareDanger">אזהרת מחיקה (5 משמרות + הגדרות)</button>
+          <button type="button" class="pv-btn ok" data-preset="compareIdentical">גיבוי זהה (ללא כפתור שחזור)</button>
+          <button type="button" class="pv-btn warn" data-preset="compareEmptyDamaged">גיבוי ריק + נתונים פגומים (הורדה מושבתת)</button>
+          <button type="button" class="pv-btn warn" data-preset="compareChangedOnRestore">שינוי מקומי בזמן שחזור (changed)</button>
+        </div>
+        <div class="pv-row">
+          <span class="pv-label">שגיאות חוזה:</span>
+          <button type="button" class="pv-btn err" data-preset="errOffline">offline</button>
+          <button type="button" class="pv-btn err" data-preset="errAuth">auth (התחבר מחדש)</button>
+          <button type="button" class="pv-btn err" data-preset="errNotFound">not_found</button>
+          <button type="button" class="pv-btn err" data-preset="errBadRecord">bad_record / unreadable</button>
+          <button type="button" class="pv-btn err" data-preset="errStale">stale</button>
+          <button type="button" class="pv-btn err" data-preset="errLocked">locked</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="pv-frame-wrap">
+      <iframe id="appFrame" src="../../index.html" title="תצוגה מקדימה של מחברת"></iframe>
+    </main>
+  </div>
+
+  <div class="pv-toast" id="pvToast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const frame = document.getElementById('appFrame');
+      const toastEl = document.getElementById('pvToast');
+      const panelEl = document.getElementById('pvPanel');
+      const btnTheme = document.getElementById('btnTheme');
+      const btnSlow = document.getElementById('btnSlow');
+      const btnWidth = document.getElementById('btnWidth');
+      const btnTogglePanel = document.getElementById('btnTogglePanel');
+
+      let toastTimer = null;
+      function showPreviewToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3600);
+      }
+
+      // Seed safe synthetic localStorage before/during iframe load (githack sandbox only)
+      try {
+        localStorage.setItem('salaryApp.appMode.v1', 'full');
+        localStorage.setItem('salaryApp.androidAppPromptDismissed.v1', '1');
+        localStorage.setItem('salaryApp.ddServerVersion.v1', '999999');
+        localStorage.setItem('salaryApp.driveBackup.v1', JSON.stringify({
+          connected: true,
+          autoBackup: true,
+          lastBackupAt: '2026-12-15T18:30:00.000Z',
+        }));
+      } catch (_) {}
+
+      const state = {
+        dark: false,
+        slowMs: 0,
+        mobileWidth: false,
+        preset: 'rich',
+        restoreOutcome: 'ok', // 'ok' | 'changed' | 'stale' | 'locked' | 'failed'
+        listMode: 'rich', // 'rich' | 'empty' | 'partialList' | 'offline' | 'auth' | 'locked'
+        compareMode: 'byId', // 'byId' | 'not_found' | 'bad_record'
+      };
+
+      const isoDaysAgo = (d, h = 18, m = 30) => {
+        const dt = new Date(Date.UTC(2026, 11, 16, h, m, 0) - d * 86400000);
+        return dt.toISOString();
+      };
+
+      function buildSyntheticItems() {
+        const items = [
+          {
+            id: 'v-corrupt-top',
+            modifiedAt: isoDaysAgo(0, 19, 10),
+            isLatest: false,
+            readable: false,
+            shiftCount: null,
+            platform: 'Chrome Desktop',
+            device: 'other',
+            partial: false,
+            keptUntil: null,
+          },
+          {
+            id: 'v-latest',
+            modifiedAt: isoDaysAgo(0, 18, 30),
+            isLatest: true,
+            readable: true,
+            shiftCount: 24,
+            platform: 'Android (PWA)',
+            device: 'this',
+            partial: false,
+            keptUntil: '2027-03-16T18:30:00.000Z',
+          },
+          {
+            id: 'v-danger',
+            modifiedAt: isoDaysAgo(2, 9, 15),
+            isLatest: false,
+            readable: true,
+            shiftCount: 19,
+            platform: 'iPhone Safari',
+            device: 'other',
+            partial: true,
+            keptUntil: '2027-02-20T09:15:00.000Z',
+          },
+          {
+            id: 'v-identical',
+            modifiedAt: isoDaysAgo(3, 21, 5),
+            isLatest: false,
+            readable: true,
+            shiftCount: 24,
+            platform: 'Android (PWA)',
+            device: 'this',
+            partial: false,
+            keptUntil: null,
+          },
+          {
+            id: 'v-empty-damaged',
+            modifiedAt: isoDaysAgo(5, 7, 45),
+            isLatest: false,
+            readable: true,
+            shiftCount: 0,
+            platform: 'Android (APK)',
+            device: 'other',
+            partial: true,
+            keptUntil: null,
+          },
+        ];
+        for (let i = 6; i <= 13; i++) {
+          items.push({
+            id: 'v-old-' + i,
+            modifiedAt: isoDaysAgo(i * 2, 16, 0),
+            isLatest: false,
+            readable: true,
+            shiftCount: Math.max(8, 26 - i),
+            platform: i % 2 === 0 ? 'Android (PWA)' : 'Chrome Desktop',
+            device: i % 2 === 0 ? 'this' : 'other',
+            partial: false,
+            keptUntil: null,
+          });
+        }
+        return items;
+      }
+
+      function buildComparisonFor(id, items) {
+        const item = items.find(x => x.id === id) || items[1];
+        if (id === 'v-identical') {
+          return {
+            item,
+            identical: true,
+            warnings: { emptyBackup: false, partialBackup: false, localDamaged: false },
+            shiftCount: { now: 24, after: 24 },
+            dateRange: {
+              now: { from: '2026-11-01', to: '2026-12-15' },
+              after: { from: '2026-11-01', to: '2026-12-15' },
+            },
+            payslips: { inBackup: true, now: 2, after: 2, changed: 0 },
+            personalEvents: { inBackup: true, now: 3, after: 3, changed: 0 },
+            settingsChanged: 0,
+            ddTables: 'same',
+            preferences: { changed: 0, notInBackup: 0 },
+            shifts: { onlyHere: [], added: [], changed: [], same: 24 },
+            downloadBlocked: '',
+          };
+        }
+        if (id === 'v-empty-damaged') {
+          return {
+            item,
+            identical: false,
+            warnings: { emptyBackup: true, partialBackup: true, localDamaged: true },
+            shiftCount: { now: null, after: 0 },
+            dateRange: { now: null, after: null },
+            payslips: { inBackup: false, now: 2, after: 2, changed: 0 },
+            personalEvents: { inBackup: false, now: 3, after: 3, changed: 0 },
+            settingsChanged: 0,
+            ddTables: 'not_in_backup',
+            preferences: { changed: 0, notInBackup: 4 },
+            shifts: { onlyHere: [], added: [], changed: [], same: 0 },
+            downloadBlocked: 'לא ניתן להוריד גיבוי כשהנתונים במכשיר פגומים.',
+          };
+        }
+        return {
+          item,
+          identical: false,
+          warnings: { emptyBackup: false, partialBackup: !!item.partial, localDamaged: false },
+          shiftCount: { now: 24, after: item.shiftCount ?? 19 },
+          dateRange: {
+            now: { from: '2026-11-01', to: '2026-12-15' },
+            after: { from: '2026-10-18', to: '2026-12-10' },
+          },
+          payslips: { inBackup: true, now: 2, after: 1, changed: 1 },
+          personalEvents: { inBackup: false, now: 3, after: 3, changed: 0 },
+          settingsChanged: 3,
+          ddTables: 'different',
+          preferences: { changed: 2, notInBackup: 1 },
+          shifts: {
+            onlyHere: [
+              { date: '2026-12-15', hours: '06:00–14:30', trips: 4, hasNote: true, leaveLabel: '' },
+              { date: '2026-12-14', hours: '14:00–22:15', trips: 3, hasNote: false, leaveLabel: '' },
+              { date: '2026-12-13', hours: '05:30–13:45', trips: 4, hasNote: false, leaveLabel: '' },
+              { date: '2026-12-12', hours: '', trips: 0, hasNote: false, leaveLabel: 'יום חופשה' },
+              { date: '2026-12-11', hours: '07:00–15:30', trips: 5, hasNote: true, leaveLabel: '' },
+            ],
+            added: [
+              { date: '2026-10-18', hours: '', trips: 0, hasNote: false, leaveLabel: 'יום מחלה' },
+              { date: '2026-10-20', hours: '06:15–14:45', trips: 4, hasNote: false, leaveLabel: '' },
+            ],
+            changed: [
+              {
+                date: '2026-12-08',
+                now: { hours: '06:00–15:00' },
+                after: { hours: '07:00–15:00' },
+                fields: ['שעות', 'הערה', 'סיבובים'],
+              },
+              {
+                date: '2026-12-04',
+                now: { hours: '14:00–22:00' },
+                after: { hours: '14:30–22:30' },
+                fields: ['שעות'],
+              },
+            ],
+            same: 17,
+          },
+          downloadBlocked: '',
+        };
+      }
+
+      const wait = () => state.slowMs > 0 ? new Promise(r => setTimeout(r, state.slowMs)) : Promise.resolve();
+
+      function installFakeDrive(win) {
+        const items = buildSyntheticItems();
+        let lastToken = '';
+        let lastCompareId = 'v-danger';
+
+        win.driveVersions = {
+          async list() {
+            await wait();
+            if (state.listMode === 'offline') {
+              return { ok: false, code: 'offline', message: 'אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.' };
+            }
+            if (state.listMode === 'auth') {
+              return { ok: false, code: 'auth', message: 'פג תוקף ההרשאה ל-Google Drive. יש להתחבר מחדש.' };
+            }
+            if (state.listMode === 'locked') {
+              return { ok: false, code: 'locked', message: 'האפליקציה נעולה. יש לפתוח נעילה לפני גישה לגיבויים.' };
+            }
+            if (state.listMode === 'empty') {
+              return { ok: true, items: [], partialError: '' };
+            }
+            if (state.listMode === 'partialList') {
+              return {
+                ok: true,
+                items: items.slice(0, 4),
+                partialError: 'לא ניתן היה לטעון את כל הגיבויים (אין חיבור בעמוד הבא). מוצגים הגיבויים שנטענו.',
+              };
+            }
+            return { ok: true, items: items.map(x => ({ ...x })), partialError: '' };
+          },
+
+          async compare(id) {
+            await wait();
+            lastCompareId = id;
+            if (state.compareMode === 'not_found') {
+              return { ok: false, code: 'not_found', message: 'הגיבוי שנבחר כבר אינו קיים ב-Google Drive.' };
+            }
+            if (state.compareMode === 'bad_record') {
+              return { ok: false, code: 'bad_record', message: 'הגיבוי מכיל רשומה פגומה ולכן אי אפשר לשחזר אותו.' };
+            }
+            lastToken = 'preview-token-' + Date.now();
+            return {
+              ok: true,
+              token: lastToken,
+              comparison: buildComparisonFor(id, items),
+            };
+          },
+
+          async restore(token) {
+            await wait();
+            if (state.restoreOutcome === 'changed') {
+              state.restoreOutcome = 'ok'; // second click succeeds
+              const updated = buildComparisonFor(lastCompareId, items);
+              updated.shiftCount.now = (updated.shiftCount.now || 24) + 1;
+              updated.shifts.onlyHere = [
+                { date: '2026-12-16', hours: '08:00–16:00', trips: 2, hasNote: true, leaveLabel: '' },
+                ...updated.shifts.onlyHere,
+              ];
+              lastToken = 'preview-token-updated-' + Date.now();
+              return {
+                ok: false,
+                code: 'changed',
+                message: 'הנתונים במכשיר השתנו בזמן שההשוואה הייתה פתוחה. ההשוואה עודכנה.',
+                token: lastToken,
+                comparison: updated,
+              };
+            }
+            if (state.restoreOutcome === 'stale') {
+              return { ok: false, code: 'stale', message: 'ההשוואה כבר אינה עדכנית. יש לפתוח אותה מחדש.' };
+            }
+            if (state.restoreOutcome === 'locked') {
+              return { ok: false, code: 'locked', message: 'האפליקציה נעולה. יש לפתוח נעילה לפני השחזור.' };
+            }
+            if (state.restoreOutcome === 'failed') {
+              return { ok: false, code: 'failed', message: 'האחסון במכשיר מלא. לא בוצעו שינויים בנתונים.' };
+            }
+            // Simulated success without reloading the preview harness:
+            // Returning code:'locked' (with empty message) lets initDriveVersionsUi reset state.restoring=false
+            // and close both modals cleanly without modifying production js/app.js.
+            if (typeof win.renderCloudBackupStatus === 'function') {
+              win.renderCloudBackupStatus('שחזור מדומה הושלם בהצלחה (נתונים סינתטיים)');
+            }
+            showPreviewToast('השחזור הושלם (הדמיה) — במציאות הנתונים נשמרים והאפליקציה נטענת מחדש.');
+            return { ok: false, code: 'locked', message: '' };
+          },
+
+          downloadCurrent() {
+            const payload = {
+              preview: true,
+              exportedAt: new Date().toISOString(),
+              note: 'קובץ גיבוי סינתטי לבדיקה ידנית בלבד',
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'mahberet-preview-backup.json';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            showPreviewToast('הורדת גיבוי נוכחי (קובץ סינתטי) הופעלה.');
+          },
+        };
+      }
+
+      function applyTheme() {
+        const win = frame.contentWindow;
+        if (!win || !win.document) return;
+        const doc = win.document;
+        if (state.dark) {
+          doc.documentElement.setAttribute('data-theme', 'dark');
+          doc.documentElement.classList.add('dark');
+          doc.body.classList.add('dark');
+          btnTheme.textContent = 'מצב בהיר';
+          btnTheme.classList.add('active');
+        } else {
+          doc.documentElement.removeAttribute('data-theme');
+          doc.documentElement.classList.remove('dark');
+          doc.body.classList.remove('dark');
+          btnTheme.textContent = 'מצב כהה';
+          btnTheme.classList.remove('active');
+        }
+      }
+
+      function goToDriveSettings(win) {
+        const doc = win.document;
+        // Close onboarding / DD modals if open
+        doc.getElementById('appModeOnboardingModal')?.classList.add('hidden');
+        doc.getElementById('ddUpdateModal')?.classList.add('hidden');
+        if (typeof win.renderCloudBackupStatus === 'function') win.renderCloudBackupStatus();
+        if (typeof win.showAppTab === 'function') win.showAppTab('settings');
+        const card = doc.getElementById('googleDriveSettingsCard');
+        if (card) {
+          const det = card.querySelector('details');
+          if (det) det.open = true;
+          card.scrollIntoView({ block: 'center' });
+        }
+      }
+
+      async function runPreset(preset) {
+        state.preset = preset;
+        document.querySelectorAll('[data-preset]').forEach(b => {
+          b.classList.toggle('active', b.dataset.preset === preset);
+        });
+        const win = frame.contentWindow;
+        if (!win || !win.document) return;
+        const doc = win.document;
+
+        // Reset modal state & defaults
+        doc.getElementById('driveCompareModal')?.classList.add('hidden');
+        doc.getElementById('driveVersionsModal')?.classList.add('hidden');
+        state.listMode = 'rich';
+        state.compareMode = 'byId';
+        state.restoreOutcome = 'ok';
+        goToDriveSettings(win);
+
+        if (preset === 'settingsBtn') {
+          showPreviewToast('מוצג כפתור "גרסאות קודמות" בתוך הגדרות Google Drive.');
+          return;
+        }
+        if (preset === 'empty') state.listMode = 'empty';
+        else if (preset === 'partialList') state.listMode = 'partialList';
+        else if (preset === 'errOffline') state.listMode = 'offline';
+        else if (preset === 'errAuth') state.listMode = 'auth';
+        else if (preset === 'errLocked') state.listMode = 'locked';
+        else if (preset === 'errNotFound') state.compareMode = 'not_found';
+        else if (preset === 'errBadRecord') state.compareMode = 'bad_record';
+        else if (preset === 'compareChangedOnRestore') state.restoreOutcome = 'changed';
+        else if (preset === 'errStale') state.restoreOutcome = 'stale';
+
+        // Open versions list via real entry button click
+        doc.getElementById('cloudVersionsBtn')?.click();
+
+        // Direct compare presets auto-click the target synthetic version card
+        const autoCompareTarget = {
+          compareDanger: 'v-danger',
+          compareIdentical: 'v-identical',
+          compareEmptyDamaged: 'v-empty-damaged',
+          compareChangedOnRestore: 'v-danger',
+          errNotFound: 'v-danger',
+          errBadRecord: 'v-danger',
+          errStale: 'v-danger',
+        }[preset];
+
+        if (autoCompareTarget) {
+          const waitDelay = Math.max(80, state.slowMs + 80);
+          setTimeout(() => {
+            const btn = doc.querySelector(`#driveVersionsBody button[data-dv-action="compare"][data-dv-id="${autoCompareTarget}"]`);
+            btn?.click();
+            if (preset === 'compareChangedOnRestore') {
+              showPreviewToast('לחץ "שחזר את הגיבוי הזה" כדי לראות טיפול ב-changed (נתונים השתנו).');
+            } else if (preset === 'errStale') {
+              showPreviewToast('לחץ "שחזר את הגיבוי הזה" כדי לראות טיפול ב-stale (חזרה לרשימה).');
+            }
+          }, waitDelay);
+        }
+      }
+
+      btnTheme.addEventListener('click', () => {
+        state.dark = !state.dark;
+        applyTheme();
+      });
+
+      btnSlow.addEventListener('click', () => {
+        state.slowMs = state.slowMs === 0 ? 1100 : 0;
+        btnSlow.textContent = state.slowMs ? 'השהיה: 1.1 שנ׳' : 'השהיה: כבוי';
+        btnSlow.classList.toggle('active', state.slowMs > 0);
+        showPreviewToast(state.slowMs ? 'השהיית רשת מופעלת (לבדיקת שלד טעינה ומצב "בודק…").' : 'השהיית רשת כבויה.');
+      });
+
+      btnWidth.addEventListener('click', () => {
+        state.mobileWidth = !state.mobileWidth;
+        frame.classList.toggle('mobile-width', state.mobileWidth);
+        btnWidth.classList.toggle('active', state.mobileWidth);
+      });
+
+      btnTogglePanel.addEventListener('click', () => {
+        const collapsed = panelEl.classList.toggle('collapsed');
+        btnTogglePanel.textContent = collapsed ? 'הצג תרחישים' : 'הסתר תרחישים';
+      });
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          runPreset(btn.dataset.preset);
+          if (window.innerWidth <= 640 && !panelEl.classList.contains('collapsed')) {
+            panelEl.classList.add('collapsed');
+            btnTogglePanel.textContent = 'הצג תרחישים';
+          }
+        });
+      });
+
+      frame.addEventListener('load', () => {
+        const win = frame.contentWindow;
+        if (!win) return;
+        setTimeout(() => {
+          installFakeDrive(win);
+          applyTheme();
+          runPreset('rich');
+        }, 400);
+      });
+    })();
+  </script>
+</body>
+</html>
