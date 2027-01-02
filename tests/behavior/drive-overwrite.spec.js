@@ -18,6 +18,7 @@ async function start(boot, { file = null, local = days('2026-12-01', 3), meta = 
 const auto = page => page.evaluate(() => backupToDrive(true).then(r => (r ? 'uploaded' : 'skipped'), e => e.message));
 const manual = page => page.evaluate(() => backupToDrive(false).then(r => (r ? 'uploaded' : 'skipped'), e => e.message));
 const status = page => page.locator('#cloudBackupStatus');
+const edit = page => page.evaluate(() => { const n = (window.__n = (window.__n || 0) + 1); applyDispatcherShifts([{ date: `2027-03-0${n}`, start: '06:00', end: '14:00', dayType: 'regular' }]); });
 const reloadAfter = async (page, drive, fn, arg) => {
   await Promise.all([page.waitForEvent('load'), page.evaluate(fn, arg)]);
   await page.waitForTimeout(400); await drive.signIn(page); page.dialogs.length = 0;
@@ -35,6 +36,8 @@ async function expectGuarded(page, drive, text = 'גיבוי אוטומטי הו
   expect(JSON.stringify(drive.file)).toBe(before);
   page.answer = () => true;
   expect(await manual(page)).toBe('uploaded');
+  expect(drive.files.some(f => JSON.stringify(f.content) === before)).toBe(true); // גם אחרי אישור, הגיבוי הקודם נשאר בענן
+  await edit(page);
   page.dialogs.length = 0;
   expect(await auto(page)).toBe('uploaded');
   expect(page.dialogs).toEqual([]);
@@ -158,7 +161,7 @@ test.describe('כשל באמצע גיבוי', () => {
     const { page, drive } = await start(boot, { file });
     drive.on = async (kind, route) => { if (kind === 'upload') { drive.accept(route.request()); await route.abort(); return true; } };
     expect(await auto(page)).toBe('skipped');
-    await page.clock.runFor(1000);
+    await page.clock.runFor(1000); await edit(page);
     drive.on = async (kind, route) => { if (kind === 'upload') { await route.abort(); return true; } }; // והפעם לא הגיעה
     expect(await auto(page)).toBe('skipped');
     drive.on = null;
@@ -168,17 +171,14 @@ test.describe('כשל באמצע גיבוי', () => {
   });
   test('איפוס בזמן העלאה: הגיבוי שהגיע לענן לא נדרס אחר כך', async ({ boot }) => {
     const { page, drive } = await start(boot, { file });
-    drive.on = async (kind, route) => { if (kind !== 'upload') return; drive.accept(route.request()); drive.on = null; await page.evaluate(() => { resetShiftsOnly(); }); await route.fulfill({ json: { id: 'f1', modifiedTime: drive.modifiedTime }, headers: { 'access-control-allow-origin': '*' } }); return true; };
+    drive.on = async (kind, route) => { if (kind !== 'upload') return; const f = drive.accept(route.request()); drive.on = null; await page.evaluate(() => { resetShiftsOnly(); }); await drive.created200(route, f); return true; };
     await auto(page);
     await page.evaluate(() => applyDispatcherShifts([{ date: '2026-12-30', start: '06:00', end: '14:00', dayType: 'regular' }]));
     await expectGuarded(page, drive);
   });
-  test('נסגרה בין יצירת הקובץ להעלאה: קובץ ריק אינו גיבוי, וההעלאה הבאה ממלאת אותו', async ({ boot }) => {
+  test('קובץ ריק שנשאר מגרסה ישנה שנסגרה באמצע אינו גיבוי: מגבים בלי שאלות', async ({ boot }) => {
     const { page, drive } = await start(boot, { meta: { lastSyncedCloudModifiedAt: undefined, lastBackupAt: undefined } });
-    drive.on = async (kind, route) => { if (kind === 'upload') { await route.abort(); return true; } };
-    expect(await auto(page)).toBe('skipped');
-    expect(drive.exists).toBe(true);
-    drive.on = null;
+    drive.add(null);
     await page.evaluate(() => handleDriveConnected());
     expect(page.dialogs).toEqual([]);
     expect(drive.uploads).toHaveLength(1);
@@ -191,7 +191,7 @@ test.describe('כשל באמצע גיבוי', () => {
       if (kind === 'list' && gets() >= 2) for (let i = 0; i < 20 && !drive.uploads.length; i++) await new Promise(r => setTimeout(r, 50));
       if (kind !== 'upload' || drive.second) return;
       drive.second = true;
-      await page.evaluate(() => { window.__second = backupToDrive(false).then(() => 'ok', e => e.message); });
+      await edit(page); await page.evaluate(() => { window.__second = backupToDrive(false).then(() => 'ok', e => e.message); });
       for (let i = 0; i < 10 && gets() < 2; i++) await new Promise(r => setTimeout(r, 50));
     };
     expect(await auto(page)).toBe('uploaded');

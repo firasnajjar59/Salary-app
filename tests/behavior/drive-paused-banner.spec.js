@@ -97,7 +97,7 @@ test('בחיבור לחשבון: מתעדכנת לפי הגיבוי שבחשבו
     page.answer = () => false; // במכשיר ריק מוצע לשחזר
     await page.evaluate(() => handleDriveConnected());
     await expect(banner(page)).toContainText('9 משמרות');
-    drive.file = null; drive.exists = false; // חשבון אחר, בלי גיבוי
+    drive.files = []; // חשבון אחר, בלי גיבוי
     await page.evaluate(() => handleDriveConnected());
     await expect(banner(page)).toHaveCount(0);
     expect((await stored(page, KEYS.drive)).paused).toBe(null);
