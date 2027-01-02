@@ -9105,6 +9105,48 @@ html[data-theme="dark"] #resetSettingsCard .reset-option-danger small{
   }
 }
 
+/* ==========================================================
+   In-place Action Feedback Toast (#appActionToast)
+   ========================================================== */
+.app-action-toast{
+  position:fixed;
+  left:50%;
+  bottom:calc(92px + env(safe-area-inset-bottom, 0px));
+  transform:translateX(-50%);
+  z-index:1600;
+  max-width:min(92vw, 380px);
+  padding:10px 18px;
+  border-radius:999px;
+  font-size:13.5px;
+  font-weight:700;
+  line-height:1.35;
+  text-align:center;
+  pointer-events:none;
+  box-shadow:0 8px 24px rgba(15, 23, 42, 0.22);
+  direction:rtl;
+}
+.app-action-toast.is-success{
+  background:#006E2D;
+  color:#FFFFFF;
+}
+.app-action-toast.is-error{
+  background:#DC2626;
+  color:#FFFFFF;
+}
+html[data-theme="dark"] .app-action-toast{
+  box-shadow:0 10px 28px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .app-action-toast.is-success{
+  background:#005320;
+  color:#7FFC97;
+  border:1px solid rgba(98, 223, 125, 0.32);
+}
+html[data-theme="dark"] .app-action-toast.is-error{
+  background:#93000B;
+  color:#FFDAD6;
+  border:1px solid rgba(255, 180, 171, 0.32);
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;

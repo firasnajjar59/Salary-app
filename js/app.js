@@ -2068,6 +2068,8 @@ function saveDriverReport(){
   if(!type){ alert('בחר סוג אירוע.'); return; }
   if(!description){ alert('כתוב תיאור לדוח.'); return; }
 
+  const isEdit=!!editingReportId;
+  const prevReports=sh.reports;
   const reports=normalizedReports(sh).map(r=>({...r}));
   if(editingReportId){
     const i=reports.findIndex(r=>r.id===editingReportId);
@@ -2084,12 +2086,11 @@ function saveDriverReport(){
     });
   }
   sh.reports=reports;
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{ sh.reports=prevReports; })) return;
   const shiftId=sh.id;
   closeReportModal();
-  renderTodayDashboard();
-  renderShifts();
-  openShiftDetails(shiftId);
+  refreshShiftViewsInPlace(shiftId);
+  showActionToast(isEdit ? 'הדוח עודכן בהצלחה' : 'הדוח נשמר בהצלחה');
 }
 function deleteDriverReport(shiftId,reportId){
   const sh=shifts.find(x=>x.id===shiftId);
@@ -2097,10 +2098,11 @@ function deleteDriverReport(shiftId,reportId){
   const report=reportById(sh,reportId);
   if(!report) return;
   if(!confirm(`למחוק את הדוח מסוג "${report.type}"?`)) return;
+  const prevReports=sh.reports;
   sh.reports=normalizedReports(sh).filter(r=>r.id!==reportId);
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
-  const returnView=currentVisibleAppView();
-  returnAfterTripAction(shiftId,returnView);
+  if(!persistShiftsSafely(()=>{ sh.reports=prevReports; })) return;
+  refreshShiftViewsInPlace(shiftId);
+  showActionToast('הדוח נמחק');
 }
 function reportsHtmlForShift(sh){
   const reports=normalizedReports(sh).slice().sort((a,b)=>{
@@ -2116,7 +2118,7 @@ function reportsHtmlForShift(sh){
   const icEdit='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
   const icDel='<svg class="sd-ic sd-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   return `<div class="report-list">${reports.map(r=>`
-    <details class="report-accordion">
+    <details class="report-accordion" data-report-id="${escapeHtml(r.id)}">
       <summary>
         <span class="rep-sum-start">
           <span class="rep-sum-ic" aria-hidden="true">${icWarn}</span>
@@ -2320,12 +2322,13 @@ function startPlannedTripNow(shiftId,tripId){
   const current=activeTripRecord();
   if(current){alert(`כבר קיים סיבוב פעיל שהתחיל ב־${current.trip.startTime}. יש לסיים אותו קודם.`);return;}
   if(t.endTime){openTripModal(shiftId,tripId);return;}
+  const snap={startTime:t.startTime,active:t.active,timingStatus:t.timingStatus,updatedAt:t.updatedAt};
   t.startTime=localTimeHm(); t.active=true; t.timingStatus='active'; t.updatedAt=new Date().toISOString();
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{ Object.assign(t,snap); })) return;
   hapticFeedback('success');
-  renderTodayDashboard();renderShifts();refreshLiveQuickActions();
+  refreshShiftViewsInPlace(shiftId);
   syncActiveTripNotification();
-  if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
+  showActionToast('הסיבוב התחיל');
 }
 window.startPlannedTripNow=startPlannedTripNow;
 function finishActiveTripNow(shiftId,tripId){
@@ -2335,16 +2338,17 @@ function finishActiveTripNow(shiftId,tripId){
   const endTime=localTimeHm();
   const empty=isEmptyTrip(t);
   const timing=empty?null:(tripTimingAgainstPlannedEnd(t,sh,endTime)||tripTimingFromDuration(t.startTime,endTime,shiftLine(sh)));
+  const snap={endTime:t.endTime,active:t.active,timingStatus:t.timingStatus,varianceMinutes:t.varianceMinutes,updatedAt:t.updatedAt};
   t.endTime=endTime;
   t.active=false;
   t.timingStatus=empty?'not_applicable':(timing.status==='active'?'on_time':timing.status);
   t.varianceMinutes=empty?0:(timing.minutes||0);
   t.updatedAt=new Date().toISOString();
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{ Object.assign(t,snap); })) return;
   hapticFeedback('success');
-  renderTodayDashboard(); renderShifts(); refreshLiveQuickActions();
+  refreshShiftViewsInPlace(shiftId);
   syncActiveTripNotification();
-  if(!$('shiftDetailsPage')?.classList.contains('hidden')) openShiftDetails(shiftId,{historyMode:'pop'});
+  showActionToast('הסיבוב הסתיים');
 }
 window.finishActiveTripNow=finishActiveTripNow;
 
@@ -2851,21 +2855,83 @@ function currentVisibleAppView(){
   if(!$('mainDashboard')?.classList.contains('hidden')) return 'main';
   return '';
 }
-function returnAfterTripAction(shiftId,view){
+function returnAfterTripAction(shiftId){
+  refreshShiftViewsInPlace(shiftId);
+}
+let _actionToastTimer=null;
+function showActionToast(message,tone='success'){
+  if(!message || typeof document==='undefined') return;
+  let el=document.getElementById('appActionToast');
+  if(!el){
+    el=document.createElement('div');
+    el.id='appActionToast';
+    el.className='app-action-toast hidden';
+    el.setAttribute('role','status');
+    el.setAttribute('aria-live','polite');
+    document.body.appendChild(el);
+  }
+  el.textContent=String(message);
+  el.classList.remove('hidden','is-error','is-success');
+  el.classList.add(tone==='error' ? 'is-error' : 'is-success');
+  clearTimeout(_actionToastTimer);
+  _actionToastTimer=setTimeout(()=>{ el?.classList.add('hidden'); },tone==='error' ? 4200 : 2600);
+}
+function persistShiftsSafely(rollbackFn){
+  if(typeof isShiftsStorageBroken==='function' && isShiftsStorageBroken()){
+    if(typeof rollbackFn==='function') rollbackFn();
+    showActionToast('לא ניתן לשמור כרגע — אחסון המשמרות חסום להתאוששות.','error');
+    return false;
+  }
+  try{
+    localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+    return true;
+  }catch(_err){
+    if(typeof rollbackFn==='function') rollbackFn();
+    showActionToast('שמירה נכשלה — האחסון מלא או אינו זמין. הנתונים שהוזנו נשמרו.','error');
+    return false;
+  }
+}
+function detailsStateKey(d,idx){
+  if(d.id) return `id:${d.id}`;
+  if(d.dataset?.reportId) return `report:${d.dataset.reportId}`;
+  const stableTokens=['sd-brk-hours','sd-brk-pay','shift-timeline-accordion','shift-trips-accordion','ddv-acts-accordion'];
+  const hit=stableTokens.find(c=>d.classList.contains(c));
+  if(hit) return `cls:${hit}`;
+  return `idx:${idx}`;
+}
+function captureOpenDetailsState(root){
+  if(!root) return null;
+  const map=new Map();
+  root.querySelectorAll('details').forEach((d,idx)=>{
+    map.set(detailsStateKey(d,idx),!!d.open);
+  });
+  return map;
+}
+function restoreOpenDetailsState(root,stateMap){
+  if(!root || !stateMap || !stateMap.size) return;
+  root.querySelectorAll('details').forEach((d,idx)=>{
+    const key=detailsStateKey(d,idx);
+    if(stateMap.has(key)) d.open=stateMap.get(key);
+  });
+}
+function refreshShiftViewsInPlace(shiftId){
+  const scrollY=window.scrollY;
+  const onShiftDetails=!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===shiftId;
+  const onDayDetails=!$('dayDetailsPage')?.classList.contains('hidden') && !!currentDayDetailsDate;
+  const todayState=captureOpenDetailsState($('todayDashboard'));
+  const detailsState=onShiftDetails ? captureOpenDetailsState($('shiftDetailsPageContent')) : null;
   renderTodayDashboard();
+  restoreOpenDetailsState($('todayDashboard'),todayState);
   renderShifts();
   refreshLiveQuickActions();
-  if(view==='shiftDetails'){
+  if(onShiftDetails){
     openShiftDetails(shiftId,{historyMode:'pop'});
-  }else if(view==='today'){
-    showAppTab('todayDashboard',{remember:true,historyMode:'pop'});
-  }else if(view==='day' && currentDayDetailsDate){
+    restoreOpenDetailsState($('shiftDetailsPageContent'),detailsState);
+  }else if(onDayDetails){
     openDayDetails(currentDayDetailsDate,{historyMode:'pop'});
-  }else if(view==='shifts'){
-    showAppTab('shifts',{remember:true,historyMode:'pop'});
-  }else if(view==='main'){
-    showAppTab('mainDashboard',{remember:true,historyMode:'pop'});
   }
+  if(typeof syncLiveQuickFabVisibility==='function') syncLiveQuickFabVisibility();
+  window.scrollTo({top:scrollY,behavior:'instant'});
 }
 function syncTripCustomPointUi(selectId,customId){
   const sel=$(selectId), inp=$(customId);
@@ -2948,6 +3014,8 @@ function saveTrip({startNow=false}={}){
     return;
   }
 
+  const isEdit=!!editingTripId;
+  const prevTrips=sh.trips;
   const a=normalizedTrips(sh).map(t=>({...t}));
   const cfg=lineOperationalConfig(shiftLine(sh));
   const plannedMinutes=tripType==='empty'?null:cfg.plannedTripMinutes;
@@ -3029,25 +3097,27 @@ function saveTrip({startNow=false}={}){
   }
 
   sh.trips=a;
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{ sh.trips=prevTrips; })) return;
   hapticFeedback('success');
   syncActiveTripNotification();
   const sid=sh.id;
-  const returnView=tripReturnView;
   closeTripModal();
-  returnAfterTripAction(sid,returnView);
+  refreshShiftViewsInPlace(sid);
   tripReturnView='';
+  showActionToast(startNow ? 'הסיבוב התחיל' : (isEdit ? 'הסיבוב עודכן בהצלחה' : 'הסיבוב נשמר בהצלחה'));
 }
 function deleteTrip(shiftId,tripId){
   const sh=shifts.find(x=>x.id===shiftId);if(!sh)return;
   const t=tripById(sh,tripId);
   if(!t||!confirm(`למחוק את ${tripLabel(t)}?`))return;
+  const prevTrips=sh.trips, prevReports=sh.reports;
   sh.trips=normalizedTrips(sh).filter(x=>x.id!==tripId);
   sh.reports=normalizedReports(sh).map(r=>r.tripId===tripId?{...r,tripId:''}:r);
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{ sh.trips=prevTrips; sh.reports=prevReports; })) return;
   hapticFeedback('delete');
   syncActiveTripNotification();
-  renderTodayDashboard();renderShifts();openShiftDetails(shiftId);
+  refreshShiftViewsInPlace(shiftId);
+  showActionToast('הסיבוב נמחק');
 }
 function tripStructuredCardContent(sh,t,idx){
   const empty=isEmptyTrip(t);
@@ -3300,6 +3370,8 @@ function saveShiftApproval(){
   if(!what){ alert('כתוב מה קרה.'); return; }
   if(!approvedBy){ alert('כתוב באישור של מי.'); return; }
 
+  const isEdit=!!editingApprovalId;
+  const prevApprovals=sh.approvals;
   const approvals=normalizedApprovals(sh).map(a=>({...a}));
   if(editingApprovalId){
     const i=approvals.findIndex(a=>a.id===editingApprovalId);
@@ -3314,12 +3386,11 @@ function saveShiftApproval(){
     });
   }
   sh.approvals=approvals;
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{ sh.approvals=prevApprovals; })) return;
   const sid=sh.id;
   closeApprovalModal();
-  renderTodayDashboard();
-  renderShifts();
-  openShiftDetails(sid);
+  refreshShiftViewsInPlace(sid);
+  showActionToast(isEdit ? 'האישור עודכן בהצלחה' : 'האישור נשמר בהצלחה');
 }
 function deleteShiftApproval(shiftId,approvalId){
   const sh=shifts.find(x=>x.id===shiftId);
@@ -3327,11 +3398,11 @@ function deleteShiftApproval(shiftId,approvalId){
   const a=approvalById(sh,approvalId);
   if(!a) return;
   if(!confirm(`למחוק את הרישום "${a.what}"?`)) return;
+  const prevApprovals=sh.approvals;
   sh.approvals=normalizedApprovals(sh).filter(x=>x.id!==approvalId);
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
-  renderTodayDashboard();
-  renderShifts();
-  openShiftDetails(shiftId);
+  if(!persistShiftsSafely(()=>{ sh.approvals=prevApprovals; })) return;
+  refreshShiftViewsInPlace(shiftId);
+  showActionToast('האישור נמחק');
 }
 function approvalsHtmlForShift(sh){
   const items=normalizedApprovals(sh).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
@@ -6108,18 +6179,20 @@ window.toggleLiveShiftExtra=(shiftId,field,value)=>{
   const cur=field==='extraLoopType'
     ? (sh.extraLoopType||(sh.extraLoop?'full':'none'))
     : (sh.nightLineType||(sh.nightLine2?'to2':(sh.nightLine3?'to3':'none')));
+  const snap={extraLoopType:sh.extraLoopType,extraLoop:sh.extraLoop,nightLineType:sh.nightLineType,nightLine2:sh.nightLine2,nightLine3:sh.nightLine3};
   sh[field]=(cur===value)?'none':value;
   if(field==='extraLoopType') delete sh.extraLoop;
   if(field==='nightLineType'){ delete sh.nightLine2; delete sh.nightLine3; }
-  localStorage.setItem(KEY_SHIFTS,JSON.stringify(shifts));
+  if(!persistShiftsSafely(()=>{
+    Object.keys(snap).forEach(k=>{
+      if(snap[k]===undefined) delete sh[k];
+      else sh[k]=snap[k];
+    });
+  })) return;
   hapticFeedback('tap');
-  renderTodayDashboard();
-  renderShifts();
   renderSummary();
   if(typeof renderPayslipComparison==='function') renderPayslipComparison();
-  if(!$('shiftDetailsPage')?.classList.contains('hidden') && currentShiftDetailsId===sh.id){
-    openShiftDetails(sh.id,{historyMode:'pop'});
-  }
+  refreshShiftViewsInPlace(sh.id);
   window.dispatchEvent(new CustomEvent('salary-shift-changed',{
     detail:{action:'upsert',shiftId:sh.id}
   }));
