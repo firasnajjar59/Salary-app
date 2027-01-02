@@ -13517,11 +13517,23 @@ function isRunningNativeApp(){
     const showYr=!!(y1 && y2 && y1!==y2);
     return `${fmtIsoYmd(r.from,showYr)} עד ${fmtIsoYmd(r.to,showYr)}`;
   }
+  function fmtPlatformHe(raw){
+    if(!raw) return 'מקור לא ידוע';
+    const s=String(raw).trim();
+    if(!s) return 'מקור לא ידוע';
+    const low=s.toLowerCase();
+    if(low==='אפליקציית אנדרואיד' || low==='android (apk)' || low==='android apk' || low==='android native' || low==='android app') return 'אפליקציית אנדרואיד';
+    if(low==='דפדפן / pwa (אנדרואיד)' || low==='android (pwa)' || low==='android pwa') return 'דפדפן אנדרואיד (PWA)';
+    if(low==='אייפון (pwa)' || low==='iphone safari' || low==='iphone (pwa)' || low==='ios (pwa)' || low==='ios safari') return 'אייפון (PWA)';
+    if(low==='chrome desktop' || low==='desktop' || low==='desktop browser') return 'דפדפן מחשב (PWA)';
+    if(low==='דפדפן / pwa' || low==='web' || low==='pwa') return 'דפדפן (PWA)';
+    return s;
+  }
   function fmtShiftMeta(item){
     const cnt=item.shiftCount===null || item.shiftCount===undefined
       ? 'מספר המשמרות לא ידוע'
       : (item.shiftCount===1 ? 'משמרת אחת' : `${item.shiftCount} משמרות`);
-    const plat=item.platform ? String(item.platform) : 'מקור לא ידוע';
+    const plat=fmtPlatformHe(item.platform);
     return `${cnt} · ${plat}`;
   }
   function fmtShiftLine(s){
@@ -13537,6 +13549,7 @@ function isRunningNativeApp(){
   function setModalVisible(id, open){
     const el=$(id);
     if(!el) return;
+    if(open && typeof closeLiveQuickMenu==='function') closeLiveQuickMenu();
     el.classList.toggle('hidden', !open);
     el.setAttribute('aria-hidden', open ? 'false' : 'true');
   }
@@ -13627,7 +13640,7 @@ function isRunningNativeApp(){
           </article>`;
         }
         const chips=[];
-        if(item.isLatest) chips.push(`<span class="dv-chip dv-chip-suc">האחרון</span>`);
+        if(item.isLatest) chips.push(`<span class="dv-chip dv-chip-suc">הגיבוי התקין האחרון</span>`);
         if(item.device==='this') chips.push(`<span class="dv-chip dv-chip-muted">המכשיר הזה</span>`);
         else if(item.device==='other') chips.push(`<span class="dv-chip dv-chip-sec">מכשיר אחר</span>`);
         if(item.keptUntil){
@@ -13672,7 +13685,7 @@ function isRunningNativeApp(){
     if(closeBtn) closeBtn.disabled=state.restoring;
 
     const subParts=[`גיבוי מ-${fmtDateTimeHe(item.modifiedAt)}`];
-    if(item.platform) subParts.push(String(item.platform));
+    if(item.platform) subParts.push(fmtPlatformHe(item.platform));
     if(item.device==='this') subParts.push('המכשיר הזה');
     else if(item.device==='other') subParts.push('מכשיר אחר');
     if(subEl) subEl.textContent=subParts.join(' · ');

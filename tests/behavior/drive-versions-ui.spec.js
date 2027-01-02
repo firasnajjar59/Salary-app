@@ -66,7 +66,7 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
     const items = Array.from({ length: 12 }, (_, i) =>
       cloud(days('2026-10-01', i + 1), {}, {
         sourceDeviceId: i === 11 ? MINE : 'dev_other',
-        sourcePlatform: i === 11 ? 'Android (PWA)' : 'iPhone Safari',
+        sourcePlatform: i === 11 ? 'Android (APK)' : i === 10 ? 'Android (PWA)' : 'iPhone Safari',
       })
     );
     const { page } = await start(boot, items, {
@@ -90,12 +90,17 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
     await expect(firstCard).toContainText('לא ניתן לקרוא את הגיבוי הזה');
     await expect(firstCard.locator('button[data-dv-action="compare"]')).toHaveCount(0);
 
-    // תגיות "האחרון", "המכשיר הזה", "נשמר לפחות עד", "מכשיר אחר", ואזהרת גיבוי חלקי
-    await expect(body).toContainText('האחרון');
+    // תגיות "הגיבוי התקין האחרון", "המכשיר הזה", "נשמר לפחות עד", "מכשיר אחר", ואזהרת גיבוי חלקי
+    await expect(body).toContainText('הגיבוי התקין האחרון');
     await expect(body).toContainText('המכשיר הזה');
     await expect(body).toContainText('נשמר לפחות עד');
     await expect(body).toContainText('מכשיר אחר');
     await expect(body).toContainText('נשמר כשחלק מהנתונים היו פגומים');
+
+    // מקורות גיבוי בעברית עם הבחנה בין אפליקציית Android מקורית ל-PWA
+    await expect(body).toContainText('אפליקציית אנדרואיד');
+    await expect(body).toContainText('דפדפן אנדרואיד (PWA)');
+    await expect(body).toContainText('אייפון (PWA)');
 
     // דפדוף: 10 פריטים ראשונים + כפתור "הצג עוד"
     await expect(body.locator('.dv-card')).toHaveCount(10);
@@ -273,6 +278,31 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
 
     const shiftsAfter = await storedShifts(page);
     expect(shiftsAfter.map(s => s.id)).toEqual(['restored_1']);
+    expect(page.errors).toEqual([]);
+  });
+
+  test('כפתור הברק הצף מוסתר מעל חלונות גרסאות קודמות והשוואה לפני שחזור', async ({ boot }) => {
+    const { page } = await start(boot, [cloud(days('2026-10-01', 2))], { shifts: here() });
+    await openDriveSettings(page);
+    // מדמים כפתור ברק צף פעיל (כמו בזמן משמרת חיה)
+    await page.evaluate(() => {
+      document.getElementById('liveQuickFabWrap')?.classList.remove('hidden');
+    });
+    const fab = page.locator('#liveQuickFabWrap');
+    await expect(fab).toBeVisible();
+
+    await page.click('#cloudVersionsBtn');
+    await expect(page.locator('#driveVersionsModal')).not.toHaveClass(/hidden/);
+    await expect(fab).toBeHidden();
+
+    await page.click('#driveVersionsBody button[data-dv-action="compare"]');
+    await expect(page.locator('#driveCompareModal')).not.toHaveClass(/hidden/);
+    await expect(fab).toBeHidden();
+
+    await page.click('#driveCompareFooter button[data-dv-action="back-to-list"]');
+    await expect(fab).toBeHidden();
+    await page.click('#closeDriveVersionsBtn');
+    await expect(fab).toBeVisible();
     expect(page.errors).toEqual([]);
   });
 });
