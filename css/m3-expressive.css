@@ -4005,6 +4005,386 @@ html[data-theme="dark"] .tl-empty-card{
   .shift-timeline .timeline-item{animation:none !important}
 }
 
+/* ==========================================================
+   25. Stitch Shift Approvals & Driver Reports (.sd-doc-card)
+   ========================================================== */
+.sd-doc-card{
+  --sd-surface:#FFFFFF;
+  --sd-low:#EEF3FB;
+  --sd-con:#E5ECF8;
+  --sd-inset:#FFFFFF;
+  --sd-text:#191B23;
+  --sd-muted:#434655;
+  --sd-pri:#2563EB;
+  --sd-on-pri:#FFFFFF;
+  --sd-pri-c:#DBE1FF;
+  --sd-on-pri-c:#00174B;
+  --sd-sec-c:#E3EBFA;
+  --sd-on-sec-c:#182D63;
+  --sd-suc:#006E2D;
+  --sd-suc-c:#DCFCE7;
+  --sd-on-suc-c:#002109;
+  --sd-warn-c:#FEF3C7;
+  --sd-on-warn-c:#2F1500;
+  --sd-err-c:#FFDAD6;
+  --sd-on-err-c:#93000B;
+  border-radius:24px !important;
+  background:var(--sd-surface) !important;
+  border:0 !important;
+  padding:16px !important;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+html[data-theme="dark"] .sd-doc-card{
+  --sd-surface:#171E2B;
+  --sd-low:#212B3D;
+  --sd-con:#283347;
+  --sd-inset:#283347;
+  --sd-text:#E1E2ED;
+  --sd-muted:#C3C6D7;
+  --sd-pri:#B4C5FF;
+  --sd-on-pri:#002A78;
+  --sd-pri-c:#2563EB;
+  --sd-on-pri-c:#EEEFFF;
+  --sd-sec-c:#283347;
+  --sd-on-sec-c:#B4C5FF;
+  --sd-suc:#62DF7D;
+  --sd-suc-c:#005320;
+  --sd-on-suc-c:#7FFC97;
+  --sd-warn-c:#6E3900;
+  --sd-on-warn-c:#FFDCC3;
+  --sd-err-c:#93000B;
+  --sd-on-err-c:#FFDAD6;
+}
+.sd-doc-card .sd-ic{
+  width:16px;
+  height:16px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex:none;
+}
+.sd-doc-card .sd-ic-md{width:20px;height:20px}
+.sd-doc-card .sd-ic-sm{width:14px;height:14px}
+.sd-doc-card .sd-doc-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.sd-doc-card .sd-doc-title-wrap{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+.sd-doc-card .sd-doc-title-wrap h3{
+  margin:0;
+  font-size:18px;
+  font-weight:700;
+  color:var(--sd-text);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.sd-doc-card .sd-doc-ic{
+  width:36px;
+  height:36px;
+  border-radius:14px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+}
+.sd-doc-card .sd-doc-ic-green{background:var(--sd-suc-c);color:var(--sd-on-suc-c)}
+.sd-doc-card .sd-doc-ic-amber{background:var(--sd-warn-c);color:var(--sd-on-warn-c)}
+.sd-doc-card.is-empty .sd-doc-ic{background:var(--sd-con);color:var(--sd-muted)}
+.sd-doc-card .sd-count-pill{
+  border-radius:999px !important;
+  padding:4px 12px !important;
+  font-size:12px !important;
+  font-weight:600 !important;
+  font-variant-numeric:tabular-nums;
+  flex:none;
+}
+.sd-doc-card .sd-count-green,
+html[data-theme="dark"] .sd-doc-card .sd-count-green{background:var(--sd-suc-c) !important;color:var(--sd-on-suc-c) !important}
+.sd-doc-card .sd-count-amber,
+html[data-theme="dark"] .sd-doc-card .sd-count-amber{background:var(--sd-warn-c) !important;color:var(--sd-on-warn-c) !important}
+.sd-doc-card.is-empty .sd-count-pill,
+html[data-theme="dark"] .sd-doc-card.is-empty .sd-count-pill{background:var(--sd-con) !important;color:var(--sd-muted) !important}
+
+/* Empty state box */
+.sd-doc-card .sd-empty-box{
+  border-radius:16px;
+  background:var(--sd-low);
+  padding:12px 14px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:var(--sd-muted);
+}
+.sd-doc-card .sd-empty-text{
+  margin:0;
+  font-size:13.5px;
+  line-height:19px;
+}
+
+/* Approvals list & cards */
+.sd-approvals-card .approval-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.sd-approvals-card .approval-card,
+html[data-theme="dark"] .sd-approvals-card .approval-card{
+  border-radius:16px !important;
+  background:var(--sd-low) !important;
+  border:0 !important;
+  border-inline-start:4px solid var(--sd-suc) !important;
+  padding:12px !important;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  color:var(--sd-text) !important;
+}
+.sd-approvals-card .approval-card-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:8px;
+}
+.sd-approvals-card .approval-card-title{
+  font-size:15.5px;
+  font-weight:700;
+  line-height:21px;
+  color:var(--sd-text);
+  min-width:0;
+}
+.sd-approvals-card .ap-verified-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  border-radius:999px;
+  background:var(--sd-suc-c);
+  color:var(--sd-on-suc-c);
+  padding:2px 8px;
+  font-size:11.5px;
+  font-weight:600;
+  flex:none;
+}
+.sd-approvals-card .approval-card-meta{
+  font-size:12px;
+  line-height:16px;
+  color:var(--sd-muted);
+  font-variant-numeric:tabular-nums;
+}
+.sd-approvals-card .approval-card-meta strong{
+  color:var(--sd-text);
+  font-weight:600;
+}
+.sd-approvals-card .approval-card-text{
+  border-radius:12px;
+  background:var(--sd-inset);
+  padding:8px 10px;
+  font-size:13.5px;
+  line-height:19px;
+  color:var(--sd-text);
+}
+
+/* Driver Reports accordion list */
+.sd-reports-card .report-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.sd-reports-card details.report-accordion,
+html[data-theme="dark"] .sd-reports-card details.report-accordion{
+  border-radius:16px !important;
+  background:var(--sd-low) !important;
+  border:0 !important;
+  overflow:hidden;
+}
+.sd-reports-card details.report-accordion > summary,
+html[data-theme="dark"] .sd-reports-card details.report-accordion > summary{
+  list-style:none;
+  cursor:pointer;
+  padding:12px !important;
+  background:transparent !important;
+  border:0 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px;
+}
+.sd-reports-card details.report-accordion > summary::-webkit-details-marker{display:none}
+.sd-reports-card details.report-accordion > summary::after{display:none !important;content:none !important}
+.sd-reports-card .rep-sum-start{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.sd-reports-card .rep-sum-ic{
+  width:28px;
+  height:28px;
+  border-radius:999px;
+  background:var(--sd-warn-c);
+  color:var(--sd-on-warn-c);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+}
+.sd-reports-card .report-accordion-type{
+  font-size:15.5px;
+  font-weight:700;
+  color:var(--sd-text);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.sd-reports-card .rep-sum-end{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  flex:none;
+}
+.sd-reports-card .report-accordion-time{
+  border-radius:999px;
+  background:var(--sd-con);
+  color:var(--sd-text);
+  padding:3px 9px;
+  font-size:12px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.sd-reports-card .sd-chev{
+  color:var(--sd-muted);
+  transition:transform var(--m3-dur-press,180ms) var(--m3-curve-emph,cubic-bezier(.2,0,0,1));
+}
+.sd-reports-card details.report-accordion[open] > summary .sd-chev{
+  transform:rotate(180deg);
+}
+.sd-reports-card .report-accordion-body{
+  padding:0 12px 12px !important;
+  border:0 !important;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.sd-reports-card .rep-meta-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.sd-reports-card .rep-meta-chip{
+  border-radius:999px;
+  background:var(--sd-con);
+  color:var(--sd-muted);
+  padding:3px 9px;
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+.sd-reports-card .rep-meta-chip-trip{
+  background:var(--sd-pri-c);
+  color:var(--sd-on-pri-c);
+  font-weight:600;
+}
+.sd-reports-card .report-text{
+  border-radius:12px !important;
+  background:var(--sd-inset) !important;
+  padding:10px 12px !important;
+  margin:0 !important;
+  font-size:13.5px;
+  line-height:19px;
+  color:var(--sd-text) !important;
+}
+
+/* Compact 3-button card action row */
+.sd-doc-card .sd-card-actions{
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:6px !important;
+  margin-top:2px !important;
+}
+.sd-doc-card .sd-act-btn,
+html[data-theme="dark"] .sd-doc-card .sd-act-btn{
+  border:0 !important;
+  border-radius:999px !important;
+  padding:7px 8px !important;
+  min-height:34px !important;
+  width:100% !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:4px !important;
+  font-size:12px !important;
+  font-weight:600 !important;
+  box-shadow:none !important;
+}
+.sd-doc-card .sd-act-copy,
+.sd-doc-card .sd-act-edit,
+html[data-theme="dark"] .sd-doc-card .sd-act-copy,
+html[data-theme="dark"] .sd-doc-card .sd-act-edit{
+  background:var(--sd-con) !important;
+  color:var(--sd-text) !important;
+}
+.sd-doc-card .sd-act-copy-green,
+html[data-theme="dark"] .sd-doc-card .sd-act-copy-green{
+  background:var(--sd-suc-c) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+.sd-doc-card .sd-act-del,
+html[data-theme="dark"] .sd-doc-card .sd-act-del{
+  background:var(--sd-err-c) !important;
+  color:var(--sd-on-err-c) !important;
+}
+
+/* Section Footer Action Row */
+.sd-doc-card .sd-footer-actions{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:8px !important;
+  margin-top:2px !important;
+}
+.sd-doc-card .sd-footer-actions.single-action{
+  grid-template-columns:1fr !important;
+}
+.sd-doc-card .sd-foot-btn,
+html[data-theme="dark"] .sd-doc-card .sd-foot-btn{
+  border:0 !important;
+  border-radius:999px !important;
+  padding:11px 12px !important;
+  min-height:42px !important;
+  width:100% !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  font-size:13.5px !important;
+  font-weight:600 !important;
+  box-shadow:none !important;
+}
+.sd-doc-card .sd-foot-add,
+html[data-theme="dark"] .sd-doc-card .sd-foot-add{
+  background:var(--sd-pri) !important;
+  color:var(--sd-on-pri) !important;
+}
+.sd-doc-card .sd-foot-wa-green,
+html[data-theme="dark"] .sd-doc-card .sd-foot-wa-green{
+  background:var(--sd-suc-c) !important;
+  color:var(--sd-on-suc-c) !important;
+}
+.sd-doc-card .sd-foot-wa-sec,
+html[data-theme="dark"] .sd-doc-card .sd-foot-wa-sec{
+  background:var(--sd-sec-c) !important;
+  color:var(--sd-on-sec-c) !important;
+}
+
 /* Ensure .hidden ALWAYS wins */
 .hidden {
   display: none !important;
