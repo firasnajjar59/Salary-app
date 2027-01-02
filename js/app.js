@@ -12181,7 +12181,7 @@ function parseRouteFromHash(rawHash){
   return null;
 }
 
-const APP_MODAL_IDS=['pdfPreviewModal','dispatcherImportModal','shareTargetModal','rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
+const APP_MODAL_IDS=['driveCompareModal','driveVersionsModal','pdfPreviewModal','dispatcherImportModal','shareTargetModal','rosterImportModal','ddSyncModal','bulkEditModal','ddPreviewModal','tripModal','reportModal','approvalModal','personalEventModal','shiftModal'];
 let _pdfPreviewState=null;
 function stripAutoPrintScript(html){
   const noScript=String(html||'').replace(/<script>[\s\S]*?window\.print\(\)[\s\S]*?<\/script>/gi,'');
@@ -12632,6 +12632,8 @@ function hasAnyOpenAppModal(){
 function closeTopOpenAppModal(){
   if(globalMonthPickerOpen){ setGlobalMonthPickerOpen(false); return true; }
   const closers=[
+    ['driveCompareModal',()=>window.closeDriveCompareModal?.()],
+    ['driveVersionsModal',()=>window.closeDriveVersionsModal?.()],
     ['pdfPreviewModal',()=>closePdfReportPreview()],
     ['dispatcherImportModal',()=>window.DispatcherImport?.closeModal?.()],
     ['shareTargetModal',()=>closeShareDestinationPicker()],
@@ -13456,5 +13458,561 @@ function isRunningNativeApp(){
     }
   },150);
 })();
+
+/* =====================================================================
+   גרסאות קודמות של גיבוי Google Drive — ממשק בלבד (T-17)
+   קורא אך ורק ל-window.driveVersions לפי docs/DRIVE-VERSIONS-CONTRACT.md
+   ===================================================================== */
+(function initDriveVersionsUi(){
+  const PAGE_SIZE=10;
+  const IC_RESTORE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+  const IC_SPIN='<svg class="dv-spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+  const IC_WARN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>';
+  const IC_INFO='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>';
+  const IC_OK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>';
+  const IC_PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
+  const IC_CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const IC_DL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+  const IC_HIST='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
+  const state={
+    items:[],
+    visibleCount:PAGE_SIZE,
+    partialError:'',
+    listLoading:false,
+    listError:null,       // {code, message, retryKind, retryId}
+    verifyingId:'',
+    compareToken:'',
+    comparison:null,
+    compareBanner:null,   // {tone, code, message, retryKind}
+    showAllOnlyHere:false,
+    restoring:false
+  };
+
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function fmtDateTimeHe(iso){
+    const ms=Date.parse(String(iso||''));
+    if(!Number.isFinite(ms)) return 'תאריך לא ידוע';
+    const d=new Date(ms);
+    const now=new Date();
+    const hm=`${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const sameDay=d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+    if(sameDay) return `היום, ${hm}`;
+    return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}, ${hm}`;
+  }
+  function fmtDateOnlyHe(iso){
+    const ms=Date.parse(String(iso||''));
+    if(!Number.isFinite(ms)) return '';
+    const d=new Date(ms);
+    return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}`;
+  }
+  function fmtIsoYmd(ymd, withYear=true){
+    const m=String(ymd||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(!m) return String(ymd||'');
+    return withYear ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}/${m[2]}`;
+  }
+  function fmtRange(r){
+    if(!r || (!r.from && !r.to)) return '—';
+    const y1=String(r.from||'').slice(0,4), y2=String(r.to||'').slice(0,4);
+    const showYr=!!(y1 && y2 && y1!==y2);
+    return `${fmtIsoYmd(r.from,showYr)} עד ${fmtIsoYmd(r.to,showYr)}`;
+  }
+  function fmtShiftMeta(item){
+    const cnt=item.shiftCount===null || item.shiftCount===undefined
+      ? 'מספר המשמרות לא ידוע'
+      : (item.shiftCount===1 ? 'משמרת אחת' : `${item.shiftCount} משמרות`);
+    const plat=item.platform ? String(item.platform) : 'מקור לא ידוע';
+    return `${cnt} · ${plat}`;
+  }
+  function fmtShiftLine(s){
+    const parts=[fmtIsoYmd(s.date,true)];
+    if(s.leaveLabel) parts.push(s.leaveLabel);
+    else if(s.hours) parts.push(s.hours);
+    if(s.trips>0) parts.push(s.trips===1 ? 'סיבוב אחד' : `${s.trips} סיבובים`);
+    if(s.reports>0) parts.push(s.reports===1 ? 'דוח נהג' : `${s.reports} דוחות נהג`);
+    if(s.approvals>0) parts.push(s.approvals===1 ? 'אישור' : `${s.approvals} אישורים`);
+    if(s.hasNote) parts.push('הערה');
+    return parts.filter(Boolean).join(' · ');
+  }
+  function setModalVisible(id, open){
+    const el=$(id);
+    if(!el) return;
+    el.classList.toggle('hidden', !open);
+    el.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+
+  function closeVersionsModal(){
+    if(state.restoring) return;
+    state.verifyingId='';
+    setModalVisible('driveVersionsModal', false);
+  }
+  function closeCompareModal(){
+    if(state.restoring) return;
+    state.compareToken='';
+    state.comparison=null;
+    state.compareBanner=null;
+    state.showAllOnlyHere=false;
+    setModalVisible('driveCompareModal', false);
+  }
+  function closeAllDriveModals(){
+    state.restoring=false;
+    closeCompareModal();
+    closeVersionsModal();
+  }
+  window.closeDriveVersionsModal=closeVersionsModal;
+  window.closeDriveCompareModal=closeCompareModal;
+
+  function renderErrorBanner(err){
+    if(!err) return '';
+    const isWarn=err.code==='offline' || err.code==='auth' || err.code==='not_found' || err.code==='stale' || err.code==='changed';
+    const cls=isWarn ? 'dv-banner dv-banner-warn' : 'dv-banner dv-banner-err';
+    let btnHtml='';
+    if(err.code==='auth'){
+      btnHtml=`<button type="button" class="dv-pill-btn dv-btn-pri" data-dv-action="retry-auth">התחבר מחדש</button>`;
+    }else if(err.code==='offline'){
+      btnHtml=`<button type="button" class="dv-pill-btn dv-btn-surf" data-dv-action="retry">נסה שוב</button>`;
+    }else if(err.code==='not_found' || err.code==='stale'){
+      btnHtml=`<button type="button" class="dv-pill-btn dv-btn-surf" data-dv-action="refresh-list">רענן רשימה</button>`;
+    }
+    return `<div role="alert" class="${cls}">
+      <div class="dv-banner-msg">${IC_WARN}<span>${escapeHtml(err.message||'אירעה שגיאה.')}</span></div>
+      ${btnHtml}
+    </div>`;
+  }
+
+  function renderVersionsList(){
+    const host=$('driveVersionsBody');
+    if(!host) return;
+    const closeBtn=$('closeDriveVersionsBtn');
+    if(closeBtn) closeBtn.disabled=state.restoring;
+
+    if(state.listLoading){
+      host.innerHTML=`
+        <div class="dv-loading-card">
+          <div class="dv-loading-row">${IC_SPIN}<span>טוען את רשימת הגיבויים…</span></div>
+          <div class="dv-skel" aria-hidden="true"></div>
+          <div class="dv-skel dv-skel-sm" aria-hidden="true"></div>
+        </div>`;
+      return;
+    }
+
+    const parts=[];
+    if(state.listError) parts.push(renderErrorBanner(state.listError));
+    if(state.partialError){
+      parts.push(`<div role="alert" class="dv-banner dv-banner-warn"><div class="dv-banner-msg">${IC_WARN}<span>חלק מהרשימה לא נטען: ${escapeHtml(state.partialError)}</span></div></div>`);
+    }
+
+    if(!state.items.length && !state.listError){
+      parts.push(`<div class="dv-empty-card">
+        <div class="dv-empty-start">${IC_HIST}<span>עדיין אין גיבויים ב-Google Drive</span></div>
+        <button type="button" class="dv-pill-btn dv-btn-pri" data-dv-action="backup-now">גבה עכשיו</button>
+      </div>`);
+    }else if(state.items.length){
+      const slice=state.items.slice(0, state.visibleCount);
+      const anyVerifying=!!state.verifyingId;
+      parts.push(`<div class="dv-list">${slice.map(item=>{
+        const isVerifying=state.verifyingId===item.id;
+        const dateStr=fmtDateTimeHe(item.modifiedAt);
+        const metaStr=fmtShiftMeta(item);
+        if(!item.readable){
+          return `<article class="dv-card dv-card-err" data-dv-card-id="${escapeHtml(item.id)}">
+            <div class="dv-card-err-row">
+              ${IC_WARN}
+              <div class="dv-card-copy">
+                <h3>${escapeHtml(dateStr)}</h3>
+                <p class="dv-card-meta">${escapeHtml(metaStr)}</p>
+                <p class="dv-card-err-msg">לא ניתן לקרוא את הגיבוי הזה, ולכן אי אפשר לשחזר אותו</p>
+              </div>
+            </div>
+          </article>`;
+        }
+        const chips=[];
+        if(item.isLatest) chips.push(`<span class="dv-chip dv-chip-suc">האחרון</span>`);
+        if(item.device==='this') chips.push(`<span class="dv-chip dv-chip-muted">המכשיר הזה</span>`);
+        else if(item.device==='other') chips.push(`<span class="dv-chip dv-chip-sec">מכשיר אחר</span>`);
+        if(item.keptUntil){
+          const until=fmtDateOnlyHe(item.keptUntil);
+          if(until) chips.push(`<span class="dv-chip dv-chip-pri">נשמר לפחות עד ${escapeHtml(until)}</span>`);
+        }
+        if(item.partial){
+          chips.push(`<span class="dv-chip dv-chip-warn">${IC_WARN}<span>נשמר כשחלק מהנתונים היו פגומים</span></span>`);
+        }
+        const btnCls=item.partial ? 'dv-restore-btn dv-btn-warn' : 'dv-restore-btn dv-btn-pri-c';
+        return `<article class="dv-card${isVerifying?' is-verifying':''}" data-dv-card-id="${escapeHtml(item.id)}">
+          <div class="dv-card-top">
+            <div class="dv-card-copy">
+              <h3>${escapeHtml(dateStr)}</h3>
+              <p class="dv-card-meta">${escapeHtml(metaStr)}</p>
+            </div>
+            <button type="button" class="${btnCls}" data-dv-action="compare" data-dv-id="${escapeHtml(item.id)}" ${anyVerifying?'disabled':''}>
+              ${isVerifying ? `${IC_SPIN}<span>בודק…</span>` : `${IC_RESTORE}<span>שחזר</span>`}
+            </button>
+          </div>
+          ${chips.length ? `<div class="dv-chips">${chips.join('')}</div>` : ''}
+        </article>`;
+      }).join('')}</div>`);
+
+      if(state.items.length > state.visibleCount){
+        parts.push(`<button type="button" class="dv-load-more" data-dv-action="load-more" ${anyVerifying?'disabled':''}>הצג עוד</button>`);
+      }
+    }
+
+    host.innerHTML=parts.join('');
+  }
+
+  function renderCompareModal(){
+    const subEl=$('driveCompareSub');
+    const bodyEl=$('driveCompareBody');
+    const footEl=$('driveCompareFooter');
+    const closeBtn=$('closeDriveCompareBtn');
+    if(!bodyEl || !footEl || !state.comparison) return;
+
+    const c=state.comparison;
+    const item=c.item||{};
+    if(closeBtn) closeBtn.disabled=state.restoring;
+
+    const subParts=[`גיבוי מ-${fmtDateTimeHe(item.modifiedAt)}`];
+    if(item.platform) subParts.push(String(item.platform));
+    if(item.device==='this') subParts.push('המכשיר הזה');
+    else if(item.device==='other') subParts.push('מכשיר אחר');
+    if(subEl) subEl.textContent=subParts.join(' · ');
+
+    const blocks=[];
+    if(state.compareBanner){
+      blocks.push(renderErrorBanner(state.compareBanner));
+    }
+
+    if(c.warnings?.emptyBackup){
+      blocks.push(`<div role="alert" class="dv-banner dv-banner-err"><div class="dv-banner-msg">${IC_WARN}<span>הגיבוי ריק, וכל המשמרות במכשיר יימחקו</span></div></div>`);
+    }
+    if(c.warnings?.partialBackup){
+      blocks.push(`<div role="alert" class="dv-banner dv-banner-warn"><div class="dv-banner-msg">${IC_WARN}<span>הגיבוי נשמר כשחלק מהנתונים היו פגומים</span></div></div>`);
+    }
+    if(c.warnings?.localDamaged){
+      blocks.push(`<div class="dv-damaged-box">
+        <div class="dv-damaged-head">
+          <strong>נתוני המכשיר: לא ניתן לקריאה</strong>
+          ${c.downloadBlocked ? `<span class="dv-chip dv-chip-err">הורדת גיבוי מושבתת</span>` : ''}
+        </div>
+        <p>עותק מהנתונים הפגומים יישמר לפני השחזור.</p>
+      </div>`);
+    }
+    if(c.identical){
+      blocks.push(`<div class="dv-banner dv-banner-suc"><div class="dv-banner-msg">${IC_OK}<span>אין הבדלים בין הגיבוי לנתונים במכשיר</span></div></div>`);
+    }
+
+    // 3-column comparison table (row 5 titled "הגדרות" per requirement)
+    const nowShiftsTxt=c.shiftCount?.now===null ? 'לא ניתן לקריאה' : String(c.shiftCount?.now ?? 0);
+    const afterShiftsTxt=String(c.shiftCount?.after ?? 0);
+    const shiftsDiffCls=c.shiftCount?.now!==c.shiftCount?.after ? 'dv-val-pill dv-val-pri' : 'dv-val-plain';
+
+    const nowRangeTxt=c.dateRange?.now===null ? 'לא ניתן לקריאה' : fmtRange(c.dateRange?.now);
+    const afterRangeTxt=fmtRange(c.dateRange?.after);
+    const rangeDiff=nowRangeTxt!==afterRangeTxt;
+
+    const fmtGroupAfter=(g)=>{
+      if(!g?.inBackup) return `<span class="dv-val-muted">לא בגיבוי, לא ישתנו</span>`;
+      const cls=g.changed ? 'dv-val-pill dv-val-pri' : 'dv-val-plain';
+      return `<span class="${cls}" dir="ltr">${escapeHtml(String(g.after ?? 0))}</span>`;
+    };
+
+    const settingsAfter=c.settingsChanged>0
+      ? `<span class="dv-val-pill dv-val-warn">${c.settingsChanged===1 ? 'ערך אחד שונה' : `${c.settingsChanged} ערכים שונים`}</span>`
+      : `<span class="dv-val-muted">ללא שינוי</span>`;
+
+    const ddAfter=c.ddTables==='different'
+      ? `<span class="dv-val-pill dv-val-warn">שונות</span>`
+      : (c.ddTables==='not_in_backup'
+        ? `<span class="dv-val-muted">לא בגיבוי, לא ישתנו</span>`
+        : `<span class="dv-val-muted">ללא שינוי</span>`);
+
+    const prefsAfter=c.preferences?.changed>0
+      ? `<span class="dv-val-pill dv-val-pri">${c.preferences.changed===1 ? 'שינוי אחד' : `${c.preferences.changed} שינויים`}</span>`
+      : (c.preferences?.notInBackup>0 && c.preferences?.changed===0
+        ? `<span class="dv-val-muted">ללא שינוי</span>`
+        : `<span class="dv-val-muted">ללא שינוי</span>`);
+
+    blocks.push(`<div class="dv-table-card">
+      <div class="dv-t-row dv-t-head">
+        <span>רכיב</span>
+        <span class="dv-t-center">עכשיו במכשיר</span>
+        <span class="dv-t-end dv-t-pri">אחרי השחזור</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">משמרות</span>
+        <span class="dv-t-center dv-t-muted" ${c.shiftCount?.now!==null?'dir="ltr"':''}>${escapeHtml(nowShiftsTxt)}</span>
+        <span class="dv-t-end"><span class="${shiftsDiffCls}" dir="ltr">${escapeHtml(afterShiftsTxt)}</span></span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">טווח תאריכים</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">${escapeHtml(nowRangeTxt)}</span>
+        <span class="dv-t-end"><span class="${rangeDiff?'dv-val-box dv-val-pri':'dv-val-muted'} dv-t-sm">${escapeHtml(afterRangeTxt)}</span></span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">תלושים</span>
+        <span class="dv-t-center dv-t-muted" dir="ltr">${escapeHtml(String(c.payslips?.now ?? 0))}</span>
+        <span class="dv-t-end">${fmtGroupAfter(c.payslips)}</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">אירועים אישיים</span>
+        <span class="dv-t-center dv-t-muted" dir="ltr">${escapeHtml(String(c.personalEvents?.now ?? 0))}</span>
+        <span class="dv-t-end">${fmtGroupAfter(c.personalEvents)}</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">הגדרות</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">קיימות</span>
+        <span class="dv-t-end">${settingsAfter}</span>
+      </div>
+      <div class="dv-t-row">
+        <span class="dv-t-lbl">טבלאות DD</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">מעודכנות</span>
+        <span class="dv-t-end">${ddAfter}</span>
+      </div>
+      <div class="dv-t-row dv-t-last">
+        <span class="dv-t-lbl">העדפות</span>
+        <span class="dv-t-center dv-t-muted dv-t-sm">נוכחיות</span>
+        <span class="dv-t-end">${prefsAfter}</span>
+      </div>
+      <p class="dv-table-note">העדפות כוללות ערכת נושא, גופנים, יעד נטו, יתרות, תבניות דוח ומצב אפליקציה.</p>
+    </div>`);
+
+    // Destructive changes: shifts.onlyHere
+    const onlyHere=c.shifts?.onlyHere||[];
+    if(onlyHere.length){
+      const shown=state.showAllOnlyHere ? onlyHere : onlyHere.slice(0,3);
+      const heading=onlyHere.length===1
+        ? 'משמרת אחת קיימת רק במכשיר ותימחק'
+        : `${onlyHere.length} משמרות קיימות רק במכשיר ויימחקו`;
+      blocks.push(`<div role="alert" class="dv-danger-card">
+        <div class="dv-danger-row">
+          ${IC_WARN}
+          <div class="dv-danger-copy">
+            <h3>${escapeHtml(heading)}</h3>
+            <ul class="dv-shift-lines">${shown.map(s=>`<li>${escapeHtml(fmtShiftLine(s))}</li>`).join('')}</ul>
+            ${onlyHere.length>3 ? `<button type="button" class="dv-link-btn" data-dv-action="toggle-only-here">${state.showAllOnlyHere ? 'הצג פחות' : `הצג את כולן (${onlyHere.length})`}</button>` : ''}
+          </div>
+        </div>
+      </div>`);
+    }
+
+    // Restore summary: added, changed, same
+    if(c.shifts){
+      const summaryRows=[];
+      if(c.shifts.added.length){
+        const txt=c.shifts.added.length===1 ? 'משמרת אחת תתווסף' : `${c.shifts.added.length} משמרות יתווספו`;
+        summaryRows.push(`<div class="dv-sum-item dv-sum-suc">${IC_PLUS}<span>${escapeHtml(txt)}</span></div>`);
+      }
+      if(c.shifts.changed.length){
+        const txt=c.shifts.changed.length===1 ? 'משמרת אחת תוחזר לגרסה שבגיבוי' : `${c.shifts.changed.length} משמרות יוחזרו לגרסה שבגיבוי`;
+        const details=c.shifts.changed.slice(0,5).map(ch=>{
+          const nowLbl=ch.now?.leaveLabel || ch.now?.hours || '—';
+          const afterLbl=ch.after?.leaveLabel || ch.after?.hours || '—';
+          const flds=Array.isArray(ch.fields) && ch.fields.length ? ` (${ch.fields.join(', ')})` : '';
+          return `<p class="dv-sum-sub">${escapeHtml(fmtIsoYmd(ch.date,true))} · <span dir="ltr">${escapeHtml(nowLbl)} → ${escapeHtml(afterLbl)}</span>${escapeHtml(flds)}</p>`;
+        }).join('');
+        summaryRows.push(`<div class="dv-sum-block"><div class="dv-sum-item dv-sum-warn">${IC_RESTORE}<span>${escapeHtml(txt)}</span></div>${details}</div>`);
+      }
+      if(c.shifts.same>0){
+        const txt=c.shifts.same===1 ? 'משמרת אחת זהה' : `${c.shifts.same} משמרות זהות`;
+        summaryRows.push(`<div class="dv-sum-item dv-sum-muted">${IC_CHECK}<span>${escapeHtml(txt)}</span></div>`);
+      }
+      if(summaryRows.length){
+        blocks.push(`<div class="dv-summary-card">${summaryRows.join('')}</div>`);
+      }
+    }
+
+    // Safety info box
+    blocks.push(`<div class="dv-safety-box">${IC_INFO}<p>השחזור מחליף את הנתונים במכשיר. אם משהו נכשל באמצע, הנתונים הקיימים חוזרים.</p></div>`);
+
+    bodyEl.innerHTML=blocks.join('');
+
+    // Sticky Footer Actions
+    const destructive=!!(c.warnings?.emptyBackup || onlyHere.length>0);
+    const footParts=[];
+    if(!c.identical){
+      const restoreBtnCls=destructive ? 'dv-foot-btn dv-foot-err' : 'dv-foot-btn dv-foot-pri';
+      footParts.push(`<button type="button" class="${restoreBtnCls}" data-dv-action="confirm-restore" ${state.restoring?'disabled':''}>
+        ${state.restoring ? `${IC_SPIN}<span>משחזר…</span>` : `${IC_RESTORE}<span>שחזר את הגיבוי הזה</span>`}
+      </button>`);
+    }
+    const dlBlocked=!!c.downloadBlocked;
+    if(!c.identical){
+      footParts.push(`<button type="button" class="dv-foot-btn dv-foot-pri-c" data-dv-action="download-current" ${(state.restoring||dlBlocked)?'disabled':''} ${dlBlocked?`title="${escapeHtml(c.downloadBlocked)}"`:''}>
+        ${IC_DL}<span>הורד קודם גיבוי של הנתונים הנוכחיים</span>
+      </button>`);
+      if(dlBlocked){
+        footParts.push(`<p class="dv-dl-blocked">${escapeHtml(c.downloadBlocked)}</p>`);
+      }
+    }
+    footParts.push(`<button type="button" class="dv-foot-btn dv-foot-surf" data-dv-action="back-to-list" ${state.restoring?'disabled':''}>חזרה לרשימה</button>`);
+    footEl.innerHTML=footParts.join('');
+  }
+
+  // Must be called directly from click handler with NO await before window.driveVersions.list()
+  function runList(){
+    if(!window.driveVersions) return;
+    state.listLoading=true;
+    state.listError=null;
+    state.partialError='';
+    state.verifyingId='';
+    setModalVisible('driveVersionsModal', true);
+    renderVersionsList();
+    const p=window.driveVersions.list();
+    Promise.resolve(p).then(res=>{
+      state.listLoading=false;
+      if(!res || !res.ok){
+        const code=res?.code||'failed';
+        if(code==='locked' || code==='not_connected'){
+          closeAllDriveModals();
+          if(res?.message) renderCloudBackupStatus(res.message);
+          return;
+        }
+        state.items=[];
+        state.listError={code, message:res?.message||'טעינת הגיבויים נכשלה.', retryKind:'list'};
+        renderVersionsList();
+        return;
+      }
+      state.items=Array.isArray(res.items) ? res.items : [];
+      state.visibleCount=PAGE_SIZE;
+      state.partialError=String(res.partialError||'');
+      state.listError=null;
+      renderVersionsList();
+    });
+  }
+
+  // Must be called directly from click handler with NO await before window.driveVersions.compare(id)
+  function runCompare(id){
+    if(!window.driveVersions || !id || state.verifyingId || state.restoring) return;
+    state.verifyingId=id;
+    state.listError=null;
+    renderVersionsList();
+    const p=window.driveVersions.compare(id);
+    Promise.resolve(p).then(res=>{
+      state.verifyingId='';
+      if(!res || !res.ok){
+        const code=res?.code||'failed';
+        if(code==='locked' || code==='not_connected'){
+          closeAllDriveModals();
+          if(res?.message) renderCloudBackupStatus(res.message);
+          return;
+        }
+        if(code==='unreadable' || code==='bad_record'){
+          state.items=state.items.map(it=>it.id===id ? {...it, readable:false} : it);
+        }
+        state.listError={code, message:res?.message||'בדיקת הגיבוי נכשלה.', retryKind:'compare', retryId:id};
+        renderVersionsList();
+        return;
+      }
+      state.compareToken=res.token||'';
+      state.comparison=res.comparison||null;
+      state.compareBanner=null;
+      state.showAllOnlyHere=false;
+      setModalVisible('driveCompareModal', true);
+      renderVersionsList();
+      renderCompareModal();
+    });
+  }
+
+  function runRestore(){
+    if(!window.driveVersions || !state.compareToken || state.restoring) return;
+    state.restoring=true;
+    state.compareBanner=null;
+    renderCompareModal();
+    const p=window.driveVersions.restore(state.compareToken);
+    Promise.resolve(p).then(res=>{
+      if(res && res.ok){
+        // Logic alerts and reloads page
+        return;
+      }
+      state.restoring=false;
+      const code=res?.code||'failed';
+      if(code==='locked' || code==='not_connected'){
+        closeAllDriveModals();
+        if(res?.message) renderCloudBackupStatus(res.message);
+        return;
+      }
+      if(code==='changed' && res.comparison){
+        state.compareToken=res.token||state.compareToken;
+        state.comparison=res.comparison;
+        state.compareBanner={code:'changed', message:res.message||'הנתונים במכשיר השתנו, וההשוואה עודכנה.'};
+        renderCompareModal();
+        return;
+      }
+      if(code==='stale'){
+        closeCompareModal();
+        state.listError={code:'stale', message:res?.message||'צריך לפתוח את ההשוואה מחדש.', retryKind:'list'};
+        renderVersionsList();
+        return;
+      }
+      state.compareBanner={code, message:res?.message||'השחזור נכשל.', retryKind:'restore'};
+      renderCompareModal();
+    });
+  }
+
+  // Event wiring (delegated — zero inline onclick with data!)
+  $('cloudVersionsBtn')?.addEventListener('click', ()=>{
+    runList();
+  });
+  $('closeDriveVersionsBtn')?.addEventListener('click', closeVersionsModal);
+  $('driveVersionsBackdrop')?.addEventListener('click', closeVersionsModal);
+  $('closeDriveCompareBtn')?.addEventListener('click', closeCompareModal);
+  $('driveCompareBackdrop')?.addEventListener('click', closeCompareModal);
+
+  $('driveVersionsBody')?.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button[data-dv-action]');
+    if(!btn || btn.disabled) return;
+    const act=btn.dataset.dvAction;
+    if(act==='compare'){
+      runCompare(btn.dataset.dvId);
+    }else if(act==='load-more'){
+      state.visibleCount+=PAGE_SIZE;
+      renderVersionsList();
+    }else if(act==='backup-now'){
+      closeVersionsModal();
+      $('cloudBackupBtn')?.click();
+    }else if(act==='refresh-list'){
+      runList();
+    }else if(act==='retry' || act==='retry-auth'){
+      const err=state.listError;
+      if(err?.retryKind==='compare' && err.retryId) runCompare(err.retryId);
+      else runList();
+    }
+  });
+
+  $('driveCompareBody')?.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button[data-dv-action]');
+    if(!btn || btn.disabled) return;
+    const act=btn.dataset.dvAction;
+    if(act==='toggle-only-here'){
+      state.showAllOnlyHere=!state.showAllOnlyHere;
+      renderCompareModal();
+    }else if(act==='retry' || act==='retry-auth'){
+      runRestore();
+    }else if(act==='refresh-list'){
+      closeCompareModal();
+      runList();
+    }
+  });
+
+  $('driveCompareFooter')?.addEventListener('click', (e)=>{
+    const btn=e.target.closest('button[data-dv-action]');
+    if(!btn || btn.disabled) return;
+    const act=btn.dataset.dvAction;
+    if(act==='confirm-restore'){
+      runRestore();
+    }else if(act==='download-current'){
+      window.driveVersions?.downloadCurrent?.();
+    }else if(act==='back-to-list'){
+      closeCompareModal();
+    }
+  });
+
+  document.addEventListener('keydown', (e)=>{
+    if(e.key!=='Escape' || state.restoring) return;
+    if(!$('driveCompareModal')?.classList.contains('hidden')) closeCompareModal();
+    else if(!$('driveVersionsModal')?.classList.contains('hidden')) closeVersionsModal();
+  });
+})();
+
 
 

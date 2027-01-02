@@ -1324,6 +1324,10 @@
             <button class="secondary" id="connectDriveBtn" type="button">חבר Google Drive</button>
             <button class="secondary" id="cloudBackupBtn" type="button">גבה עכשיו</button>
             <button class="secondary" id="cloudRestoreBtn" type="button">שחזר מהענן</button>
+            <button class="secondary hidden dv-entry-btn" id="cloudVersionsBtn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+              <span>גרסאות קודמות</span>
+            </button>
             <button class="danger hidden" id="disconnectDriveBtn" type="button">נתק Google Drive</button>
           </div>
           <label id="driveAutoBackupWrap" class="drive-auto-toggle hidden">
@@ -2538,6 +2542,55 @@
       <button type="button" id="cancelDispatcherImportBtn" class="secondary">ביטול</button>
       <button type="button" id="confirmDispatcherImportBtn" class="primary" disabled>אשר ושמור</button>
     </div>
+  </div>
+</div>
+
+<div id="driveVersionsModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="driveVersionsBackdrop"></div>
+  <div class="modal-sheet dv-sheet" role="dialog" aria-modal="true" aria-labelledby="driveVersionsTitle">
+    <div class="modal-header dv-header">
+      <div class="dv-handle" aria-hidden="true"></div>
+      <div class="dv-head-row">
+        <div class="dv-head-start">
+          <span class="dv-head-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          </span>
+          <div class="dv-head-copy">
+            <h2 id="driveVersionsTitle" style="margin:0">גרסאות קודמות</h2>
+            <p class="dv-head-sub">כל גיבוי נשמר בנפרד ב-Google Drive שלך. לפני השחזור יוצג מה ישתנה במכשיר.</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close dv-close" id="closeDriveVersionsBtn" aria-label="סגור חלון">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body dv-body" id="driveVersionsBody" aria-live="polite"></div>
+  </div>
+</div>
+
+<div id="driveCompareModal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" id="driveCompareBackdrop"></div>
+  <div class="modal-sheet dv-sheet" role="dialog" aria-modal="true" aria-labelledby="driveCompareTitle">
+    <div class="modal-header dv-header">
+      <div class="dv-handle" aria-hidden="true"></div>
+      <div class="dv-head-row">
+        <div class="dv-head-start">
+          <span class="dv-head-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <div class="dv-head-copy">
+            <h2 id="driveCompareTitle" style="margin:0">מה ישתנה בשחזור</h2>
+            <p class="dv-head-sub" id="driveCompareSub"></p>
+          </div>
+        </div>
+        <button type="button" class="modal-close dv-close" id="closeDriveCompareBtn" aria-label="סגור חלון">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body dv-body" id="driveCompareBody" aria-live="polite"></div>
+    <div class="dv-footer" id="driveCompareFooter"></div>
   </div>
 </div>
 
