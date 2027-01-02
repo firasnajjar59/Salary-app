@@ -13640,7 +13640,7 @@ function isRunningNativeApp(){
           </article>`;
         }
         const chips=[];
-        if(item.isLatest) chips.push(`<span class="dv-chip dv-chip-suc">הגיבוי התקין האחרון</span>`);
+        if(item.isLatest) chips.push(`<span class="dv-chip dv-chip-pri">הגיבוי האחרון</span>`);
         if(item.device==='this') chips.push(`<span class="dv-chip dv-chip-muted">המכשיר הזה</span>`);
         else if(item.device==='other') chips.push(`<span class="dv-chip dv-chip-sec">מכשיר אחר</span>`);
         if(item.keptUntil){

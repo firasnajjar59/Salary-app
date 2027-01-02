@@ -90,8 +90,8 @@ test.describe('ממשק גרסאות קודמות ב-Google Drive', () => {
     await expect(firstCard).toContainText('לא ניתן לקרוא את הגיבוי הזה');
     await expect(firstCard.locator('button[data-dv-action="compare"]')).toHaveCount(0);
 
-    // תגיות "הגיבוי התקין האחרון", "המכשיר הזה", "נשמר לפחות עד", "מכשיר אחר", ואזהרת גיבוי חלקי
-    await expect(body).toContainText('הגיבוי התקין האחרון');
+    // תגיות "הגיבוי האחרון", "המכשיר הזה", "נשמר לפחות עד", "מכשיר אחר", ואזהרת גיבוי חלקי
+    await expect(body).toContainText('הגיבוי האחרון');
     await expect(body).toContainText('המכשיר הזה');
     await expect(body).toContainText('נשמר לפחות עד');
     await expect(body).toContainText('מכשיר אחר');
